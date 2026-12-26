@@ -49,7 +49,7 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         super().reset(seed=seed, options=options)
         self.hour = 0
         # Hours since the generator last switched: positive while on, negative while off.
-        self.hours_since_switch = np.array([MIN_UP[0], -MIN_DOWN[1], -MIN_DOWN[2]])
+        self.hours_since_switch = -MIN_DOWN
         # One more hour than the horizon: the last observation shows the demand after the day.
         hours = np.arange(HORIZON + 1)
         daily_shape = 350 - 130 * np.cos(2 * np.pi * (hours - 4) / 24)

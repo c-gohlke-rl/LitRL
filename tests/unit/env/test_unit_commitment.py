@@ -25,14 +25,14 @@ def test_reward_is_minus_the_cost_of_the_hour(env: UnitCommitment) -> None:
     env.demand[0] = 350
     _, reward, _, _, info = env.step(outputs(300, 0, 50))
     fuel = (500 + 20 * 300) + (100 + 80 * 50)
-    assert info["cost"] == fuel + 200  # the peaker starts
+    assert info["cost"] == fuel + 5000 + 200  # the baseload generator and the peaker start
     assert reward == -info["cost"] / REWARD_SCALE
 
 
 def test_lost_load_is_charged(env: UnitCommitment) -> None:
     env.demand[0] = 350
     _, _, _, _, info = env.step(outputs(300, 0, 0))
-    assert info["cost"] == 500 + 20 * 300 + 1000 * 50
+    assert info["cost"] == 500 + 20 * 300 + 5000 + 1000 * 50
 
 
 def test_running_generator_stays_within_its_output_range(env: UnitCommitment) -> None:
@@ -41,15 +41,15 @@ def test_running_generator_stays_within_its_output_range(env: UnitCommitment) ->
 
 
 def test_minimum_up_and_down_times_are_enforced(env: UnitCommitment) -> None:
-    env.step(outputs(300, 100, 0))
+    env.step(outputs(0, 100, 0))
     with pytest.raises(ValueError, match="minimum up or down time"):
-        env.step(outputs(300, 0, 0))  # started an hour ago, the mid-merit generator stays on
+        env.step(outputs(0, 0, 0))  # started an hour ago, the mid-merit generator stays on
     for _ in range(2):
-        env.step(outputs(300, 100, 0))
+        env.step(outputs(0, 100, 0))
 
     env.step(outputs(0, 0, 0))
     with pytest.raises(ValueError, match="minimum up or down time"):
-        env.step(outputs(300, 0, 0))  # stopped an hour ago, the baseload generator stays off
+        env.step(outputs(0, 100, 0))  # stopped an hour ago, the mid-merit generator stays off
     _, _, _, _, info = env.step(outputs(0, 0, 50))  # the peaker may start again
     assert info["cost"] == 100 + 80 * 50 + 200 + 1000 * (env.demand[4] - 50)
 
