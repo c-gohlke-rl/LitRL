@@ -47,7 +47,8 @@ class HuggingfaceCallback(ModelCheckpoint):
             mode=mode.value,
             monitor=monitor.value,
             dirpath=local_path,
-            filename=f"{{{monitor.value}:.2f}}__{{epoch}}__{{step}}",
+            # Lightning fills the {name} fields from the logged metrics.
+            filename="{" + monitor.value + ":.2f}__{epoch}__{step}",
             **kwargs,
         )
         self.upload_model = upload_model and self._repo_is_configured("HF_MODEL_REPO")
