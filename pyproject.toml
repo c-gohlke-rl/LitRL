@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "litrl"
-version = "0.0.84"
+version = "0.0.85"
 authors = [
   { name="Clement Gohlke"},
 ]
@@ -64,7 +64,6 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "litrl[test,lint]",
-  "nbconvert==7.14.2", 
 ]
 lint = [
   "mypy==2.5.0",
@@ -78,7 +77,6 @@ lint = [
 test = [
   "pytest==9.2.0",
   "pytest-cov==7.1.0",
-  "pytest-html==4.2.0",
   "nbmake==1.5.5",
   "httpx==0.29.0",
   "litrl[demo]",
