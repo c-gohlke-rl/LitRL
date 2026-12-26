@@ -15,7 +15,7 @@ from litrl.algo.mcts.agent import MCTSAgent
 from litrl.env.typing import GymId, PettingZooId  # noqa: TCH001
 from src.app_state import AppState
 from src.huggingface.huggingface_client import HuggingFaceClient
-from src.typing import BotResponseType, CpuConfig, GridResponseType
+from src.typing import BotResponseType, CpuConfig, GridResponseType, ObserveResponseType
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -87,11 +87,13 @@ def create_app() -> FastAPI:  # noqa: C901 # TODO move to routes
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"column {action} cannot be played")
         return app_state.step(action)
 
-    @app.get(path="/connect_four/observe", response_model=GridResponseType)
+    @app.get(path="/connect_four/observe", response_model=ObserveResponseType)
     def endpoint_observe(
         app_state: Annotated[AppState, Depends(dependency=get_app_state)],
-    ) -> GridResponseType:
-        return app_state.observe()
+    ) -> ObserveResponseType:
+        busy = app_state.lock.locked()  # read before the board: once the game is free, the board holds the move
+        response = app_state.observe()
+        return ObserveResponseType(grid=response.grid, outcome=response.outcome, turn=response.turn, busy=busy)
 
     @app.post(path="/connect_four/bot_play", response_model=BotResponseType)
     def endpoint_bot_play(

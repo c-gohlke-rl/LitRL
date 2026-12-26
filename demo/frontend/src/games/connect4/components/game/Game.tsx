@@ -59,6 +59,10 @@ interface GameState {
   turn: Player | null; // who moves next; null once the game is over
 }
 
+interface ObservedGame extends GameState {
+  busy: boolean; // the server is working on a move or a restart of this game
+}
+
 // Each browser tab plays its own game: the backend keeps one board per id.
 function getGameId(): string {
   let gameId = sessionStorage.getItem(GAME_ID_KEY);
@@ -78,7 +82,7 @@ function storedCpuConfig(): CpuConfig {
 const gameApi = axios.create({ headers: { "X-Game-Id": getGameId() } });
 
 // The game as the server holds it, or null when the server cannot be reached.
-async function observe(): Promise<GameState | null> {
+async function observe(): Promise<ObservedGame | null> {
   try {
     return (await gameApi.get(apiUrl + "/connect_four/observe")).data;
   } catch (error) {
@@ -166,7 +170,14 @@ async function botTurn(
       setProgress(1);
       return true;
     }
-    const state = await observe();
+    let state = await observe();
+    const refusedAsBusy = axios.isAxiosError(error) && error.response?.status === HTTP_CONFLICT;
+    // The server is still working on a request sent before the page was reloaded: follow it until it has ended.
+    while (refusedAsBusy && state !== null && state.busy) {
+      await new Promise((r) => setTimeout(r, BUSY_RETRY_MS));
+      await pollProgress(setProgress);
+      state = await observe();
+    }
     if (state === null) {
       console.error("The bot could not play.", error);
       return false;
@@ -176,31 +187,19 @@ async function botTurn(
       setProgress(1);
       return true;
     }
-    if (!(axios.isAxiosError(error) && error.response?.status === HTTP_CONFLICT)) {
+    if (!refusedAsBusy) {
       console.error("The bot could not play.", error);
       return false;
     }
-    // The server is still searching for a request sent before the page was reloaded: follow its progress, and ask
-    // again once the progress stands still, which is when that search has ended.
-    let previous: number | null;
-    let progress = await pollProgress(setProgress);
-    do {
-      previous = progress;
-      await new Promise((r) => setTimeout(r, BUSY_RETRY_MS));
-      progress = await pollProgress(setProgress);
-    } while (progress !== previous);
   }
 }
 
-// The search's progress as the server reports it, or null when it could not be read.
-async function pollProgress(setProgress: (progress: number) => void): Promise<number | null> {
+async function pollProgress(setProgress: (progress: number) => void): Promise<void> {
   try {
     const progress = await gameApi.get(apiUrl + "/connect_four/bot_progress");
     setProgress(progress.data);
-    return progress.data;
   } catch (error) {
     console.warn("could not read the bot's progress", error); // the bar is cosmetic, keep waiting for the move
-    return null;
   }
 }
 

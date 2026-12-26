@@ -99,6 +99,13 @@ class TestGames:
         assert client.get("/connect_four/observe", headers=game("alice")).json()["grid"] == played.json()["grid"]
         assert client.get("/connect_four/reset", headers=game("alice")).status_code == 200
 
+    def test_observe_reports_the_game_busy_while_a_request_holds_it(self, client: TestClient) -> None:
+        assert client.get("/connect_four/observe", headers=game("alice")).json()["busy"] is False
+        with backend._games["alice"].lock:  # as during the bot's search
+            assert client.get("/connect_four/observe", headers=game("alice")).json()["busy"] is True
+            assert client.get("/connect_four/observe", headers=game("bob")).json()["busy"] is False
+        assert client.get("/connect_four/observe", headers=game("alice")).json()["busy"] is False
+
     @pytest.mark.parametrize("action", [-1, 7])
     def test_move_outside_the_board_is_refused(self, client: TestClient, action: int) -> None:
         assert client.post("/connect_four/play", params={"action": action}, headers=game("alice")).status_code == 422
