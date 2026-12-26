@@ -22,42 +22,38 @@ if TYPE_CHECKING:
     from litrl.schema.env import EnvSchema
 
 
-def make_multiagent(
-    id: PettingZooId,  # noqa: A002
-    **kwargs: Any,
-) -> ConnectFour:
+def make_multiagent(**kwargs: Any) -> ConnectFour:
     kwargs.pop("opponent", None)
     kwargs.pop("val", None)
-    del id
     return ConnectFour(**kwargs)
 
 
 def make(
-    id: GymId | PettingZooId,  # noqa: A002
+    env_id: GymId | PettingZooId,
     *,
     val: bool = False,
     **kwargs: Any,
 ) -> Env[Any, Any]:
-    logger.debug(f"Creating environment: {id.value} with kwargs {kwargs}")
+    logger.debug(f"Creating environment: {env_id.value} with kwargs {kwargs}")
     render_mode = kwargs.pop("render_mode", "rgb_array") if val else kwargs.pop("render_mode", None)
     render_each_n_episodes = kwargs.pop("render_each_n_episodes", 1)
     video_each_n_episodes = render_each_n_episodes if val else None
     opponent = kwargs.pop("opponent", None)
     env: gym.Env[Any, Any]
-    match id:
+    match env_id:
         case PettingZooId.CONNECT_FOUR:
             return StaticOpponentEnv(
-                make_multiagent(PettingZooId.CONNECT_FOUR, render_mode=render_mode, **kwargs),
+                make_multiagent(render_mode=render_mode, **kwargs),
                 opponent,
                 video_each_n_episodes,
             )
         case GymId.CARTPOLE:
-            env = gym.make(id=id.value, render_mode=render_mode, **kwargs)
+            env = gym.make(id=env_id.value, render_mode=render_mode, **kwargs)
         case GymId.BREAKOUT:
             # Imported here: stable-baselines3 takes seconds to import and only Atari needs it.
             from stable_baselines3.common import atari_wrappers
 
-            env = gym.make(id.value, render_mode=render_mode, **kwargs)
+            env = gym.make(env_id.value, render_mode=render_mode, **kwargs)
             env = atari_wrappers.NoopResetEnv(env, noop_max=30)
             env = atari_wrappers.MaxAndSkipEnv(env, skip=4)
             env = atari_wrappers.EpisodicLifeEnv(env)

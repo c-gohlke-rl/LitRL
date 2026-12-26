@@ -41,7 +41,7 @@ class AppState:
     agent: Agent[Any, int] | None = None
 
     def __init__(self) -> None:
-        self.env = make_multiagent(id=PettingZooId.CONNECT_FOUR, render_mode="rgb_array")
+        self.env = make_multiagent(render_mode="rgb_array")
         self.env.reset(seed=123)
         self.lock = Lock()  # held while a move or a restart changes the game
         self.human: ConnectFourAgentID = "player_0"  # the visitor opens every game, the bot replies
