@@ -30,7 +30,6 @@ const EnvContainer: React.FC<ContainerProps> = ({ name }) => {
   useEffect(() => {
     const fetchVideo = async () => {
       const blobUrl = apiUrl + "/get_huggingface_video?env_id=" + name;
-      console.log("getting blob from", blobUrl);
       const blob = await fetchBlob(blobUrl);
       const url = URL.createObjectURL(blob);
       videoRef.current!.src = url;
