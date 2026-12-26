@@ -21,14 +21,12 @@ MERIT_ORDER = np.argsort(MARGINAL_COST)
 HORIZON = 24  # hours
 LOST_LOAD_COST = 1000.0  # $/MWh of demand that is not served
 REWARD_SCALE = 10_000.0  # $ per unit of reward
-DEMAND_NOISE = 10.0  # MW, standard deviation of the hourly noise
 
 # COMMITMENTS[action, generator] tells whether the action runs the generator: the action's bits.
 COMMITMENTS = (np.arange(2**N_GENERATORS)[:, None] >> np.arange(N_GENERATORS)) & 1 == 1
 
 FRAME_HEIGHT = 200
 HOUR_WIDTH = 20
-GENERATOR_COLORS = np.array([[60, 90, 160], [240, 160, 40], [200, 50, 50]], dtype=np.uint8)
 
 
 def dispatch(commitment: npt.NDArray[np.bool_], demand: float) -> npt.NDArray[np.float64]:
@@ -68,8 +66,7 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], np.int64]):
         # One more hour than the horizon: the last observation shows the demand after the day.
         hours = np.arange(HORIZON + 1)
         daily_shape = 350 - 130 * np.cos(2 * np.pi * (hours - 4) / 24)
-        noise = self.np_random.normal(0, DEMAND_NOISE, size=HORIZON + 1)
-        self.demand = daily_shape * self.np_random.uniform(0.9, 1.15) + noise
+        self.demand = daily_shape * self.np_random.uniform(0.9, 1.15)
         self.outputs = np.zeros((HORIZON, N_GENERATORS))
         return self._observation(), {"action_mask": self._action_mask()}
 
@@ -113,7 +110,7 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], np.int64]):
         return legal.astype(np.int8)
 
     def render(self) -> npt.NDArray[np.uint8]:
-        """Draw the output of each generator as stacked bars, one per hour, under the demand in black."""
+        """Draw the output of each generator as stacked grey bars, one per hour, under the demand in black."""
         frame = np.full((FRAME_HEIGHT, HORIZON * HOUR_WIDTH, 3), 255, dtype=np.uint8)
         pixels_per_mw = (FRAME_HEIGHT - 1) / MAX_OUTPUT.sum()
 
@@ -124,7 +121,7 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], np.int64]):
             columns = slice(hour * HOUR_WIDTH + 2, (hour + 1) * HOUR_WIDTH - 2)
             stacked = np.concatenate([[0.0], np.cumsum(self.outputs[hour])])
             for generator in range(N_GENERATORS):
-                frame[row(stacked[generator + 1]) : row(stacked[generator]), columns] = GENERATOR_COLORS[generator]
+                frame[row(stacked[generator + 1]) : row(stacked[generator]), columns] = 60 + 60 * generator
             demand_row = row(min(self.demand[hour], MAX_OUTPUT.sum()))
             frame[demand_row : demand_row + 2, hour * HOUR_WIDTH : (hour + 1) * HOUR_WIDTH] = 0
         return frame
