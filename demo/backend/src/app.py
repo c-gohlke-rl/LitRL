@@ -1,15 +1,9 @@
 from __future__ import annotations
 
-import sys
 from collections import OrderedDict
 from functools import cache
 from threading import Lock
-from typing import TYPE_CHECKING, Any, Generator, Union
-
-if sys.version_info[:2] >= (3, 11):
-    from typing import Annotated
-else:
-    from typing_extensions import Annotated  # noqa: TCH002
+from typing import TYPE_CHECKING, Annotated, Any, Generator
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -87,8 +81,10 @@ def create_app() -> FastAPI:  # noqa: C901 # TODO move to routes
         action: int,
         app_state: Annotated[AppState, Depends(dependency=exclusive_game)],
     ) -> GridResponseType:
+        if not app_state.is_humans_turn():
+            raise HTTPException(status.HTTP_409_CONFLICT, "it is the bot's turn")
         if not app_state.is_legal(action):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"column {action} cannot be played")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"column {action} cannot be played")
         return app_state.step(action)
 
     @app.get(path="/connect_four/observe", response_model=GridResponseType)
@@ -102,12 +98,15 @@ def create_app() -> FastAPI:  # noqa: C901 # TODO move to routes
         cpu_config: CpuConfig,
         app_state: Annotated[AppState, Depends(dependency=exclusive_game)],
     ) -> BotResponseType:
+        if app_state.is_humans_turn():
+            raise HTTPException(status.HTTP_409_CONFLICT, "it is the human's turn")
         app_state.set_config(cpu_config)
         action = app_state.get_action()
         response = app_state.step(action)
         return BotResponseType(
             grid=response.grid,
-            done=response.done,
+            outcome=response.outcome,
+            turn=response.turn,
             action=action,
         )
 
@@ -129,10 +128,10 @@ def create_app() -> FastAPI:  # noqa: C901 # TODO move to routes
 
     @app.get(path="/get_huggingface_video")
     def endpoint_get_huggingface_video(
-        env_id: Union[GymId, PettingZooId],  # noqa: UP007
+        env_id: GymId | PettingZooId,
         hf_client: Annotated[HuggingFaceClient, Depends(dependency=get_hf_client)],
     ) -> StreamingResponse:
-        return stream_mp4(mp4_path=hf_client.mp4_paths[env_id])
+        return stream_mp4(mp4_path=hf_client.mp4_paths[env_id.value])
 
     @app.exception_handler(exc_class_or_status_code=RequestValidationError)
     async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -143,7 +142,7 @@ def create_app() -> FastAPI:  # noqa: C901 # TODO move to routes
         logger.error(f"{request}: {exc}")
         exc_str = str(exc).replace("\n", " ").replace("   ", " ")
         content = {"status_code": 10422, "message": exc_str, "data": None}
-        return JSONResponse(content=content, status_code=status.HTTP_422_UNPROCESSABLE_ENTITY)
+        return JSONResponse(content=content, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
 
     app.add_middleware(
         middleware_class=CORSMiddleware,

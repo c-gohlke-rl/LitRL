@@ -6,7 +6,7 @@ import numpy as np
 
 from litrl.algo.mcts.edge import Edge
 from litrl.algo.mcts.mcts import MCTS
-from litrl.algo.mcts.mcts_config import MCTSConfigBuilder
+from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.node import ChildNode, Node, Root
 from litrl.algo.mcts.rollout import VanillaRollout
 from litrl.algo.mcts.typing import MctsActionType
@@ -15,6 +15,8 @@ from litrl.common.agent import RandomMultiAgent
 
 if TYPE_CHECKING:
     from litrl.env.connect_four import ConnectFour
+
+SEED = 123
 
 
 def assert_equals(a: dict[str, Any], b: dict[str, Any]) -> None:
@@ -51,11 +53,15 @@ class TestReproducibility:
         connect_four: ConnectFour,
         simulations: int = 1,
     ) -> None:
-        mcts_config = MCTSConfigBuilder().set_simulations(simulations).build()
+        mcts_config = MCTSConfig(
+            simulations=simulations, evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
+        )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         mcts.get_action()
         assert mcts.root.visits == simulations
-        new_mcts_config = MCTSConfigBuilder().set_simulations(simulations).build()
+        new_mcts_config = MCTSConfig(
+            simulations=simulations, evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
+        )
         new_mcts = MCTS(env=connect_four, cfg=new_mcts_config)
         new_mcts.get_action()
 
@@ -69,7 +75,10 @@ class TestReproducibility:
     ) -> None:
         expected_selection = None
         for _ in range(n_runs):
-            mcts_config = MCTSConfigBuilder().set_simulations(simulations).build()
+            mcts_config = MCTSConfig(
+                simulations=simulations,
+                evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
+            )
             mcts = MCTS(env=connect_four, cfg=mcts_config)
             mcts.get_action()
 
@@ -115,8 +124,7 @@ class TestReproducibility:
     ) -> None:
         expected_action = None
         for _ in range(n_runs):
-            agent = RandomMultiAgent[Any, Any, MctsActionType, Any]()
-            agent.seed(seed=123)
+            agent = RandomMultiAgent[Any, Any, MctsActionType, Any](np.random.default_rng(seed=123))
             action = agent.get_action(connect_four)
             if expected_action is None:
                 expected_action = action

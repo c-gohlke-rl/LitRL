@@ -8,25 +8,27 @@ import numpy as np
 from loguru import logger
 
 if TYPE_CHECKING:
-    from litrl.env.connect_four import ConnectFour
+    from litrl.env.connect_four import ConnectFour, ConnectFourAgentID
 
 from litrl import make_multiagent
 from litrl.algo.mcts.agent import MCTSAgent
-from litrl.algo.mcts.mcts_config import MCTSConfigBuilder
+from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.rollout import VanillaRollout
 from litrl.common.agent import Agent, RandomMultiAgent
 from litrl.common.load import best_run_id, load
+from litrl.env.typing import PettingZooId
 from litrl.model.sac.agents import SacDeterministicAgent
 from litrl.model.typing import ModelId
-from src.typing import AgentType, CpuConfig, GridResponseType, RolloutPolicy
+from src.typing import AgentType, CpuConfig, GridResponseType, Player, RolloutPolicy
 
 DEFAULT_SIMULATIONS = 50
+ROLLOUT_SEED = 123  # every MCTS bot draws its random rollouts from the same stream
 
 
 @cache
 def best_sac_agent() -> SacDeterministicAgent:
     """Load the best published Connect Four policy once; every game shares it, as it keeps no state between moves."""
-    model = load("ConnectFour-v3", ModelId.MASAC, best_run_id("ConnectFour-v3", ModelId.MASAC))
+    model = load(PettingZooId.CONNECT_FOUR, ModelId.MASAC, best_run_id(PettingZooId.CONNECT_FOUR, ModelId.MASAC))
     return SacDeterministicAgent(model.actor)
 
 
@@ -35,12 +37,13 @@ class AppState:
 
     env: ConnectFour
     cpu_config: CpuConfig
-    agent: Agent[Any, int] | None = None
+    agent: Agent[Any, int] | Agent[Any, np.int64] | None = None
 
     def __init__(self) -> None:
-        self.env = make_multiagent(id="ConnectFour-v3", render_mode="rgb_array")
+        self.env = make_multiagent(render_mode="rgb_array")
         self.env.reset(seed=123)
         self.lock = Lock()  # held while a move or a restart changes the game
+        self.human: ConnectFourAgentID = "player_0"  # the visitor opens every game, the bot replies
 
         self.cpu_config: CpuConfig = CpuConfig(agent_type=AgentType.MCTS, simulations=500)
         self.set_agent(self.cpu_config)  # TODO in properties setter.
@@ -53,10 +56,10 @@ class AppState:
         else:
             logger.info("cpu_config unchanged")
 
-    def create_rollout(self, rollout_policy: RolloutPolicy) -> Agent[Any, Any]:
+    def create_rollout(self, rollout_policy: RolloutPolicy | None) -> Agent[Any, Any]:
         if rollout_policy == RolloutPolicy.SAC:
             return best_sac_agent()
-        return RandomMultiAgent(np.random.default_rng(seed=123))
+        return RandomMultiAgent(np.random.default_rng(seed=ROLLOUT_SEED))
 
     def can_reuse_mcts_computations(self, cpu_config: CpuConfig) -> bool:
         return (
@@ -70,13 +73,10 @@ class AppState:
     def set_agent(self, cpu_config: CpuConfig) -> None:
         if cpu_config.agent_type == AgentType.MCTS:
             if not self.can_reuse_mcts_computations(cpu_config):
-                # fmt: off
-                mcts_config = (
-                    MCTSConfigBuilder()
-                    .set_simulations(cpu_config.simulations or DEFAULT_SIMULATIONS)
-                    .set_evaluation_strategy(VanillaRollout(rollout_agent=self.create_rollout(cpu_config.rollout_policy)))
-                ).build()
-                # fmt: on
+                mcts_config = MCTSConfig(
+                    simulations=cpu_config.simulations or DEFAULT_SIMULATIONS,
+                    evaluation_strategy=VanillaRollout(rollout_agent=self.create_rollout(cpu_config.rollout_policy)),
+                )
                 self.agent = MCTSAgent(cfg=mcts_config)
                 logger.debug("set_agent: MCTSAgent")
             else:
@@ -85,9 +85,9 @@ class AppState:
                 # same rollout policy: keep the search tree, only the budget changes
                 self.agent.mcts.cfg.simulations = cpu_config.simulations or DEFAULT_SIMULATIONS
         elif cpu_config.agent_type == AgentType.RANDOM:
-            self.agent = RandomMultiAgent()
+            self.agent = RandomMultiAgent(np.random.default_rng())
         elif cpu_config.agent_type == AgentType.SAC:
-            self.agent = best_sac_agent()  # type: ignore[assignment]  # its actions are np.int64
+            self.agent = best_sac_agent()
         else:
             msg = f"cpu_config.name: {cpu_config.agent_type}"
             raise NotImplementedError(msg)
@@ -95,7 +95,10 @@ class AppState:
     def get_action(self) -> int:
         if self.agent is None:
             raise ValueError
-        return self.agent.get_action(env=self.env)
+        return int(self.agent.get_action(env=self.env))
+
+    def is_humans_turn(self) -> bool:
+        return self.env.agent_selection == self.human
 
     def is_legal(self, action: int) -> bool:
         mask = self.env.observe(self.env.agent_selection)["action_mask"]
@@ -115,11 +118,13 @@ class AppState:
             self.env.reset()
         return self.observe()
 
-    def observe(self) -> None:
+    def observe(self) -> GridResponseType:
         obs = self.env.observe("player_1")
-        return GridResponseType(  # type: ignore[no-any-return]
+        done = bool(
+            self.env.terminations[self.env.agent_selection] or self.env.truncations[self.env.agent_selection],
+        )  # TODO why needed?
+        return GridResponseType(
             grid=obs["observation"].tolist(),
-            done=bool(
-                self.env.terminations[self.env.agent_selection] or self.env.truncations[self.env.agent_selection],
-            ),  # TODO why needed?
+            outcome=float(self.env.rewards[self.human]) if done else None,
+            turn=None if done else Player.HUMAN if self.is_humans_turn() else Player.BOT,
         )

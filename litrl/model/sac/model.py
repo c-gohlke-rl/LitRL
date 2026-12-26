@@ -43,6 +43,7 @@ InfoType = Dict[str, Any]
 # pylint: enable=duplicate-code
 
 EnvType = SingleAgentEnv[Any, np.int64]
+TRAIN_REWARD = "train_reward"  # checkpoint key of the running training reward
 
 
 ModelSchemaType = TypeVar("ModelSchemaType", bound=SacConfigSchema[EnvType])
@@ -169,8 +170,9 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         self.cfg = cfg
         self.env_cfg = env_cfg
         self.save_hyperparameters()
-        self.env = make_env(env_cfg, val=False)
-        self.val_env = make_env(env_cfg, val=True)
+        # The opponents draw from their own streams, apart from the two that `seed_all` gives the envs.
+        self.env = make_env(env_cfg, val=False, opponent_seed=cfg.seed + 2)
+        self.val_env = make_env(env_cfg, val=True, opponent_seed=cfg.seed + 3)
         if not isinstance(self.env.action_space, Discrete):
             raise TypeError
         # A discrete policy's entropy lies in [0, log(n_actions)]: aim for a fraction of that maximum.
@@ -200,6 +202,22 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         self.env.close()
         self.val_env.close()
         super().teardown(stage)
+
+    def on_save_checkpoint(self, checkpoint: dict[str, Any]) -> None:
+        """Save the running training reward, which torchmetrics keeps out of the module's weights."""
+        super().on_save_checkpoint(checkpoint)
+        checkpoint[TRAIN_REWARD] = {
+            "states": self.train_reward_metric.metric_state,
+            "num_vals_seen": self.train_reward_metric._num_vals_seen,  # noqa: SLF001
+        }
+
+    def on_load_checkpoint(self, checkpoint: dict[str, Any]) -> None:
+        """Take the running training reward back; a checkpoint without one leaves it empty."""
+        super().on_load_checkpoint(checkpoint)
+        if TRAIN_REWARD in checkpoint:
+            for name, value in checkpoint[TRAIN_REWARD]["states"].items():
+                setattr(self.train_reward_metric, name, value)
+            self.train_reward_metric._num_vals_seen = checkpoint[TRAIN_REWARD]["num_vals_seen"]  # noqa: SLF001
 
     def seed_all(self) -> None:
         self.np_random = np.random.default_rng(self.cfg.seed)
@@ -379,8 +397,8 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         return self.env.action_space.sample(mask)  # type: ignore[no-any-return]  # the action type is not in the env's type
 
     def train_dataloader(self) -> DataLoader[Experience]:
-        logger.warning("The dataloader is not loaded from a previous checkpoint")  # TODO
-        if self.cfg.warm_start_steps is not None:
+        # A resumed run already holds the experience of its checkpoint.
+        if self.cfg.warm_start_steps is not None and len(self.buffer) == 0:
             logger.info(f"Warm start, collecting {int(self.cfg.warm_start_steps)} steps with a random policy")
             for _ in range(int(self.cfg.warm_start_steps)):
                 action = self.random_action(self.mask)

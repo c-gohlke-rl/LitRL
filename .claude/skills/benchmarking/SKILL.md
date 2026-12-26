@@ -11,17 +11,15 @@ There is no separate benchmark script: a run is `python -m litrl` with `key=valu
 
 ## How results are recorded
 
-- **Store**: a file-based MLflow store at `temp/mlruns`, relative to the directory the run was started from.
+- **Store**: a file-based MLflow store at `~/mlflow` (`trainer.logger.save_dir` in the config), shared by every checkout and worktree.
 - **Metrics**: `val_reward` (once per epoch), `episode_reward` and `epoch`. The x axis is the training step.
 - **Config as params**: the `model.cfg` block is logged as MLflow params named `cfg/<key>` and the `env` block as `env_cfg/<key>`,
   nested keys with slashes: `cfg/lr`, `cfg/seed`, `cfg/buffer/batch_size`, `env_cfg/id`.
 - **Config as tags**: `run_tags` (`litrl/train.py`) sets `tags.model` (`model.id`), `tags.env` (`env.id`),
   and `load_path: latest` searches on them (`litrl/common/mlflow.py`).
-- **Checkpoint**: the best one, in `temp/mlruns/<experiment_id>/<run_id>/checkpoints/`, named `val_reward=…__epoch=…__step=….ckpt`.
+- **Checkpoint**: the best one, in `~/mlflow/<experiment_id>/<run_id>/checkpoints/`, named `val_reward=…__epoch=…__step=….ckpt`.
 
 ## Run
-
-Work from one directory for the whole benchmark (see the store trap below).
 
 ```bash
 uv run -m litrl --config=sac_cartpole load_path=null \
@@ -44,10 +42,11 @@ Filter on the config. Param values are strings and keys with a slash need backti
 
 ```python
 import os
+from pathlib import Path
 os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
 import mlflow
 
-mlflow.set_tracking_uri("temp/mlruns")
+mlflow.set_tracking_uri(str(Path.home() / "mlflow"))
 runs = mlflow.search_runs(
     search_all_experiments=True,
     filter_string=(
@@ -65,17 +64,34 @@ best = max(m.value for m in history)
 To browse instead:
 
 ```bash
-MLFLOW_ALLOW_FILE_STORE=true uv run mlflow ui --backend-store-uri "$PWD/temp/mlruns" --port 5001
+MLFLOW_ALLOW_FILE_STORE=true uv run mlflow ui --backend-store-uri "$HOME/mlflow" --port 5001
 ```
 
 Report a comparison as mean and spread over seeds per variant, with the budget and the run ids, and say whether you compared the final or the best `val_reward`.
+
+## Judge a comparison
+
+A difference counts only when it holds on converged curves and is larger than the spread between seeds.
+
+- **Train until the curves flatten.** Compare the mean of the last epochs, not a window in the middle of the climb.
+  MASAC on Connect Four at 15 epochs showed a threshold change ahead by 0.2 on each of three seeds; at 35 epochs the gap was gone.
+  If the curves still rise at the end of the budget, say so and don't call a winner.
+- **Count the validation games.** One point of `val_reward` is the mean of `model.cfg.val_episodes` games.
+  With 20 games of a win/loss outcome a point moves by about ±0.2 on its own; raise `val_episodes` or average over epochs.
+- **Check the mechanism, not only the score.** When a change is meant to trigger something (an opponent switch, a schedule),
+  read the logged metrics of both variants to see when it triggered. The baseline may do it too, only later.
+- **Plot the per-epoch mean over seeds for each variant.** A PR description can carry the curve as a `mermaid` `xychart-beta` block built from the logged values.
 
 ## Traps
 
 1. **The default budget is 500 epochs of 5000 steps.** At roughly 5 to 6 minutes per epoch for SAC on a laptop CPU that is about two days. Set `trainer.max_epochs` on purpose.
 2. **The seed is fixed at 123.** Repeating a command gives a repeat, not a second sample. Vary `model.cfg.seed`.
-3. **The store path is relative.** `temp/mlruns` resolves against the current directory, so each worktree has its own store. Start runs and query them from the same directory, or pass an absolute path when querying.
+3. **The store is shared.** Runs of every branch and worktree land in `~/mlflow`, so filter on the config and on `tags.mlflow.source.git.branch` when branches differ in behaviour.
 4. **MLflow refuses the file store outside LitRL.** `import litrl` sets `MLFLOW_ALLOW_FILE_STORE=true`; a standalone script or `mlflow ui` has to set it itself or fails with a "maintenance mode" error.
 5. **Param filters compare strings.** ``params.`cfg/lr` = '1e-4'`` matches nothing; the stored value is `'0.0001'`. Look the exact string up in the `params.*` columns of an unfiltered `search_runs` first.
 6. **Killed and live runs look the same.** Both have status `RUNNING` and no end time. Filter on `attributes.status = 'FINISHED'`, or check that the process is alive before reading a `RUNNING` run as in progress.
 7. **`metrics.val_reward` in `search_runs` is the last value, not the best.** Use `get_metric_history` for the best value or the curve. The checkpoint file name carries the best value.
+8. **A seed does not pin a run.** Two runs with the same config and seed give different curves. Treat every run as an independent sample: more seeds add samples, but runs of two variants with the same seed are not a matched pair.
+9. **A run cannot be extended.** Only the best checkpoint is saved, and loading it restores neither the replay buffer nor the MASAC training opponent. For a longer budget, start again from scratch with a larger `trainer.max_epochs`.
+10. **Parallel runs share the CPU.** Six MASAC Connect Four runs side by side take about 3.4 minutes per epoch each on a laptop. Time the first epochs before giving an ETA.
+11. **A sleeping laptop pauses the runs.** They resume on wake, with nothing in the logs to show the gap. Keep the machine on power and start long runs under `caffeinate -i`.

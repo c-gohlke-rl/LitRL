@@ -49,7 +49,7 @@ def test_self_play_opponent_plays_with_an_actor_on_an_accelerator() -> None:
     opponent = model.get_opponent(model.env)
     assert isinstance(opponent, SacStochasticAgent)
 
-    env = make_multiagent("ConnectFour-v3")
+    env = make_multiagent()
     env.reset(seed=123)
     action = opponent.get_action(env)
     assert env.observe(env.agent_selection)["action_mask"][action] == 1

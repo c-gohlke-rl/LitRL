@@ -15,6 +15,7 @@ from torchrl.data.replay_buffers.replay_buffers import TensorDictReplayBuffer
 from litrl.common.dummy_loader import DummyLoader
 from litrl.common.huggingface import DATASET_REPO_TYPE
 from litrl.env.make import make_env, make_opponent
+from litrl.env.static_opponent import StaticOpponentEnv
 from litrl.env.typing import SingleAgentEnv
 from litrl.model.alphago.actor import Actor
 from litrl.model.alphago.critic import Critic
@@ -50,14 +51,17 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         self.automatic_optimization = False
         self.cfg = cfg
         self.env_cfg = env_cfg
-        self.env = make_env(env_cfg, val=False)
+        torch.manual_seed(self.cfg.seed)
+        # Each opponent and the dataset's two agents draw from their own stream: seed + 1, seed + 2, ...
+        self.env = make_env(env_cfg, val=False, opponent_seed=self.cfg.seed + 1)
         self.env.reset(seed=self.cfg.seed)
-        self.val_env = make_env(env_cfg, val=True)
+        self.val_env = make_env(env_cfg, val=True, opponent_seed=self.cfg.seed + 2)
 
         self.actor_criterion = torch.nn.CrossEntropyLoss()
         self.critic_criterion = torch.nn.MSELoss()
         self.opponents: dict[str, Agent[Any, int]] = {
-            opponent.name: make_opponent(opponent) for opponent in self.cfg.val_opponents
+            opponent.name: make_opponent(opponent, self.cfg.seed + 5 + index)
+            for index, opponent in enumerate(self.cfg.val_opponents)
         }
         action_space = self.val_env.action_space
         obs_space = self.val_env.observation_space
@@ -75,6 +79,10 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
             obs_size *= s
         self.actor = Actor(obs_size, self.cfg.hidden_size, n_actions, self.cfg.n_hidden_layers)
         self.critic = Critic(obs_size, self.cfg.hidden_size, self.cfg.n_hidden_layers)
+        self.buffer = TensorDictReplayBuffer(
+            storage=LazyMemmapStorage(max_size=self.cfg.buffer.max_size),
+            batch_size=self.cfg.buffer.batch_size,
+        )
 
     def configure_optimizers(self) -> OptimizerLRScheduler:
         return (
@@ -108,17 +116,14 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         critic_optimizer.step()
 
     def train_dataloader(self) -> DataLoader[Experience]:
-        if self.cfg.dataset is None:
-            experience = gen_dataset(buffer_size=self.cfg.warm_start_steps)
-        else:
-            experience = self._published_experience(self.cfg.dataset)
-
-        buffer = TensorDictReplayBuffer(
-            storage=LazyMemmapStorage(max_size=self.cfg.buffer.max_size),
-            batch_size=self.cfg.buffer.batch_size,
-        )
-        buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]
-        return buffer  # type: ignore[no-any-return]
+        # A resumed run already holds the dataset of its checkpoint.
+        if len(self.buffer) == 0:
+            if self.cfg.dataset is None:
+                experience = gen_dataset(buffer_size=self.cfg.warm_start_steps, seed=self.cfg.seed + 3)
+            else:
+                experience = self._published_experience(self.cfg.dataset)
+            self.buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]
+        return self.buffer  # type: ignore[no-any-return]
 
     @staticmethod
     def _published_experience(dataset: str) -> Experience:
@@ -139,7 +144,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         del batch
         rewards = {"actor": 0.0, "critic": 0.0}
         for opponent_name, opponent in self.opponents.items():
-            self.val_env.get_wrapper_attr("set_opponent")(opponent)
+            cast(StaticOpponentEnv[Any, Any], self.val_env).opponent = opponent
             # eval actor
             agents = {"actor": self.actor, "critic": self.critic}
             for agent_name, agent in agents.items():
@@ -156,7 +161,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                     )
                     terminated, truncated = False, False
                     while not (terminated or truncated):
-                        # gymnasium 1.x wrappers no longer forward attributes, agents need the raw env
+                        # Agents read the two-player env, where the player to move is known.
                         action = agent.get_action(self.val_env.unwrapped)  # type: ignore[operator]
                         _, _, terminated, truncated, info = self.val_env.step(action)
                     pairing_reward += float(info["episode"]["r"]) / self.cfg.val_episodes

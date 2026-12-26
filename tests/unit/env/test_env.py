@@ -36,7 +36,7 @@ class TestEnv:
 
 
 def test_copy_is_an_independent_game_at_the_same_position() -> None:
-    env = make_multiagent("ConnectFour-v3")
+    env = make_multiagent()
     env.reset(seed=123)
     env.step(3)
     board, mover = list(env.board), env.agent_selection

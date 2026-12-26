@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from litrl.env.make import make
+from litrl.env.typing import GymId
 from litrl.env.unit_commitment import HORIZON, REWARD_SCALE, UnitCommitment, dispatch
 
 BASELOAD, ALL_OFF, BASELOAD_AND_MID, BASELOAD_AND_PEAKER, ALL_ON = 0b001, 0b000, 0b011, 0b101, 0b111
@@ -58,7 +59,7 @@ def test_mask_enforces_minimum_up_and_down_times(env: UnitCommitment) -> None:
 def test_episode_lasts_a_day_and_is_reproducible() -> None:
     episodes = []
     for _ in range(2):
-        env = make("UnitCommitment-v0", val=False)
+        env = make(GymId.UNIT_COMMITMENT, val=False)
         obs, _ = env.reset(seed=7)
         observations, rewards, terminated = [obs], [], False
         while not terminated:

@@ -27,9 +27,11 @@ jobs:
     env:
       HF_MODEL_REPO: c-gohlke/LitRL
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: set up uv with python 3.13
-        uses: astral-sh/setup-uv@v10.4.2
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
       - name: Deploy Model Card
@@ -46,9 +48,11 @@ jobs:
       HF_FRONTEND_SERVER_REPO: c-gohlke/LitRL-Demo-Frontend
       HF_FRONTEND_STATIC_REPO: c-gohlke/LitRL-Demo-Static
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: set up uv with python 3.13
-        uses: astral-sh/setup-uv@v10.4.2
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
       - name: Deploy Backend
@@ -57,7 +61,7 @@ jobs:
         run: uv run --no-project --with huggingface-hub==2.8.0 --with pyrootutils==1.0.4 python -m scripts.huggingface.deploy_backend
       - name: Build Frontend
         run: |
-          npm install --prefix demo/frontend
+          npm ci --prefix demo/frontend
           npm run build --prefix demo/frontend
       - name: Deploy Frontend
         env:

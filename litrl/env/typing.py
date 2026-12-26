@@ -1,31 +1,45 @@
 from __future__ import annotations
 
 from abc import ABC
+from enum import StrEnum
 from typing import (
     TYPE_CHECKING,
     Any,
     Generic,
-    List,
     Literal,
     Protocol,
     TypeVar,
     Union,
-    cast,
-    get_args,
     runtime_checkable,
 )
 
 from typing_extensions import TypedDict
 
 if TYPE_CHECKING:
-    from gymnasium.spaces import Space
+    from gymnasium.spaces import Dict, Space
     from pettingzoo.utils import agent_selector
     from typing_extensions import Self
 
 
 ConfigEnvId = Literal["cartpole", "lunar_lander", "breakout", "connect_four"]
-PettingZooId = Literal["ConnectFour-v3"]
-GymId = Literal["CartPole-v1", "BreakoutNoFrameskip-v4", "LunarLander-v2", "UnitCommitment-v0"]
+
+
+# The env ids are `StrEnum`s: MLflow logs `str()` of a config value as the run's parameter, here the name itself.
+class PettingZooId(StrEnum):
+    """A two-player environment, by its name in configs, MLflow and the model repository."""
+
+    CONNECT_FOUR = "ConnectFour-v3"
+
+
+class GymId(StrEnum):
+    """A single-player environment, by its name in configs, MLflow and the model repository."""
+
+    CARTPOLE = "CartPole-v1"
+    BREAKOUT = "BreakoutNoFrameskip-v4"
+    LUNAR_LANDER = "LunarLander-v2"
+    UNIT_COMMITMENT = "UnitCommitment-v0"
+
+
 EnvId = ConfigEnvId
 ActType = TypeVar("ActType")
 ObsType = TypeVar("ObsType")
@@ -35,8 +49,6 @@ ObsType_co = TypeVar("ObsType_co", covariant=True)
 ObsShape = TypeVar("ObsShape")
 MaskShape = TypeVar("MaskShape")
 AgentID = TypeVar("AgentID")
-PETTINGZOO_IDS = cast(List[PettingZooId], get_args(PettingZooId))
-GYM_IDS = cast(List[GymId], get_args(GymId))
 
 
 class MaskedObs(TypedDict, Generic[ObsType, MaskType]):
@@ -62,10 +74,6 @@ class SingleAgentEnv(Protocol, Generic[ObsType_co, ActType]):
     @property
     def unwrapped(self) -> Self:
         ...
-
-    def get_wrapper_attr(self, attribute: str) -> Any:
-        del attribute
-        raise NotImplementedError
 
     @property
     def observation_space(self) -> Space[ObsType_co]:
@@ -99,14 +107,6 @@ class SingleAgentEnv(Protocol, Generic[ObsType_co, ActType]):
         ...
 
 
-class OpponentEnv(
-    SingleAgentEnv[ObsType_co, ActType],
-    Protocol,
-    Generic[ObsType_co, ActType],
-):
-    """Describes an SingleAgentEnv environment that was wrapped by the StaticOpponent wrapper."""
-
-
 class MultiAgentEnv(ABC, Generic[ObsType_co, ActType, AgentID]):
     """PettingZoo environments are not very mature yet and yield unexpected bugs.
 
@@ -123,6 +123,7 @@ class MultiAgentEnv(ABC, Generic[ObsType_co, ActType, AgentID]):
     _agent_selector: agent_selector
     episode_steps: int  # TODO update properly
     render_mode: str | None
+    metadata: dict[str, Any]
 
     def step(self, action: ActType) -> None:
         del action
@@ -136,6 +137,10 @@ class MultiAgentEnv(ABC, Generic[ObsType_co, ActType, AgentID]):
         raise NotImplementedError
 
     def action_space(self, agent: AgentID) -> Space[ActType]:
+        del agent
+        raise NotImplementedError
+
+    def observation_space(self, agent: AgentID) -> Dict:
         del agent
         raise NotImplementedError
 
