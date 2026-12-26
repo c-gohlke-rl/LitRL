@@ -68,7 +68,7 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
             raise ValueError(msg)
         running = self.hours_since_switch > 0
         may_switch = np.abs(self.hours_since_switch) >= np.where(running, MIN_UP, MIN_DOWN)
-        if not ((commitment == running) | may_switch).all():
+        if ((commitment != running) & ~may_switch).any():
             msg = f"Outputs {output} break a minimum up or down time"
             raise ValueError(msg)
         cost = (
