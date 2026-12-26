@@ -126,11 +126,13 @@ async function sendPlay(
   applyState(res.data);
 }
 
-// Asks for the bot's move until the server no longer waits for it. Resolves to false when the bot could not play.
+// Asks for the bot's move until the server no longer waits for it or the page is left. Resolves to false when the bot
+// could not play.
 async function botTurn(
   cpuConfig: CpuConfig,
   applyState: (state: GameState) => void,
-  setProgress: (progress: number) => void
+  setProgress: (progress: number) => void,
+  pageLeft: () => boolean
 ): Promise<boolean> {
   let config = {
     headers: {
@@ -162,6 +164,9 @@ async function botTurn(
 
     while (!botDone) {
       await new Promise((r) => setTimeout(r, PROGRESS_POLL_MS));
+      if (pageLeft()) {
+        return false;
+      }
       if (botDone) {
         break;
       }
@@ -180,6 +185,9 @@ async function botTurn(
     // The server is still working on a request sent before the page was reloaded: follow it until it has ended.
     while (refusedAsBusy && state !== null && state.busy) {
       await new Promise((r) => setTimeout(r, BUSY_RETRY_MS));
+      if (pageLeft()) {
+        return false;
+      }
       await pollProgress(setProgress);
       state = await observe();
     }
@@ -300,6 +308,7 @@ const Game = () => {
   const [cpuConfig, setCpuConfig] = React.useState<CpuConfig>(storedCpuConfig);
   const playRequested = useRef(false);
   const botRequested = useRef(false);
+  const unmounted = useRef(false);
 
   function applyState(state: GameState) {
     setGrid(state.grid);
@@ -321,13 +330,27 @@ const Game = () => {
   }, []); // <-- empty dependency array, calls only once
 
   useEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+    };
+  }, []);
+
+  useEffect(() => {
     if (turn !== Player.Bot || botFailed || botRequested.current) {
       return;
     }
     botRequested.current = true;
-    botTurn(cpuConfig, applyState, setCpuProgress).then((played) => {
+    botTurn(
+      cpuConfig,
+      applyState,
+      setCpuProgress,
+      () => unmounted.current
+    ).then((played) => {
       botRequested.current = false;
-      setBotFailed(!played);
+      if (!unmounted.current) {
+        setBotFailed(!played);
+      }
     });
   }, [turn, botFailed]);
 

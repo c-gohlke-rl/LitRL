@@ -1,5 +1,11 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { vi } from "vitest";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
@@ -69,10 +75,21 @@ function serverWithGame(game: {
   return counts;
 }
 
+// Lets the page run for a while under fake timers, a step at a time so that its effects start their own timers.
+async function advance(ms: number) {
+  for (let elapsed = 0; elapsed < ms; elapsed += 50) {
+    await act(() => vi.advanceTimersByTimeAsync(50));
+  }
+}
+
 beforeEach(() => {
   api.get.mockReset();
   api.post.mockReset();
   sessionStorage.clear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 test("the bot's move is requested when the page loads on the bot's turn", async () => {
@@ -209,4 +226,34 @@ test("the bot's move is asked for once more when the earlier request ended witho
   await new Promise((r) => setTimeout(r, 700));
   expect(botPlayCalls()).toHaveLength(2);
   expect(screen.queryByText("The bot could not play. Retry")).toBeNull();
+});
+
+test("the wait for a busy server ends when the page is left", async () => {
+  vi.useFakeTimers();
+  const counts = serverWithGame({ grid: EMPTY_GRID, turn: "bot", busy: true });
+  api.post.mockRejectedValue({ response: { status: 409 } });
+
+  const { unmount } = render(<Game />);
+  await advance(1500);
+  expect(counts.observed).toBeGreaterThanOrEqual(3);
+
+  unmount();
+  const requests = api.get.mock.calls.length;
+  await advance(3000);
+  expect(api.get.mock.calls.length).toBe(requests);
+});
+
+test("the bot's progress is no longer read when the page is left", async () => {
+  vi.useFakeTimers();
+  serverWaitsFor("bot");
+  api.post.mockReturnValue(new Promise(() => {}));
+
+  const { unmount } = render(<Game />);
+  await advance(400);
+  expect(api.get.mock.calls.length).toBeGreaterThanOrEqual(3);
+
+  unmount();
+  const requests = api.get.mock.calls.length;
+  await advance(1000);
+  expect(api.get.mock.calls.length).toBe(requests);
 });
