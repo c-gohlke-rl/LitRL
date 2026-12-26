@@ -19,34 +19,21 @@ def get_load_path(tags: dict[str, str], load: str | None) -> Path | None:
 
 
 def get_latest_path(tags: dict[str, str]) -> Path | None:
-    """Find the checkpoint of the run that ended last among earlier runs with the same tags."""
+    """Find the checkpoint of the run that ended last among earlier runs with the same tags and a checkpoint."""
     conditions = [f"tags.{key} = '{value}'" for key, value in tags.items()]
     conditions.append("metrics.epoch > 10")
-    recent_run: pd.DataFrame = mlflow.search_runs(
+    runs: pd.DataFrame = mlflow.search_runs(
         search_all_experiments=True,
         filter_string=" AND ".join(conditions),
         order_by=["attributes.end_time DESC"],
-        max_results=1,
     )
-    checkpoint_dir = get_checkpoint_dir(recent_run)
-    if checkpoint_dir is None:
-        return checkpoint_dir
-    return get_load_path_from_dir(checkpoint_dir)
-
-
-def get_checkpoint_dir(recent_run: pd.DataFrame) -> Path | None:
-    if len(recent_run) == 0:
-        return None
-    if len(recent_run) > 1:
-        msg = "More than one model found"
-        raise ValueError(msg)
-    info = recent_run.loc[0]
-    tracking_uri = mlflow.get_tracking_uri().replace("file://", "")
-    return Path(tracking_uri).joinpath(
-        info["experiment_id"],
-        info["run_id"],
-        "checkpoints",
-    )
+    tracking_dir = Path(mlflow.get_tracking_uri().replace("file://", ""))
+    for _, run in runs.iterrows():
+        # A resumed run that did not beat the score it started from has saved no checkpoint.
+        load_path = get_load_path_from_dir(tracking_dir.joinpath(run["experiment_id"], run["run_id"], "checkpoints"))
+        if load_path is not None:
+            return load_path
+    return None
 
 
 def get_load_path_from_dir(checkpoint_dir: Path) -> Path | None:

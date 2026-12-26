@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from mlflow.tracking import MlflowClient
 
 from litrl.common.config import ConfigId, get_config
 from litrl.train import train
@@ -21,6 +22,7 @@ def test_training_resumes_from_a_checkpoint(tmp_path: Path, monkeypatch: pytest.
     ]
     train(get_config(ConfigId.SAC_CARTPOLE, [*overrides, "trainer.max_epochs=1"]))
     (checkpoint,) = tmp_path.glob("*/*/checkpoints/*.ckpt")
+    experiment_id, first_run_id = checkpoint.parts[-4:-2]
 
     train(
         get_config(
@@ -28,5 +30,8 @@ def test_training_resumes_from_a_checkpoint(tmp_path: Path, monkeypatch: pytest.
         )
     )
 
-    resumed = set(tmp_path.glob("*/*/checkpoints/*.ckpt")) - {checkpoint}
-    assert any(f"epoch={LAST_EPOCH}" in path.name for path in resumed)
+    # The resumed run only saves a checkpoint if it beats the first run's score; its epochs are logged either way.
+    client = MlflowClient(str(tmp_path))
+    (resumed,) = (run for run in client.search_runs([experiment_id]) if run.info.run_id != first_run_id)
+    epochs = client.get_metric_history(resumed.info.run_id, "epoch")
+    assert {metric.value for metric in epochs} == {LAST_EPOCH}

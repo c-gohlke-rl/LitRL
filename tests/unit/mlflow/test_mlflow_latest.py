@@ -51,3 +51,9 @@ def test_latest_ignores_other_models_and_short_runs(tracking_dir: Path) -> None:
     finished_run(tracking_dir, end_time=1000, tags={**TAGS, "model": "litrl.model.alphago.model.AlphaGo"})
     finished_run(tracking_dir, end_time=2000, epochs=3)
     assert get_latest_path(TAGS) is None
+
+
+def test_latest_skips_a_run_that_saved_no_checkpoint(tracking_dir: Path) -> None:
+    with_checkpoint = finished_run(tracking_dir, end_time=1000)
+    finished_run(tracking_dir, end_time=2000).unlink()
+    assert get_latest_path(TAGS) == with_checkpoint
