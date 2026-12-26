@@ -71,11 +71,10 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         if not ((commitment == running) | may_switch).all():
             msg = f"Outputs {output} break a minimum up or down time"
             raise ValueError(msg)
-        demand = self.demand[self.hour]
         cost = (
             (commitment * (NO_LOAD_COST + MARGINAL_COST * output)).sum()
             + STARTUP_COST[commitment & ~running].sum()
-            + LOST_LOAD_COST * max(demand - output.sum(), 0.0)
+            + LOST_LOAD_COST * max(self.demand[self.hour] - output.sum(), 0.0)
         )
         self.hours_in_state = np.where(
             commitment == running,
