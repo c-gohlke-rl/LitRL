@@ -41,3 +41,7 @@ class GridResponseType(BaseModel):
 
 class BotResponseType(GridResponseType):
     action: int
+
+
+class ObserveResponseType(GridResponseType):
+    busy: bool  # a move or a restart is in progress for this game

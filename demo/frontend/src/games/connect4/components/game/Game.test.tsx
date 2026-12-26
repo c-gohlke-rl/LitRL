@@ -28,8 +28,23 @@ function botPlayCalls(): unknown[][] {
 
 function serverWaitsFor(turn: string) {
   api.get.mockImplementation(async (url: string) =>
-    url.endsWith("/connect_four/bot_progress") ? { data: 0 } : { data: { grid: EMPTY_GRID, outcome: null, turn } }
+    url.endsWith("/connect_four/bot_progress")
+      ? { data: 0 }
+      : { data: { grid: EMPTY_GRID, outcome: null, turn, busy: false } }
   );
+}
+
+// A server whose progress stands still, as while it loads a model; the test changes `game` as the game goes on.
+function serverWithGame(game: { grid: number[][][]; turn: string; busy: boolean }) {
+  const counts = { observed: 0 };
+  api.get.mockImplementation(async (url: string) => {
+    if (url.endsWith("/connect_four/bot_progress")) {
+      return { data: 0 };
+    }
+    counts.observed += 1;
+    return { data: { outcome: null, ...game } };
+  });
+  return counts;
 }
 
 beforeEach(() => {
@@ -70,17 +85,6 @@ test("a failed bot move can be retried", async () => {
   await waitFor(() => expect(screen.queryByText("The bot could not play. Retry")).toBeNull());
 });
 
-test("the bot's move is asked for again while the server is busy with an earlier request", async () => {
-  serverWaitsFor("bot");
-  api.post.mockRejectedValueOnce({ response: { status: 409 } });
-  api.post.mockResolvedValue({ data: { grid: EMPTY_GRID, outcome: null, turn: "human", action: 3 } });
-
-  render(<Game />);
-
-  await waitFor(() => expect(botPlayCalls()).toHaveLength(2), { timeout: 3000 });
-  expect(screen.queryByText("The bot could not play. Retry")).toBeNull();
-});
-
 test("the opponent settings survive a reload of the page", async () => {
   serverWaitsFor("human");
   const firstLoad = render(<Game />);
@@ -101,27 +105,51 @@ test("the opponent settings survive a reload of the page", async () => {
   expect(botPlayCalls()[0][1]).toEqual({ agent_type: "mcts", rollout_policy: "sac", simulations: 3000 });
 });
 
-test("while an earlier search runs, the bot's move is not asked for again until the search ends", async () => {
+test("the bot's move is not asked for again while the server reports the game busy", async () => {
+  const game = { grid: EMPTY_GRID, turn: "bot", busy: true };
+  const counts = serverWithGame(game);
+  api.post.mockRejectedValue({ response: { status: 409 } });
+
+  render(<Game />);
+
+  await waitFor(() => expect(counts.observed).toBeGreaterThanOrEqual(6), { timeout: 4000 });
+  expect(botPlayCalls()).toHaveLength(1);
+  expect(screen.queryByText("The bot could not play. Retry")).toBeNull();
+
+  // End the wait, so that it does not run on into the next test.
+  Object.assign(game, { turn: "human", busy: false });
+  const observed = counts.observed;
+  await waitFor(() => expect(counts.observed).toBeGreaterThan(observed), { timeout: 3000 });
+});
+
+test("the board is shown without another request when the earlier request has played the bot's move", async () => {
   const BOT_MOVED_GRID = EMPTY_GRID.map((row, rowIndex) => row.map((cell) => (rowIndex === 5 ? [1, 0] : cell)));
-  let progressPolls = 0;
-  let searching = true;
-  api.get.mockImplementation(async (url: string) => {
-    if (url.endsWith("/connect_four/bot_progress")) {
-      progressPolls += 1;
-      searching = progressPolls < 4;
-      return { data: Math.min(progressPolls, 4) / 4 };
-    }
-    return searching
-      ? { data: { grid: EMPTY_GRID, outcome: null, turn: "bot" } }
-      : { data: { grid: BOT_MOVED_GRID, outcome: null, turn: "human" } };
-  });
+  const game = { grid: EMPTY_GRID, turn: "bot", busy: true };
+  const counts = serverWithGame(game);
   api.post.mockRejectedValue({ response: { status: 409 } });
 
   const { container } = render(<Game />);
+  await waitFor(() => expect(counts.observed).toBeGreaterThanOrEqual(3), { timeout: 3000 });
+  Object.assign(game, { grid: BOT_MOVED_GRID, turn: "human", busy: false });
 
-  await waitFor(() => expect(progressPolls).toBe(3), { timeout: 3000 });
-  expect(botPlayCalls()).toHaveLength(1);
   await waitFor(() => expect(container.querySelectorAll("img.disk")).toHaveLength(7), { timeout: 3000 });
+  expect(botPlayCalls()).toHaveLength(1);
+  expect(screen.queryByText("The bot could not play. Retry")).toBeNull();
+});
+
+test("the bot's move is asked for once more when the earlier request ended without playing it", async () => {
+  const game = { grid: EMPTY_GRID, turn: "bot", busy: true };
+  const counts = serverWithGame(game);
+  api.post.mockRejectedValueOnce({ response: { status: 409 } });
+  api.post.mockResolvedValue({ data: { grid: EMPTY_GRID, outcome: null, turn: "human", action: 3 } });
+
+  render(<Game />);
+  await waitFor(() => expect(counts.observed).toBeGreaterThanOrEqual(3), { timeout: 3000 });
+  expect(botPlayCalls()).toHaveLength(1);
+  game.busy = false;
+
+  await waitFor(() => expect(botPlayCalls()).toHaveLength(2), { timeout: 3000 });
+  await new Promise((r) => setTimeout(r, 700));
   expect(botPlayCalls()).toHaveLength(2);
   expect(screen.queryByText("The bot could not play. Retry")).toBeNull();
 });
