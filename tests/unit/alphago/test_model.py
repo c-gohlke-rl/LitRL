@@ -4,7 +4,7 @@ import pytest
 import torch
 from pydantic import ValidationError
 
-from litrl.common.config import get_config
+from litrl.common.config import ConfigId, get_config
 from litrl.env.env import Env
 from litrl.model.alphago.model import AlphaGo
 from litrl.model.make import make_model
@@ -18,7 +18,7 @@ VAL_EPISODES = 3
 class TestAlphaGo:
     @pytest.fixture()
     def config_schema(self) -> ConfigSchema[Any]:
-        return get_config("alphago_connect_four", overrides=[f"model.cfg.lr={LEARNING_RATE}"])
+        return get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=[f"model.cfg.lr={LEARNING_RATE}"])
 
     def test_optimizers_use_configured_learning_rate(self, config_schema: ConfigSchema[Any]) -> None:
         model = make_model(config_schema)
@@ -32,23 +32,23 @@ class TestAlphaGo:
 
 
 def test_alphago_config_sets_the_validation_episodes() -> None:
-    cfg = get_config("alphago_connect_four").model.cfg
+    cfg = get_config(ConfigId.ALPHAGO_CONNECT_FOUR).model.cfg
     assert cfg.val_episodes == DEFAULT_VAL_EPISODES
 
 
 @pytest.mark.parametrize("setting", ["warm_start_steps", "val_opponents"])
 def test_alphago_setting_cannot_be_left_empty(setting: str) -> None:
     with pytest.raises(ValidationError):
-        get_config("alphago_connect_four", overrides=[f"model.cfg.{setting}=null"])
+        get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=[f"model.cfg.{setting}=null"])
 
 
 def test_validation_opponents_come_from_the_config() -> None:
-    model = make_model(get_config("alphago_connect_four"))
+    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR))
     assert isinstance(model, AlphaGo)
     assert list(model.opponents) == ["mcts_10", "random"]
 
     overrides = ["model.cfg.val_opponents=[{agent: mcts, simulations: 3}]"]
-    model = make_model(get_config("alphago_connect_four", overrides=overrides))
+    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
     assert isinstance(model, AlphaGo)
     assert list(model.opponents) == ["mcts_3"]
     assert str(model.opponents["mcts_3"]).startswith("MCTSAgent|simulations=3,")
@@ -56,7 +56,7 @@ def test_validation_opponents_come_from_the_config() -> None:
 
 def test_validation_plays_the_configured_games_per_pairing(monkeypatch: pytest.MonkeyPatch) -> None:
     overrides = [f"model.cfg.val_episodes={VAL_EPISODES}"]
-    model = make_model(get_config("alphago_connect_four", overrides=overrides))
+    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
     assert isinstance(model, AlphaGo)
     logged: dict[str, float] = {}
     monkeypatch.setattr(model, "log", lambda name, value, **_: logged.update({name: float(value)}))
@@ -80,7 +80,7 @@ def test_validation_plays_the_configured_games_per_pairing(monkeypatch: pytest.M
 
 
 def test_validation_plays_both_seats_in_the_same_order_every_epoch(monkeypatch: pytest.MonkeyPatch) -> None:
-    model = make_model(get_config("alphago_connect_four", overrides=["model.cfg.val_episodes=6"]))
+    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=["model.cfg.val_episodes=6"]))
     assert isinstance(model, AlphaGo)
     monkeypatch.setattr(model, "log", lambda *args, **kwargs: None)
     seats: list[bool] = []
@@ -109,4 +109,4 @@ def test_validation_plays_both_seats_in_the_same_order_every_epoch(monkeypatch: 
 )
 def test_alphago_rejects_a_setting_it_cannot_honour(override: str) -> None:
     with pytest.raises(ValidationError):
-        get_config("alphago_connect_four", overrides=[override])
+        get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=[override])

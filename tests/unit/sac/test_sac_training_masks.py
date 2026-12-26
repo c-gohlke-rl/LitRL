@@ -6,7 +6,7 @@ import torch
 from lightning import Trainer
 from torch.distributions import Categorical
 
-from litrl.common.config import get_config
+from litrl.common.config import ConfigId, get_config
 from litrl.model.make import make_model
 from litrl.model.sac.model import Actor, Sac
 from litrl.schema.model import NetworkType
@@ -35,7 +35,7 @@ def test_masked_logits_without_a_mask_are_unchanged() -> None:
 
 
 def test_experience_stores_the_mask_of_both_states() -> None:
-    model = make_model(get_config("sac_connect_four"))
+    model = make_model(get_config(ConfigId.SAC_CONNECT_FOUR))
     assert isinstance(model, Sac)
     mask = torch.tensor(model.mask)
     model.experience_step(np.int64(0))
@@ -46,7 +46,7 @@ def test_experience_stores_the_mask_of_both_states() -> None:
     model.teardown("fit")
 
 
-@pytest.mark.parametrize("name", ["sac_connect_four", "sac_cartpole"])
+@pytest.mark.parametrize("name", [ConfigId.SAC_CONNECT_FOUR, ConfigId.SAC_CARTPOLE])
 def test_sac_trains_with_and_without_masks(name: Any) -> None:
     model = make_model(get_config(name, overrides=["model.cfg.warm_start_steps=50"]))
     trainer = Trainer(

@@ -1,6 +1,6 @@
 import torch
 
-from litrl.common.config import get_config
+from litrl.common.config import ConfigId, get_config
 from litrl.model.make import make_model
 from litrl.model.sac.model import Sac
 
@@ -9,7 +9,7 @@ WARM_START_STEPS = 200
 
 def warm_start_observations() -> torch.Tensor:
     overrides = [f"model.cfg.warm_start_steps={WARM_START_STEPS}", "model.cfg.buffer.batch_size=16"]
-    model = make_model(get_config("sac_cartpole", overrides=overrides))
+    model = make_model(get_config(ConfigId.SAC_CARTPOLE, overrides=overrides))
     assert isinstance(model, Sac)
     model.train_dataloader()
     return model.buffer.storage[:WARM_START_STEPS]["obs"].clone()  # type: ignore[no-any-return]

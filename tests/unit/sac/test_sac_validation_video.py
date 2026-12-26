@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from litrl.common.config import get_config
+from litrl.common.config import ConfigId, get_config
 from litrl.env.env import Env
 from litrl.model.make import make_model
 from litrl.model.sac.model import Sac
@@ -13,7 +13,7 @@ VAL_EPISODES = 3
 
 
 def test_validation_videos_are_named_after_their_epoch(monkeypatch: pytest.MonkeyPatch) -> None:
-    model = make_model(get_config("sac_cartpole"))
+    model = make_model(get_config(ConfigId.SAC_CARTPOLE))
     assert isinstance(model, Sac)
     epoch_holder: dict[str, int] = {}
     monkeypatch.setattr(Sac, "current_epoch", property(lambda _: epoch_holder["epoch"]))
@@ -32,7 +32,7 @@ def test_validation_videos_are_named_after_their_epoch(monkeypatch: pytest.Monke
 
 
 def test_validation_plays_the_configured_episodes_and_records_one(monkeypatch: pytest.MonkeyPatch) -> None:
-    model = make_model(get_config("sac_cartpole", overrides=[f"model.cfg.val_episodes={VAL_EPISODES}"]))
+    model = make_model(get_config(ConfigId.SAC_CARTPOLE, overrides=[f"model.cfg.val_episodes={VAL_EPISODES}"]))
     assert isinstance(model, Sac)
     val_env: Any = model.val_env
     episodes_before = val_env.episode_id
@@ -65,7 +65,7 @@ def test_validation_plays_the_configured_episodes_and_records_one(monkeypatch: p
 
 
 def test_validation_logs_the_reward_of_that_validation_alone(monkeypatch: pytest.MonkeyPatch) -> None:
-    model = make_model(get_config("sac_cartpole", overrides=[f"model.cfg.val_episodes={VAL_EPISODES}"]))
+    model = make_model(get_config(ConfigId.SAC_CARTPOLE, overrides=[f"model.cfg.val_episodes={VAL_EPISODES}"]))
     assert isinstance(model, Sac)
     logged: list[float] = []
     monkeypatch.setattr(model, "log", lambda *args, **kwargs: logged.append(float(args[1])))

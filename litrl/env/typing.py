@@ -6,7 +6,6 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Generic,
-    Literal,
     Protocol,
     TypeVar,
     Union,
@@ -19,9 +18,6 @@ if TYPE_CHECKING:
     from gymnasium.spaces import Dict, Space
     from pettingzoo.utils import agent_selector
     from typing_extensions import Self
-
-
-ConfigEnvId = Literal["cartpole", "lunar_lander", "breakout", "connect_four"]
 
 
 # The env ids are `StrEnum`s: MLflow logs `str()` of a config value as the run's parameter, here the name itself.
@@ -39,7 +35,6 @@ class GymId(StrEnum):
     LUNAR_LANDER = "LunarLander-v2"
 
 
-EnvId = ConfigEnvId
 ActType = TypeVar("ActType")
 ObsType = TypeVar("ObsType")
 MaskType = TypeVar("MaskType")
@@ -80,10 +75,6 @@ class SingleAgentEnv(Protocol, Generic[ObsType_co, ActType]):
 
     @property
     def action_space(self) -> Space[ActType]:
-        ...
-
-    def __init__(self, env_id: ConfigEnvId, **kwargs: Any) -> None:
-        del env_id, kwargs
         ...
 
     def step(

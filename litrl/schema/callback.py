@@ -1,5 +1,4 @@
 from enum import Enum
-from typing import Literal
 
 from pydantic import ConfigDict
 from pydantic.dataclasses import dataclass as pydantic_dataclass
@@ -10,9 +9,15 @@ class CheckpointMode(Enum):
     MAX = "max"  # the checkpoint with the highest monitored value is the best
 
 
+class Metric(Enum):
+    """A logged metric that a checkpoint callback can monitor, by its name in MLflow."""
+
+    VAL_REWARD = "val_reward"
+
+
 @pydantic_dataclass(frozen=True, config=ConfigDict(extra="forbid"))
 class CallbackSchema:
     """Settings of a `HuggingfaceCallback`."""
 
     mode: CheckpointMode
-    monitor: Literal["val_reward"]
+    monitor: Metric

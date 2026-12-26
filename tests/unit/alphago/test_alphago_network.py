@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from litrl.common.config import get_config
+from litrl.common.config import ConfigId, get_config
 from litrl.model.alphago.actor import Actor
 from litrl.model.alphago.critic import Critic
 from litrl.model.alphago.model import AlphaGo
@@ -30,7 +30,7 @@ def test_networks_have_the_requested_depth(n_hidden_layers: int) -> None:
 @pytest.mark.parametrize("n_hidden_layers", [1, 4])
 def test_alphago_uses_configured_depth(n_hidden_layers: int) -> None:
     overrides = [f"model.cfg.n_hidden_layers={n_hidden_layers}"]
-    model = make_model(get_config("alphago_connect_four", overrides=overrides))
+    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
     assert isinstance(model, AlphaGo)
     assert n_linear_layers(model.actor) == n_hidden_layers + 2
     assert n_linear_layers(model.critic) == n_hidden_layers + 2
@@ -38,7 +38,7 @@ def test_alphago_uses_configured_depth(n_hidden_layers: int) -> None:
 
 def test_default_architecture_is_unchanged() -> None:
     """The default config keeps the layout older checkpoints were saved with."""
-    model = make_model(get_config("alphago_connect_four"))
+    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR))
     assert isinstance(model, AlphaGo)
     assert list(model.actor.state_dict()) == [f"net.{i}.{name}" for i in (0, 2, 4) for name in ("weight", "bias")]
     assert list(model.critic.state_dict()) == [f"net.{i}.{name}" for i in (0, 2, 4) for name in ("weight", "bias")]

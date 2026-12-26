@@ -5,7 +5,7 @@ import torch
 from lightning import Trainer
 
 from litrl import make_multiagent
-from litrl.common.config import get_config
+from litrl.common.config import ConfigId, get_config
 from litrl.model.make import make_model
 from litrl.model.sac.agents import SacStochasticAgent
 from litrl.model.sac.masac import MaSac
@@ -24,7 +24,7 @@ def accelerator() -> str | None:
 @pytest.mark.skipif(accelerator() is None or "CI" in os.environ, reason="needs a GPU")
 def test_sac_trains_and_validates_on_an_accelerator() -> None:
     overrides = ["model.cfg.warm_start_steps=50", "model.cfg.buffer.batch_size=16"]
-    model = make_model(get_config("sac_cartpole", overrides=overrides))
+    model = make_model(get_config(ConfigId.SAC_CARTPOLE, overrides=overrides))
     assert isinstance(model, Sac)
     trainer = Trainer(
         accelerator=accelerator() or "cpu",
@@ -42,7 +42,7 @@ def test_sac_trains_and_validates_on_an_accelerator() -> None:
 
 @pytest.mark.skipif(accelerator() is None or "CI" in os.environ, reason="needs a GPU")
 def test_self_play_opponent_plays_with_an_actor_on_an_accelerator() -> None:
-    model = make_model(get_config("masac_connect_four"))
+    model = make_model(get_config(ConfigId.MASAC_CONNECT_FOUR))
     assert isinstance(model, MaSac)
     model.to(accelerator() or "cpu")
     model.update_actor(model.env)

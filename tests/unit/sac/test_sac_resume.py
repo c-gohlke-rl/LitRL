@@ -4,7 +4,7 @@ from typing import Any
 import torch
 from lightning import Trainer
 
-from litrl.common.config import get_config
+from litrl.common.config import ConfigId, get_config
 from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.logger import LitRLLogger
 from litrl.model.base_module import LitRLModule
@@ -38,7 +38,7 @@ def fit(model: LitRLModule[Any], tmp_path: Path, max_epochs: int, ckpt_path: str
 
 
 def test_resumed_sac_run_keeps_its_replay_buffer(tmp_path: Path) -> None:
-    cfg = get_config("sac_cartpole", overrides=OVERRIDES)
+    cfg = get_config(ConfigId.SAC_CARTPOLE, overrides=OVERRIDES)
     first = make_model(cfg)
     checkpoint = fit(first, tmp_path.joinpath("first"), max_epochs=1)
     first_run_steps = WARM_START_STEPS + STEPS_PER_EPOCH
@@ -54,7 +54,7 @@ def test_resumed_sac_run_keeps_its_replay_buffer(tmp_path: Path) -> None:
 
 
 def test_resumed_masac_run_keeps_its_self_play_opponent(tmp_path: Path) -> None:
-    cfg = get_config("masac_connect_four", overrides=OVERRIDES)
+    cfg = get_config(ConfigId.MASAC_CONNECT_FOUR, overrides=OVERRIDES)
     first = make_model(cfg)
     assert isinstance(first, MaSac)
     first.update_actor(first.env)
@@ -76,7 +76,7 @@ def test_resumed_masac_run_keeps_its_self_play_opponent(tmp_path: Path) -> None:
 
 
 def test_resumed_masac_run_keeps_its_running_training_reward(tmp_path: Path) -> None:
-    cfg = get_config("masac_connect_four", overrides=OVERRIDES)
+    cfg = get_config(ConfigId.MASAC_CONNECT_FOUR, overrides=OVERRIDES)
     first = make_model(cfg)
     assert isinstance(first, MaSac)
     for reward in (1.0, 1.0, -1.0):

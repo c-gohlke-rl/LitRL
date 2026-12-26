@@ -5,7 +5,7 @@ import pytest
 import torch
 from pydantic import RootModel, ValidationError
 
-from litrl.common.config import get_config
+from litrl.common.config import ConfigId, get_config
 from litrl.model.make import make_model
 from litrl.model.sac.model import Sac, init_module
 from litrl.schema.model import NetworkType, SacConfigSchema
@@ -46,20 +46,24 @@ def test_cnn_head_has_the_configured_size(n_hidden_layers: int) -> None:
 
 @pytest.mark.parametrize(
     ("name", "network"),
-    [("sac_cartpole", NetworkType.MLP), ("sac_connect_four", NetworkType.MLP), ("sac_breakout", NetworkType.CNN)],
+    [
+        (ConfigId.SAC_CARTPOLE, NetworkType.MLP),
+        (ConfigId.SAC_CONNECT_FOUR, NetworkType.MLP),
+        (ConfigId.SAC_BREAKOUT, NetworkType.CNN),
+    ],
 )
 def test_env_configs_choose_their_network(name: Any, network: NetworkType) -> None:
     assert get_config(name).model.cfg.network is network
 
 
 def test_network_is_required() -> None:
-    fields = RootModel(get_config("sac_cartpole").model.cfg).model_dump()
+    fields = RootModel(get_config(ConfigId.SAC_CARTPOLE).model.cfg).model_dump()
     del fields["network"]
     with pytest.raises(ValidationError, match="network"):
         SacConfigSchema[Any](**fields)
 
 
-@pytest.mark.parametrize("name", ["sac_connect_four", "masac_connect_four"])
+@pytest.mark.parametrize("name", [ConfigId.SAC_CONNECT_FOUR, ConfigId.MASAC_CONNECT_FOUR])
 def test_sac_on_connect_four_flattens_the_board(name: Any) -> None:
     model = make_model(get_config(name))
     assert isinstance(model, Sac)
@@ -71,7 +75,7 @@ def test_sac_on_connect_four_flattens_the_board(name: Any) -> None:
 
 
 def test_cnn_scales_pixels() -> None:
-    model = make_model(get_config("sac_cartpole"))
+    model = make_model(get_config(ConfigId.SAC_CARTPOLE))
     assert isinstance(model, Sac)
     # The config is frozen; only process_obs is exercised here.
     object.__setattr__(model.cfg, "network", NetworkType.CNN)
