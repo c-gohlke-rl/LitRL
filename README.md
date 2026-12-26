@@ -73,7 +73,7 @@ LitRL is optimized for code readability and expandability. It also provides a st
 LitRL requires Python 3.13.
 
 ```bash
-uv pip install "LitRL[torchrl]"
+uv pip install LitRL
 ```
 
 ## Run demo locally
