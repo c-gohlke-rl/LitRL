@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 import numpy as np
+import torch
 
 from litrl.common.agent import Agent
 from litrl.common.observation import process_obs
@@ -28,15 +29,17 @@ class SacMultiAgent(Agent[SacMultiAgentEnv, SacActionType], ABC):
 
 
 class SacStochasticAgent(SacMultiAgent):
+    def __init__(self, actor: Actor, generator: torch.Generator) -> None:
+        super().__init__(actor)
+        self._generator = generator
+
     def get_action(self, env: SacMultiAgentEnv) -> SacActionType:
         obs = env.observe(env.unwrapped.agent_selection)
         device = next(self._actor.parameters()).device  # a self-play opponent is a copy of the actor being trained
-        return np.int64(
-            self._actor.get_action(
-                process_obs(obs["observation"], device),
-                obs["action_mask"],
-            ),
-        )
+        logits = self._actor.masked_logits(process_obs(obs["observation"], device), obs["action_mask"]).flatten()
+        # The generator lives on the CPU, wherever the actor is.
+        probabilities = torch.softmax(logits, dim=-1).cpu()
+        return np.int64(torch.multinomial(probabilities, 1, generator=self._generator).item())
 
 
 class SacDeterministicAgent(SacMultiAgent):

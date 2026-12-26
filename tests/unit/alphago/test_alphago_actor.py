@@ -41,7 +41,7 @@ class TestActor:
         assert action == PREFERRED_ACTION
 
     def test_stochastic_actor_follows_policy(self, connect_four: ConnectFour) -> None:
-        agent = StochasticActor(actor_preferring(PREFERRED_ACTION))
+        agent = StochasticActor(actor_preferring(PREFERRED_ACTION), torch.Generator().manual_seed(0))
         actions = {agent.get_action(connect_four) for _ in range(50)}
         assert actions == {PREFERRED_ACTION}
 
@@ -53,5 +53,5 @@ class TestActor:
 
         torch.manual_seed(7)
         torch.rand(1)
-        StochasticActor(actor)
+        StochasticActor(actor, torch.Generator().manual_seed(0))
         assert torch.equal(torch.rand(1), expected)

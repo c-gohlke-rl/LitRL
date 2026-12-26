@@ -3,6 +3,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
+import torch
 from loguru import logger
 
 from litrl.env.typing import SingleAgentEnv
@@ -32,6 +33,10 @@ class MaSac(Sac[MultiagentConfigSchema[EnvType]]):
     def get_opponent(self, env: StaticOpponentEnv[Any, Any]) -> Agent[Any, Any]:
         return env.opponent
 
+    def _opponent_generator(self) -> torch.Generator:
+        """Give the self-play opponent its own stream, apart from the ones `Sac` seeds with `seed` to `seed + 3`."""
+        return torch.Generator().manual_seed(self.cfg.seed + 4)
+
     def update_actor(self, env: StaticOpponentEnv[Any, Any]) -> None:
         opponent = self.get_opponent(env)
         if isinstance(opponent, SacMultiAgent):
@@ -40,7 +45,7 @@ class MaSac(Sac[MultiagentConfigSchema[EnvType]]):
             return
         # Any other opponent cannot take the actor, so it is replaced.
         logger.info(f"replacing opponent {opponent} with a SAC agent")
-        env.opponent = SacStochasticAgent(deepcopy(self.actor))
+        env.opponent = SacStochasticAgent(deepcopy(self.actor), self._opponent_generator())
 
     def update_train_opponent_if_good_training_performance(self) -> None:
         score = self.train_reward_metric.compute()
@@ -67,7 +72,7 @@ class MaSac(Sac[MultiagentConfigSchema[EnvType]]):
         if OPPONENT_ACTOR in checkpoint:
             actor = deepcopy(self.actor)
             actor.load_state_dict(checkpoint[OPPONENT_ACTOR])
-            self.env.opponent = SacStochasticAgent(actor)
+            self.env.opponent = SacStochasticAgent(actor, self._opponent_generator())
 
     def on_train_epoch_end(self) -> None:
         self.update_train_opponent_if_good_training_performance()
