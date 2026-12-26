@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { IonProgressBar } from '@ionic/react';
+import { IonProgressBar } from "@ionic/react";
 import PLAYER1DISK from "../../../../../resources/connect4/player-1-disk.svg";
 import PLAYER2DISK from "../../../../../resources/connect4/player-2-disk.svg";
 import MARKER1 from "../../../../../resources/connect4/marker-1.svg";
@@ -9,13 +9,7 @@ import axios from "axios";
 import React from "react";
 import Modal from "../modal/Modal";
 import EndScreen from "../endscreen/EndScreen";
-import {
-  IonGrid,
-  IonRow,
-  IonCol,
-  IonButton,
-  IonImg,
-} from "@ionic/react";
+import { IonGrid, IonRow, IonCol, IonButton, IonImg } from "@ionic/react";
 import WHITE_BOARD from "../../../../../resources/connect4/board-white.svg";
 import BLACK_BOARD from "../../../../../resources/connect4/board-black.svg";
 
@@ -36,10 +30,10 @@ const DEFAULT_CPU_CONFIG: CpuConfig = {
   rolloutPolicy: "random",
 };
 
-const leftOffset = 2.5
-const rowOffset = 13.9
-const topOffset = 4
-const colOffset = 14.8
+const leftOffset = 2.5;
+const rowOffset = 13.9;
+const topOffset = 4;
+const colOffset = 14.8;
 const human_player = 1;
 const PROGRESS_POLL_MS = 100;
 const BUSY_RETRY_MS = 500;
@@ -96,13 +90,19 @@ async function reset(applyState: (state: GameState) => void): Promise<void> {
   try {
     res = await gameApi.get(apiUrl + "/connect_four/reset");
   } catch (error) {
-    console.warn("the game could not be restarted, the bot may still be thinking", error);
+    console.warn(
+      "the game could not be restarted, the bot may still be thinking",
+      error
+    );
     return;
   }
   applyState(res.data);
 }
 
-async function sendPlay(column: number, applyState: (state: GameState) => void): Promise<void> {
+async function sendPlay(
+  column: number,
+  applyState: (state: GameState) => void
+): Promise<void> {
   let config = {
     headers: {
       "Content-Type": "application/json",
@@ -132,7 +132,7 @@ async function botTurn(
   cpuConfig: CpuConfig,
   applyState: (state: GameState) => void,
   setProgress: (progress: number) => void,
-  pageLeft: () => boolean,
+  pageLeft: () => boolean
 ): Promise<boolean> {
   let config = {
     headers: {
@@ -144,19 +144,23 @@ async function botTurn(
   while (true) {
     let botDone = false;
     // Turn a failure into a value, so that the polling loop below always ends.
-    const botPlay = gameApi.post(
-      apiUrl + "/connect_four/bot_play",
-      {
-        agent_type: cpuConfig.agentType,
-        rollout_policy: cpuConfig.rolloutPolicy,
-        simulations: cpuConfig.simulations,
-      },
-      config
-    ).then(
-      (response) => ({ response, error: null }),
-      (error: unknown) => ({ response: null, error }),
-    );
-    botPlay.then(() => { botDone = true; });
+    const botPlay = gameApi
+      .post(
+        apiUrl + "/connect_four/bot_play",
+        {
+          agent_type: cpuConfig.agentType,
+          rollout_policy: cpuConfig.rolloutPolicy,
+          simulations: cpuConfig.simulations,
+        },
+        config
+      )
+      .then(
+        (response) => ({ response, error: null }),
+        (error: unknown) => ({ response: null, error })
+      );
+    botPlay.then(() => {
+      botDone = true;
+    });
 
     while (!botDone) {
       await new Promise((r) => setTimeout(r, PROGRESS_POLL_MS));
@@ -176,7 +180,8 @@ async function botTurn(
       return true;
     }
     let state = await observe();
-    const refusedAsBusy = axios.isAxiosError(error) && error.response?.status === HTTP_CONFLICT;
+    const refusedAsBusy =
+      axios.isAxiosError(error) && error.response?.status === HTTP_CONFLICT;
     // The server is still working on a request sent before the page was reloaded: follow it until it has ended.
     while (refusedAsBusy && state !== null && state.busy) {
       await new Promise((r) => setTimeout(r, BUSY_RETRY_MS));
@@ -202,7 +207,9 @@ async function botTurn(
   }
 }
 
-async function pollProgress(setProgress: (progress: number) => void): Promise<void> {
+async function pollProgress(
+  setProgress: (progress: number) => void
+): Promise<void> {
   try {
     const progress = await gameApi.get(apiUrl + "/connect_four/bot_progress");
     setProgress(progress.data);
@@ -211,11 +218,9 @@ async function pollProgress(setProgress: (progress: number) => void): Promise<vo
   }
 }
 
-
-
 function hoverMark(human_player: number, hover: number | null) {
-  if (hover === null){
-    return null
+  if (hover === null) {
+    return null;
   }
 
   let marker;
@@ -223,34 +228,36 @@ function hoverMark(human_player: number, hover: number | null) {
     marker = MARKER1;
   } else if (human_player === 2) {
     marker = MARKER2;
-  }
-  else {
-    return null
+  } else {
+    return null;
   }
   return (
-    <div className="marker" style={{ 
-      left: (leftOffset + (hover! * rowOffset)) + "%",
-      top: 0 + "%"
-      }}>
-      <IonImg src={marker}/>
+    <div
+      className="marker"
+      style={{
+        left: leftOffset + hover! * rowOffset + "%",
+        top: 0 + "%",
+      }}
+    >
+      <IonImg src={marker} />
     </div>
   );
 }
 
 function animateDisk(rowIndex: number, colIndex: number, player: number) {
-  let disk
-  if (player == 1){
-    disk = PLAYER1DISK
+  let disk;
+  if (player == 1) {
+    disk = PLAYER1DISK;
+  } else if (player == 2) {
+    disk = PLAYER2DISK;
+  } else {
+    return null;
   }
-  else if (player == 2){
-    disk = PLAYER2DISK
-  }
-  else {return null}
 
-  const width = 11.5
-  const height = 11.5
+  const width = 11.5;
+  const height = 11.5;
 
-  const top = topOffset + colIndex * colOffset + "%"
+  const top = topOffset + colIndex * colOffset + "%";
 
   return (
     <motion.img
@@ -265,17 +272,17 @@ function animateDisk(rowIndex: number, colIndex: number, player: number) {
         left: leftOffset + rowIndex * rowOffset + "%",
         width: width + "%",
         height: height + "%",
-        position: 'absolute',
-    }}/>
+        position: "absolute",
+      }}
+    />
   );
 }
 
-
-function setDisks(grid: number[][][]|null) {
-  if (grid === null){
+function setDisks(grid: number[][][] | null) {
+  if (grid === null) {
     return null;
   }
-  
+
   return grid.map((arrayRow, columnIndex) => {
     return arrayRow.map((array, rowIndex) => {
       let player: number;
@@ -286,16 +293,10 @@ function setDisks(grid: number[][][]|null) {
       } else {
         return null;
       }
-      return (
-        <div>
-          {animateDisk(rowIndex,columnIndex,player)}
-        </div>
-      );
+      return <div>{animateDisk(rowIndex, columnIndex, player)}</div>;
     });
   });
 }
-
-
 
 const Game = () => {
   const [hover, setHover] = useState<null | number>(null);
@@ -340,7 +341,12 @@ const Game = () => {
       return;
     }
     botRequested.current = true;
-    botTurn(cpuConfig, applyState, setCpuProgress, () => unmounted.current).then((played) => {
+    botTurn(
+      cpuConfig,
+      applyState,
+      setCpuProgress,
+      () => unmounted.current
+    ).then((played) => {
       botRequested.current = false;
       if (!unmounted.current) {
         setBotFailed(!played);
@@ -353,14 +359,23 @@ const Game = () => {
       <IonGrid>
         <IonRow>
           <IonCol>
-            <IonButton id="open-modal" expand="block" style={{maxWidth: "80%", margin: "auto"}}>
+            <IonButton
+              id="open-modal"
+              expand="block"
+              style={{ maxWidth: "80%", margin: "auto" }}
+            >
               Config
             </IonButton>
           </IonCol>
           <IonCol>
-            <IonButton id="restart-game" expand="block" style={{maxWidth: "80%", margin: "auto"}} onClick={() => {
-              reset(applyState);
-            }}>
+            <IonButton
+              id="restart-game"
+              expand="block"
+              style={{ maxWidth: "80%", margin: "auto" }}
+              onClick={() => {
+                reset(applyState);
+              }}
+            >
               Restart
             </IonButton>
           </IonCol>
@@ -368,9 +383,15 @@ const Game = () => {
         {botFailed && (
           <IonRow>
             <IonCol>
-              <IonButton id="retry-bot" color="warning" expand="block" style={{maxWidth: "80%", margin: "auto"}} onClick={() => {
-                setBotFailed(false);
-              }}>
+              <IonButton
+                id="retry-bot"
+                color="warning"
+                expand="block"
+                style={{ maxWidth: "80%", margin: "auto" }}
+                onClick={() => {
+                  setBotFailed(false);
+                }}
+              >
                 The bot could not play. Retry
               </IonButton>
             </IonCol>
@@ -379,33 +400,31 @@ const Game = () => {
       </IonGrid>
       <div className="grid-stack">
         <IonProgressBar value={cpuProgress}></IonProgressBar>
-        <IonImg src={WHITE_BOARD} className="board white-board"/>
-        <IonImg src={BLACK_BOARD} className="board black-board"/>
-        {
-          Array.from({ length: 7 }).map((_, index) => (
+        <IonImg src={WHITE_BOARD} className="board white-board" />
+        <IonImg src={BLACK_BOARD} className="board black-board" />
+        {Array.from({ length: 7 }).map((_, index) => (
           <svg
             key={index}
             className={`column`}
             style={{
               left: leftOffset + index * rowOffset + "%",
-              width: colOffset + "%"
+              width: colOffset + "%",
             }}
-            onMouseLeave={()=>setHover(null)}
-            onMouseOver={() => (turn === Player.Human) && setHover(index)}
+            onMouseLeave={() => setHover(null)}
+            onMouseOver={() => turn === Player.Human && setHover(index)}
             onClick={() => {
               if (turn !== Player.Human || playRequested.current) {
                 return;
               }
               playRequested.current = true;
-              sendPlay(index, applyState).finally(() => { playRequested.current = false; });
+              sendPlay(index, applyState).finally(() => {
+                playRequested.current = false;
+              });
             }}
-          >
-          </svg>
+          ></svg>
         ))}
-        {(turn === Player.Human) && hoverMark(human_player, hover)}
-        <>
-        {setDisks(grid)}
-        </>
+        {turn === Player.Human && hoverMark(human_player, hover)}
+        <>{setDisks(grid)}</>
         {outcome !== null && <EndScreen outcome={outcome} />}
         <Modal cpuConfig={cpuConfig} setCpuConfig={setCpuConfig} />
       </div>

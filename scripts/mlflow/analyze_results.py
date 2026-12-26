@@ -12,7 +12,7 @@ from litrl.env.typing import GymId, PettingZooId
 from litrl.model.typing import ModelId
 
 
-def main(env_name: GymId | PettingZooId, model_name: ModelId, run_id: str) -> None:
+def main(env_name: GymId | PettingZooId, model_name: ModelId, run_id: str, port: int) -> None:
     experiment_id = "0"
     mlruns_path = f"models/{env_name.value}/{model_name.value}/{run_id}/mlruns"
     local_path = Path("mlruns")
@@ -37,7 +37,7 @@ def main(env_name: GymId | PettingZooId, model_name: ModelId, run_id: str) -> No
     experiment_meta_path = experiment_path.joinpath("meta.yaml")
     if not experiment_meta_path.exists():
         experiment_metadata = {  # TODO less hardcoded
-            "artifact_location": f"file//{experiment_path.absolute()}",
+            "artifact_location": experiment_path.absolute().as_uri(),
             "creation_time": 1707040606940,
             "experiment_id": experiment_id,
             "last_update_time": 1707040606940,
@@ -46,7 +46,7 @@ def main(env_name: GymId | PettingZooId, model_name: ModelId, run_id: str) -> No
         }
         with experiment_meta_path.open("w") as f:
             yaml.dump(experiment_metadata, f, default_flow_style=False)
-    os.system("mlflow ui")
+    os.system(f"mlflow ui --port {port}")
 
 
 if __name__ == "__main__":
@@ -61,6 +61,7 @@ if __name__ == "__main__":
     )
     parser.add_argument("--model", required=True, type=ModelId, metavar="|".join(model.value for model in ModelId))
     parser.add_argument("--run-id", required=True)
+    parser.add_argument("--port", required=True, type=int, help="the port of the MLflow UI, e.g. 5001")
     args = parser.parse_args()
 
-    main(args.env, args.model, args.run_id)
+    main(args.env, args.model, args.run_id, args.port)

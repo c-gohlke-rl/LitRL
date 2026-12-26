@@ -1,0 +1,81 @@
+import numpy as np
+import numpy.typing as npt
+import pytest
+
+from litrl.env.make import make
+from litrl.env.typing import GymId
+from litrl.env.unit_commitment import HORIZON, MAX_OUTPUT, REWARD_SCALE, UnitCommitment
+
+
+def outputs(baseload: float, mid_merit: float, peaker: float) -> npt.NDArray[np.float32]:
+    return np.array([baseload, mid_merit, peaker], dtype=np.float32)
+
+
+ALL_ON = MAX_OUTPUT.astype(np.float32)
+
+
+@pytest.fixture()
+def env() -> UnitCommitment:
+    env = UnitCommitment()
+    env.reset(seed=123)
+    return env
+
+
+def test_reward_is_minus_the_cost_of_the_hour(env: UnitCommitment) -> None:
+    env.demand[0] = 350
+    _, reward, _, _, info = env.step(outputs(300, 0, 50))
+    fuel = (500 + 20 * 300) + (100 + 80 * 50)
+    assert info["cost"] == fuel + 5000 + 200  # the baseload generator and the peaker start
+    assert reward == -info["cost"] / REWARD_SCALE
+
+
+def test_lost_load_is_charged(env: UnitCommitment) -> None:
+    env.demand[0] = 350
+    _, _, _, _, info = env.step(outputs(300, 0, 0))
+    assert info["cost"] == 500 + 20 * 300 + 5000 + 1000 * 50
+
+
+def test_running_generator_stays_within_its_output_range(env: UnitCommitment) -> None:
+    with pytest.raises(ValueError, match="output range"):
+        env.step(outputs(100, 0, 0))  # the baseload generator produces at least 150 MW
+
+
+def test_minimum_up_and_down_times_are_enforced(env: UnitCommitment) -> None:
+    env.step(outputs(0, 100, 0))
+    with pytest.raises(ValueError, match="minimum up or down time"):
+        env.step(outputs(0, 0, 0))  # started an hour ago, the mid-merit generator stays on
+    for _ in range(2):
+        env.step(outputs(0, 100, 0))
+
+    env.step(outputs(0, 0, 0))
+    with pytest.raises(ValueError, match="minimum up or down time"):
+        env.step(outputs(0, 100, 0))  # stopped an hour ago, the mid-merit generator stays off
+    _, _, _, _, info = env.step(outputs(0, 0, 50))  # the peaker may start again
+    assert info["cost"] == 100 + 80 * 50 + 200 + 1000 * (env.demand[4] - 50)
+
+
+def test_episode_lasts_a_day_and_is_reproducible() -> None:
+    episodes = []
+    for _ in range(2):
+        env = make(GymId.UNIT_COMMITMENT, val=False)
+        obs, _ = env.reset(seed=7)
+        observations, rewards, terminated = [obs], [], False
+        while not terminated:
+            obs, reward, terminated, _, _ = env.step(ALL_ON)
+            assert env.observation_space.contains(obs)
+            observations.append(obs)
+            rewards.append(reward)
+        assert len(rewards) == HORIZON
+        episodes.append((np.array(observations), rewards))
+    assert np.array_equal(episodes[0][0], episodes[1][0])
+    assert episodes[0][1] == episodes[1][1]
+
+
+def test_render_draws_the_outputs_of_the_played_hours(env: UnitCommitment) -> None:
+    blank = env.render()
+    env.step(ALL_ON)
+    frame = env.render()
+    assert frame.shape == blank.shape
+    first_hour = slice(0, frame.shape[1] // HORIZON)
+    assert not np.array_equal(frame[:, first_hour], blank[:, first_hour])
+    assert np.array_equal(frame[:, first_hour.stop :], blank[:, first_hour.stop :])
