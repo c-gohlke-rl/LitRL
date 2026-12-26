@@ -22,6 +22,7 @@ from litrl.model.alphago.critic import Critic
 from litrl.model.alphago.experience import Experience
 from litrl.model.alphago.gen_dataset import gen_dataset
 from litrl.model.base_module import LitRLModule
+from litrl.schema.callback import Metric
 from litrl.schema.model import AlphaGoConfigSchema
 
 if TYPE_CHECKING:
@@ -180,7 +181,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                 batch_size=1,
             )
         self.log(
-            "val_reward",
+            Metric.VAL_REWARD.value,
             torch.tensor(np.mean(list(rewards.values())) / len(self.opponents)),
             prog_bar=False,
             batch_size=1,

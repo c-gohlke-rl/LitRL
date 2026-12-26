@@ -7,6 +7,7 @@ from tensordict import TensorDict
 from torchrl.data import LazyMemmapStorage, TensorDictReplayBuffer
 
 from litrl.env.typing import GymId
+from litrl.schema.callback import Metric
 from litrl.schema.env import EnvSchema
 from litrl.schema.model import BufferSchema, ModelConfigSchema, NetworkType
 
@@ -40,5 +41,5 @@ class BoringValRewardLoggingActor(BoringModel):
         self.buffer.add(td)
 
     def validation_step(self, batch: Any, batch_idx: int) -> STEP_OUTPUT:
-        self.log("val_reward", float(self.current_epoch))
+        self.log(Metric.VAL_REWARD.value, float(self.current_epoch))
         return super().validation_step(batch, batch_idx)

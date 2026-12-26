@@ -4,7 +4,7 @@ import os
 import uuid
 import warnings
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
 from lightning.pytorch.callbacks import ModelCheckpoint
 from lightning.pytorch.loggers import MLFlowLogger
@@ -17,7 +17,7 @@ from litrl.common.hub_upload import (
     RunUploader,
     TrainingRun,
 )
-from litrl.schema.callback import CheckpointMode
+from litrl.schema.callback import CheckpointMode, Metric
 
 if TYPE_CHECKING:
     from lightning import Trainer
@@ -35,7 +35,7 @@ class HuggingfaceCallback(ModelCheckpoint):
     def __init__(  # noqa: PLR0913
         self,
         mode: CheckpointMode = CheckpointMode.MAX,
-        monitor: Literal["val_reward"] = "val_reward",
+        monitor: Metric = Metric.VAL_REWARD,
         local_path: Path | None = None,
         *,
         upload_model: bool = True,
@@ -45,9 +45,9 @@ class HuggingfaceCallback(ModelCheckpoint):
     ) -> None:
         super().__init__(
             mode=mode.value,
-            monitor=monitor,
+            monitor=monitor.value,
             dirpath=local_path,
-            filename="{val_reward:.2f}__{epoch}__{step}",
+            filename=f"{{{monitor.value}:.2f}}__{{epoch}}__{{step}}",
             **kwargs,
         )
         self.upload_model = upload_model and self._repo_is_configured("HF_MODEL_REPO")

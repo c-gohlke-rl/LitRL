@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import get_args
-
 import pytest
 import yaml
 
@@ -11,25 +9,25 @@ from litrl.train import run_tags
 
 
 def test_config_ids_match_config_files() -> None:
-    assert set(get_args(ConfigId)) == {path.stem for path in CONFIG_DIR.glob("*.yaml")}
+    assert {config.value for config in ConfigId} == {path.stem for path in CONFIG_DIR.glob("*.yaml")}
 
 
-@pytest.mark.parametrize("name", get_args(ConfigId))
+@pytest.mark.parametrize("name", ConfigId)
 def test_config_file_is_complete(name: ConfigId) -> None:
-    model_id, _, _ = name.partition("_")
+    model_id, _, _ = name.value.partition("_")
     assert get_config(name).model.id.value == model_id
 
 
-@pytest.mark.parametrize("name", get_args(ConfigId))
+@pytest.mark.parametrize("name", ConfigId)
 def test_env_and_model_are_dumped_as_written_in_the_file(name: ConfigId) -> None:
-    written = yaml.safe_load(CONFIG_DIR.joinpath(f"{name}.yaml").read_text())
+    written = yaml.safe_load(CONFIG_DIR.joinpath(f"{name.value}.yaml").read_text())
     dumped = get_config(name).model_dump(mode="json")
     assert (dumped["env"], dumped["model"]) == (written["env"], written["model"])
 
 
 def test_overrides_change_the_values_of_the_file() -> None:
     overrides = ["model.cfg.lr=0.5", "trainer.callbacks=[]", "tags.note=test"]
-    config = get_config("masac_connect_four", overrides=overrides)
+    config = get_config(ConfigId.MASAC_CONNECT_FOUR, overrides=overrides)
     assert config.env.id is PettingZooId.CONNECT_FOUR
     assert run_tags(config) == {"model": "masac", "env": "ConnectFour-v3", "note": "test"}
     assert config.model.cfg.lr == 0.5
