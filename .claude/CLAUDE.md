@@ -42,7 +42,7 @@ Python 3.13, `uv` only.
 | All tests | `HF_MODEL_REPO=c-gohlke/LitRL HF_DATASET_REPO=c-gohlke/LitRL uv run python -m scripts.test.test_pipeline` |
 | One linter | `uv run python -m scripts.lint.<ruff\|black\|mypy\|pylint\|bandit> --pipeline` |
 | Train | `uv run python -m litrl --config=<model>_<env>` |
-| Frontend checks | `npm ci && npx tsc --noEmit && npx vitest run && npm run build` in `demo/frontend` |
+| Frontend checks | `npm ci && npm run lint && npx tsc --noEmit && npx vitest run && npm run build` in `demo/frontend` |
 
 Iterate fast: while working, run only the tests and linters that cover the change. CI runs the full suite and all
 five linters on every push, so push early and let it do the full run. A PR is ready once CI is green.

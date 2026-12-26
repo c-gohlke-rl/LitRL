@@ -8,7 +8,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 7860",
     "test.unit": "vitest",
-    "lint": "npx prettier src --write "
+    "lint": "prettier --check src",
+    "format": "prettier --write src"
   },
   "dependencies": {
     "@ionic/react": "^7.0.0",
@@ -18,7 +19,6 @@
     "axios": "^1.6.5",
     "framer-motion": "^10.17.12",
     "ionicons": "^7.0.0",
-    "prettier": "^2.8.8",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router": "^5.3.4",
@@ -33,6 +33,7 @@
     "@types/react-dom": "^18.0.10",
     "@vitejs/plugin-react": "^4.0.1",
     "jsdom": "^22.1.0",
+    "prettier": "^2.8.8",
     "typescript": "^4.9.5",
     "vite": "^5.0.0",
     "vitest": "^0.34.6"
