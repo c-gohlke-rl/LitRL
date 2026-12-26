@@ -52,9 +52,9 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--env", default="ConnectFour-v3")
-    parser.add_argument("--model", type=ModelId, default=ModelId.ALPHAGO)
-    parser.add_argument("--run-id", default="c41c930321fa46aaa184a10a086755d7")
+    parser.add_argument("--env", required=True, help="the env's folder in the model repository, e.g. CartPole-v1")
+    parser.add_argument("--model", required=True, type=ModelId, metavar="|".join(model.value for model in ModelId))
+    parser.add_argument("--run-id", required=True)
     args = parser.parse_args()
 
     main(args.env, args.model, args.run_id)
