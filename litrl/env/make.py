@@ -15,6 +15,7 @@ from litrl.env.connect_four import ConnectFour
 from litrl.env.env import Env, GymEnv
 from litrl.env.static_opponent import StaticOpponentEnv
 from litrl.env.typing import GymId, PettingZooId, SingleAgentEnv
+from litrl.env.unit_commitment import UnitCommitment
 from litrl.schema.agent import OpponentAgent
 
 if TYPE_CHECKING:
@@ -64,6 +65,8 @@ def make(
         case GymId.LUNAR_LANDER:
             # Gymnasium 1.x only ships v3; "LunarLander-v2" stays as the LitRL id (configs, model repo paths).
             env = gym.make(id="LunarLander-v3", render_mode=render_mode, **kwargs)
+        case GymId.UNIT_COMMITMENT:
+            env = UnitCommitment(render_mode=render_mode, **kwargs)
     return GymEnv(env, video_each_n_episodes)
 
 
