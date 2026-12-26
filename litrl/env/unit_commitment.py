@@ -63,7 +63,7 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
     ) -> tuple[npt.NDArray[np.float32], float, bool, bool, dict[str, Any]]:
         output = action.astype(np.float64)
         commitment = output > 0
-        if not ((output == 0) | ((output >= MIN_OUTPUT) & (output <= MAX_OUTPUT))).all():
+        if ((output != 0) & ((output < MIN_OUTPUT) | (output > MAX_OUTPUT))).any():
             msg = f"Outputs {output} leave the output range of a running generator"
             raise ValueError(msg)
         running = self.hours_since_switch > 0
