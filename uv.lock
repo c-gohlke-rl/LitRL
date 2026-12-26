@@ -1541,8 +1541,6 @@ dependencies = [
 [package.optional-dependencies]
 demo = [
     { name = "fastapi", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
-    { name = "httpx", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
-    { name = "moviepy", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "uvicorn", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
 ]
 dev = [
@@ -1550,7 +1548,6 @@ dev = [
     { name = "black", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "fastapi", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "httpx", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
-    { name = "moviepy", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "mypy", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "nbconvert", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "nbmake", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
@@ -1575,13 +1572,10 @@ lint = [
 test = [
     { name = "fastapi", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "httpx", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
-    { name = "moviepy", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "nbmake", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "pytest", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "pytest-cov", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "pytest-html", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
-    { name = "types-python-dateutil", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
-    { name = "types-pyyaml", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "uvicorn", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
 ]
 torchrl = [
@@ -1596,7 +1590,7 @@ requires-dist = [
     { name = "fastapi", marker = "extra == 'demo'", specifier = "==0.168.4" },
     { name = "gitpython", specifier = "==3.1.46" },
     { name = "gymnasium", extras = ["box2d"], specifier = "==1.4.0" },
-    { name = "httpx", marker = "extra == 'demo'", specifier = "==0.29.0" },
+    { name = "httpx", marker = "extra == 'test'", specifier = "==0.29.0" },
     { name = "huggingface-hub", specifier = "==2.8.0" },
     { name = "lightning", specifier = "==2.6.6" },
     { name = "litrl", extras = ["demo"], marker = "extra == 'test'" },
@@ -1604,7 +1598,6 @@ requires-dist = [
     { name = "loguru", specifier = "==0.8.0" },
     { name = "mlflow", specifier = "==3.19.0" },
     { name = "moviepy", specifier = "==2.2.1" },
-    { name = "moviepy", marker = "extra == 'demo'", specifier = "==2.2.1" },
     { name = "mypy", marker = "extra == 'lint'", specifier = "==2.5.0" },
     { name = "nbconvert", marker = "extra == 'dev'", specifier = "==7.14.2" },
     { name = "nbmake", marker = "extra == 'test'", specifier = "==1.5.5" },
@@ -1631,9 +1624,7 @@ requires-dist = [
     { name = "torchrl", specifier = "==0.15.0" },
     { name = "torchrl", marker = "extra == 'torchrl'", specifier = "==0.15.0" },
     { name = "types-python-dateutil", marker = "extra == 'lint'", specifier = "==2.8.19.20240106" },
-    { name = "types-python-dateutil", marker = "extra == 'test'", specifier = "==2.8.19.20240106" },
     { name = "types-pyyaml", marker = "extra == 'lint'", specifier = "==6.0.12.12" },
-    { name = "types-pyyaml", marker = "extra == 'test'", specifier = "==6.0.12.12" },
     { name = "typing-extensions", specifier = "==4.16.0" },
     { name = "uvicorn", marker = "extra == 'demo'", specifier = "==0.58.0" },
 ]

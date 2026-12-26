@@ -23,8 +23,6 @@ if TYPE_CHECKING:
 
 
 def make_multiagent(**kwargs: Any) -> ConnectFour:
-    kwargs.pop("opponent", None)
-    kwargs.pop("val", None)
     return ConnectFour(**kwargs)
 
 
