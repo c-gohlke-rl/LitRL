@@ -54,7 +54,7 @@ def gen_dataset(buffer_size: int, *, seed: int) -> Experience:
         MCTSConfig(simulations=50, evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(seed)))),
     )
     random_agent = RandomMultiAgent[Any, Any, Any, Any](np.random.default_rng(seed + 1))
-    env = make_multiagent("ConnectFour-v3")
+    env = make_multiagent()
     env.reset(seed=seed)
 
     actions = list(range(7))
