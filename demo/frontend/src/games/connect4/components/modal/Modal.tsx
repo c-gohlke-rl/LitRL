@@ -37,7 +37,8 @@ function Modal({ cpuConfig, setCpuConfig }: ModalProps) {
   }
 
   function MCTSConfig() {
-    const simulations = cpuConfig.simulations ?? DEFAULT_CPU_CONFIG.simulations!;
+    const simulations =
+      cpuConfig.simulations ?? DEFAULT_CPU_CONFIG.simulations!;
     return (
       <>
         <IonItem>
@@ -59,9 +60,7 @@ function Modal({ cpuConfig, setCpuConfig }: ModalProps) {
             label="Rollout policy"
             value={cpuConfig.rolloutPolicy}
             interface="popover"
-            onIonChange={(
-              e: IonSelectCustomEvent<SelectChangeEventDetail>
-            ) => {
+            onIonChange={(e: IonSelectCustomEvent<SelectChangeEventDetail>) => {
               setCpuConfig((prev: CpuConfig) => ({
                 ...prev,
                 rolloutPolicy: e.detail.value,
@@ -78,7 +77,13 @@ function Modal({ cpuConfig, setCpuConfig }: ModalProps) {
 
   return (
     <>
-      <IonModal className="custom-modal-class" id="example-modal" ref={modal} trigger="open-modal" style={{left: document.getElementById('ion-menu')?.clientWidth}}>
+      <IonModal
+        className="custom-modal-class"
+        id="example-modal"
+        ref={modal}
+        trigger="open-modal"
+        style={{ left: document.getElementById("ion-menu")?.clientWidth }}
+      >
         <div className="wrapper">
           <IonToolbar>
             <IonTitle>Opponent settings</IonTitle>
