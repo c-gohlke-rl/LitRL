@@ -54,8 +54,6 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         self.env_cfg = env_cfg
         torch.manual_seed(self.cfg.seed)
         # Each opponent and the dataset's two agents draw from their own stream: seed + 1, seed + 2, ...
-        self.env = make_env(env_cfg, val=False, opponent_seed=self.cfg.seed + 1)
-        self.env.reset(seed=self.cfg.seed)
         self.val_env = make_env(env_cfg, val=True, opponent_seed=self.cfg.seed + 2)
 
         self.actor_criterion = torch.nn.CrossEntropyLoss()
@@ -120,7 +118,11 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         # A resumed run already holds the dataset of its checkpoint.
         if len(self.buffer) == 0:
             if self.cfg.dataset is None:
-                experience = gen_dataset(buffer_size=self.cfg.warm_start_steps, seed=self.cfg.seed + 3)
+                experience = gen_dataset(
+                    buffer_size=self.cfg.warm_start_steps,
+                    simulations=self.cfg.dataset_simulations,
+                    seed=self.cfg.seed + 3,
+                )
             else:
                 experience = self._published_experience(self.cfg.dataset)
             self.buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]
