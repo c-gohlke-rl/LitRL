@@ -23,7 +23,6 @@ from src.typing import AgentType, CpuConfig, GridResponseType, Player, RolloutPo
 
 DEFAULT_SIMULATIONS = 50
 ROLLOUT_SEED = 123  # every MCTS bot draws its random rollouts from the same stream
-VISITOR: ConnectFourAgentID = "player_0"  # the visitor opens every game, the bot replies
 
 
 @cache
@@ -38,7 +37,7 @@ class AppState:
 
     env: ConnectFour
     cpu_config: CpuConfig
-    agent: Agent[Any, int] | None = None
+    agent: Agent[Any, int] | Agent[Any, np.int64] | None = None
 
     def __init__(self) -> None:
         self.env = make_multiagent(render_mode="rgb_array")
@@ -88,7 +87,7 @@ class AppState:
         elif cpu_config.agent_type == AgentType.RANDOM:
             self.agent = RandomMultiAgent(np.random.default_rng())
         elif cpu_config.agent_type == AgentType.SAC:
-            self.agent = best_sac_agent()  # type: ignore[assignment]  # its actions are np.int64
+            self.agent = best_sac_agent()
         else:
             msg = f"cpu_config.name: {cpu_config.agent_type}"
             raise NotImplementedError(msg)
@@ -96,7 +95,7 @@ class AppState:
     def get_action(self) -> int:
         if self.agent is None:
             raise ValueError
-        return self.agent.get_action(env=self.env)
+        return int(self.agent.get_action(env=self.env))
 
     def is_humans_turn(self) -> bool:
         return self.env.agent_selection == self.human
@@ -126,6 +125,6 @@ class AppState:
         )  # TODO why needed?
         return GridResponseType(
             grid=obs["observation"].tolist(),
-            outcome=float(self.env.rewards[VISITOR]) if done else None,
+            outcome=float(self.env.rewards[self.human]) if done else None,
             turn=None if done else Player.HUMAN if self.is_humans_turn() else Player.BOT,
         )
