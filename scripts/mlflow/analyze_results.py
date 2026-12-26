@@ -5,15 +5,16 @@ from pathlib import Path
 import yaml
 from huggingface_hub import snapshot_download
 from loguru import logger
+from pydantic import TypeAdapter
 
 from litrl.common.huggingface import MODEL_REPO_TYPE
-from litrl.env.typing import EnvId
+from litrl.env.typing import GymId, PettingZooId
 from litrl.model.typing import ModelId
 
 
-def main(env_name: EnvId, model_name: ModelId, run_id: str) -> None:
+def main(env_name: GymId | PettingZooId, model_name: ModelId, run_id: str) -> None:
     experiment_id = "0"
-    mlruns_path = f"models/{env_name}/{model_name.value}/{run_id}/mlruns"
+    mlruns_path = f"models/{env_name.value}/{model_name.value}/{run_id}/mlruns"
     local_path = Path("mlruns")
     experiment_path = local_path.joinpath(experiment_id)
     snapshot_path = Path(
@@ -52,7 +53,12 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--env", required=True, help="the env's folder in the model repository, e.g. CartPole-v1")
+    parser.add_argument(
+        "--env",
+        required=True,
+        type=TypeAdapter(GymId | PettingZooId).validate_python,
+        help="the env's folder in the model repository, e.g. CartPole-v1",
+    )
     parser.add_argument("--model", required=True, type=ModelId, metavar="|".join(model.value for model in ModelId))
     parser.add_argument("--run-id", required=True)
     args = parser.parse_args()

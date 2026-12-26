@@ -4,7 +4,7 @@ import os
 import uuid
 import warnings
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
 from lightning.pytorch.callbacks import ModelCheckpoint
 from lightning.pytorch.loggers import MLFlowLogger
@@ -17,7 +17,7 @@ from litrl.common.hub_upload import (
     RunUploader,
     TrainingRun,
 )
-from litrl.schema.callback import CheckpointMode
+from litrl.schema.callback import CheckpointMode, Metric
 
 if TYPE_CHECKING:
     from lightning import Trainer
@@ -35,7 +35,7 @@ class HuggingfaceCallback(ModelCheckpoint):
     def __init__(  # noqa: PLR0913
         self,
         mode: CheckpointMode = CheckpointMode.MAX,
-        monitor: Literal["val_reward"] = "val_reward",
+        monitor: Metric = Metric.VAL_REWARD,
         local_path: Path | None = None,
         *,
         upload_model: bool = True,
@@ -45,9 +45,10 @@ class HuggingfaceCallback(ModelCheckpoint):
     ) -> None:
         super().__init__(
             mode=mode.value,
-            monitor=monitor,
+            monitor=monitor.value,
             dirpath=local_path,
-            filename="{val_reward:.2f}__{epoch}__{step}",
+            # Lightning fills the {name} fields from the logged metrics.
+            filename="{" + monitor.value + ":.2f}__{epoch}__{step}",
             **kwargs,
         )
         self.upload_model = upload_model and self._repo_is_configured("HF_MODEL_REPO")
@@ -107,22 +108,36 @@ class HuggingfaceCallback(ModelCheckpoint):
             upload_dataset=self.upload_dataset,
         )
 
+    def load_state_dict(self, state_dict: dict[str, Any]) -> None:
+        """Restore the best score of the run a checkpoint comes from, so that a resumed run has to beat it."""
+        super().load_state_dict(state_dict)
+        self.best_model_score = state_dict["best_model_score"]
+        self.kth_best_model_path = state_dict["kth_best_model_path"]
+        self.kth_value = state_dict["kth_value"]
+        self.best_k_models = state_dict["best_k_models"]
+
+    def _upload_own_best(self) -> bool:
+        """Upload the best checkpoint if this run saved it; a resumed run starts with the one it continues."""
+        if self.best_model_score is None:
+            logger.debug(f"No model to upload: {self.best_model_score}")
+            return False
+        if Path(self.best_model_path).parent != Path(str(self.dirpath)):
+            logger.info(f"Nothing to upload: no epoch beat the score {self.best_model_score} of the resumed checkpoint")
+            return False
+        self.uploader.upload(self.best_model_path, float(self.best_model_score))
+        return True
+
     def on_exception(  # type: ignore[override]
         self,
         trainer: Trainer,
         pl_module: LitRLModule[Any],
         exception: BaseException,
     ) -> None:
-        if self.best_model_score is None:
-            logger.debug(f"No model to upload: {self.best_model_score}")
+        if not self._upload_own_best():
             return None
-        self.uploader.upload(self.best_model_path, float(self.best_model_score))
         return super().on_exception(trainer, pl_module, exception)
 
     def on_fit_end(self, trainer: Trainer, pl_module: LitRLModule[Any]) -> None:  # type: ignore[override]
-        if self.best_model_score is None:
-            logger.debug(f"No model to upload: {self.best_model_score}")
+        if not self._upload_own_best():
             return
-
-        self.uploader.upload(self.best_model_path, float(self.best_model_score))
         super().on_fit_end(trainer, pl_module)

@@ -4,7 +4,7 @@ import pytest
 import torch
 from lightning import Trainer
 
-from litrl.common.config import get_config
+from litrl.common.config import ConfigId, get_config
 from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.logger import LitRLLogger
 from litrl.model.alphago import model as alphago_model
@@ -37,7 +37,7 @@ def fit(model: AlphaGo, tmp_path: Path, max_epochs: int, ckpt_path: str | None =
 
 def test_resumed_alphago_run_keeps_its_dataset(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("HF_DATASET_REPO", raising=False)
-    cfg = get_config("alphago_connect_four", overrides=OVERRIDES)
+    cfg = get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=OVERRIDES)
     first = make_model(cfg)
     assert isinstance(first, AlphaGo)
     checkpoint = fit(first, tmp_path.joinpath("first"), max_epochs=1)

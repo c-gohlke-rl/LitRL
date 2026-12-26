@@ -8,7 +8,7 @@ from loguru import logger
 from src import app as backend
 from src import app_state
 
-from litrl.common.config import get_config
+from litrl.common.config import ConfigId, get_config
 from litrl.common.observation import process_obs
 from litrl.model.make import make_model
 from litrl.model.sac.agents import SacDeterministicAgent
@@ -74,7 +74,7 @@ class TestGames:
         assert progress.json() >= 0
 
     def test_sac_opponent_plays_the_published_policy(self, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-        model = make_model(get_config("masac_connect_four"))
+        model = make_model(get_config(ConfigId.MASAC_CONNECT_FOUR))
         assert isinstance(model, MaSac)
         monkeypatch.setattr(app_state, "best_sac_agent", lambda: SacDeterministicAgent(model.actor))
 
@@ -98,6 +98,13 @@ class TestGames:
             assert client.get("/connect_four/bot_progress", headers=game("alice")).status_code == 200
         assert client.get("/connect_four/observe", headers=game("alice")).json()["grid"] == played.json()["grid"]
         assert client.get("/connect_four/reset", headers=game("alice")).status_code == 200
+
+    def test_observe_reports_the_game_busy_while_a_request_holds_it(self, client: TestClient) -> None:
+        assert client.get("/connect_four/observe", headers=game("alice")).json()["busy"] is False
+        with backend._games["alice"].lock:  # as during the bot's search
+            assert client.get("/connect_four/observe", headers=game("alice")).json()["busy"] is True
+            assert client.get("/connect_four/observe", headers=game("bob")).json()["busy"] is False
+        assert client.get("/connect_four/observe", headers=game("alice")).json()["busy"] is False
 
     @pytest.mark.parametrize("action", [-1, 7])
     def test_move_outside_the_board_is_refused(self, client: TestClient, action: int) -> None:

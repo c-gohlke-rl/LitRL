@@ -44,19 +44,19 @@ def weights_and_metrics(
     ("config", "overrides", "max_epochs"),
     [
         pytest.param(
-            "masac_connect_four",
+            ConfigId.MASAC_CONNECT_FOUR,
             [*SMALL_MASAC_RUN, "model.cfg.warm_start_steps=200"],
             1,
             id="masac_random_opponent",
         ),
         pytest.param(
-            "masac_connect_four",
+            ConfigId.MASAC_CONNECT_FOUR,
             [*SMALL_MASAC_RUN, f"model.cfg.warm_start_steps={SELF_PLAY_STEPS}", SELF_PLAY],
             2,
             id="masac_self_play",
         ),
         pytest.param(
-            "alphago_connect_four",
+            ConfigId.ALPHAGO_CONNECT_FOUR,
             [*SMALL_RUN, "model.cfg.warm_start_steps=50"],
             2,
             id="alphago",

@@ -3,7 +3,7 @@ from typing import Any
 import mlflow
 import pytest
 
-from litrl.common.config import get_config
+from litrl.common.config import ConfigId, get_config
 from litrl.env.make import make_env
 from litrl.model.make import make_model
 from litrl.model.sac.model import Sac
@@ -13,7 +13,7 @@ from litrl.schema.config import ConfigSchema
 class TestConfig:
     @pytest.fixture()
     def config_schema(self) -> ConfigSchema[Any]:
-        return get_config("sac_cartpole")
+        return get_config(ConfigId.SAC_CARTPOLE)
 
     def test_make_env(self, config_schema: ConfigSchema[Any]) -> None:
         env = make_env(config_schema.env, val=False, opponent_seed=0)

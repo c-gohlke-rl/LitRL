@@ -26,6 +26,7 @@ from litrl.common.observation import process_obs
 from litrl.env.make import make_env
 from litrl.env.typing import SingleAgentEnv
 from litrl.model.base_module import LitRLModule
+from litrl.schema.callback import Metric
 from litrl.schema.model import NetworkType, SacConfigSchema
 
 # pylint: disable=duplicate-code
@@ -390,7 +391,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
             total_reward += float(info["episode"]["r"])
 
         val_reward = torch.tensor(total_reward / self.cfg.val_episodes)
-        self.log("val_reward", val_reward, prog_bar=True, batch_size=1)
+        self.log(Metric.VAL_REWARD.value, val_reward, prog_bar=True, batch_size=1)
         return val_reward
 
     def random_action(self, mask: Mask) -> ActionType:

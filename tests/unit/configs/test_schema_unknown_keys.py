@@ -1,9 +1,9 @@
 import pytest
 from pydantic import ValidationError
 
-from litrl.common.config import get_config
+from litrl.common.config import ConfigId, get_config
 from litrl.schema.agent import MCTSOpponentSchema, OpponentAgent
-from litrl.schema.callback import CheckpointMode
+from litrl.schema.callback import CheckpointMode, Metric
 
 SIMULATIONS = 500
 
@@ -21,12 +21,12 @@ SIMULATIONS = 500
 def test_unknown_key_is_rejected(override: str) -> None:
     """A mistyped or unsupported key must fail loudly instead of being dropped."""
     with pytest.raises(ValidationError, match="Unexpected keyword argument"):
-        get_config("alphago_connect_four", overrides=[override])
+        get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=[override])
 
 
 def test_declared_keys_reach_the_schema() -> None:
-    config = get_config("masac_connect_four", overrides=["env.render_each_n_episodes=4"])
+    config = get_config(ConfigId.MASAC_CONNECT_FOUR, overrides=["env.render_each_n_episodes=4"])
     callback = config.trainer.callbacks[0]
-    assert (callback.mode, callback.monitor) == (CheckpointMode.MAX, "val_reward")
+    assert (callback.mode, callback.monitor) == (CheckpointMode.MAX, Metric.VAL_REWARD)
     assert config.env.render_each_n_episodes == 4
     assert config.env.val_opponent == MCTSOpponentSchema(agent=OpponentAgent.MCTS, simulations=SIMULATIONS)
