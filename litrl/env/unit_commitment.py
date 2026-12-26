@@ -49,7 +49,7 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         super().reset(seed=seed, options=options)
         self.hour = 0
         # Hours since the generator last switched: positive while on, negative while off.
-        self.hours_in_state = np.array([MIN_UP[0], -MIN_DOWN[1], -MIN_DOWN[2]])
+        self.hours_since_switch = np.array([MIN_UP[0], -MIN_DOWN[1], -MIN_DOWN[2]])
         # One more hour than the horizon: the last observation shows the demand after the day.
         hours = np.arange(HORIZON + 1)
         daily_shape = 350 - 130 * np.cos(2 * np.pi * (hours - 4) / 24)
@@ -66,8 +66,8 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         if not ((output == 0) | ((output >= MIN_OUTPUT) & (output <= MAX_OUTPUT))).all():
             msg = f"Outputs {output} leave the output range of a running generator"
             raise ValueError(msg)
-        running = self.hours_in_state > 0
-        may_switch = np.abs(self.hours_in_state) >= np.where(running, MIN_UP, MIN_DOWN)
+        running = self.hours_since_switch > 0
+        may_switch = np.abs(self.hours_since_switch) >= np.where(running, MIN_UP, MIN_DOWN)
         if not ((commitment == running) | may_switch).all():
             msg = f"Outputs {output} break a minimum up or down time"
             raise ValueError(msg)
@@ -76,9 +76,9 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
             + STARTUP_COST[commitment & ~running].sum()
             + LOST_LOAD_COST * max(self.demand[self.hour] - output.sum(), 0.0)
         )
-        self.hours_in_state = np.where(
+        self.hours_since_switch = np.where(
             commitment == running,
-            self.hours_in_state + np.sign(self.hours_in_state),
+            self.hours_since_switch + np.sign(self.hours_since_switch),
             np.where(commitment, 1, -1),
         )
         self.outputs[self.hour] = output
@@ -87,8 +87,8 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
 
     def _observation(self) -> npt.NDArray[np.float32]:
         """Per generator, how far it is into its minimum up (positive) or down (negative) time, then demand and hour."""
-        minimum_hours = np.where(self.hours_in_state > 0, MIN_UP, MIN_DOWN)
-        state = np.clip(self.hours_in_state / minimum_hours, -1, 1)
+        minimum_hours = np.where(self.hours_since_switch > 0, MIN_UP, MIN_DOWN)
+        state = np.clip(self.hours_since_switch / minimum_hours, -1, 1)
         demand = self.demand[self.hour] / MAX_OUTPUT.sum()
         return np.array([*state, demand, self.hour / HORIZON], dtype=np.float32)
 
