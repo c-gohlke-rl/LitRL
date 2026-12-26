@@ -14,7 +14,6 @@ ConfigId = Literal[
     "sac_cartpole",
     "sac_lunar_lander",
     "sac_breakout",
-    "sac_unit_commitment",
     "sac_connect_four",
     "masac_connect_four",
     "alphago_connect_four",

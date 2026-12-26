@@ -1,11 +1,17 @@
 import numpy as np
+import numpy.typing as npt
 import pytest
 
 from litrl.env.make import make
 from litrl.env.typing import GymId
-from litrl.env.unit_commitment import HORIZON, REWARD_SCALE, UnitCommitment, dispatch
+from litrl.env.unit_commitment import HORIZON, MAX_OUTPUT, REWARD_SCALE, UnitCommitment
 
-BASELOAD, ALL_OFF, BASELOAD_AND_MID, BASELOAD_AND_PEAKER, ALL_ON = 0b001, 0b000, 0b011, 0b101, 0b111
+
+def outputs(baseload: float, mid_merit: float, peaker: float) -> npt.NDArray[np.float32]:
+    return np.array([baseload, mid_merit, peaker], dtype=np.float32)
+
+
+ALL_ON = MAX_OUTPUT.astype(np.float32)
 
 
 @pytest.fixture()
@@ -15,18 +21,9 @@ def env() -> UnitCommitment:
     return env
 
 
-def test_dispatch_fills_the_cheapest_generators_first() -> None:
-    # Every generator runs at its minimum, then the baseload fills up before the mid-merit one.
-    assert dispatch(np.array([True, True, True]), demand=450).tolist() == [300, 130, 20]
-
-
-def test_dispatch_keeps_the_minimum_output_above_the_demand() -> None:
-    assert dispatch(np.array([True, True, False]), demand=100).tolist() == [150, 80, 0]
-
-
 def test_reward_is_minus_the_cost_of_the_hour(env: UnitCommitment) -> None:
     env.demand[0] = 350
-    _, reward, _, _, info = env.step(np.int64(BASELOAD_AND_PEAKER))
+    _, reward, _, _, info = env.step(outputs(300, 0, 50))
     fuel = (500 + 20 * 300) + (100 + 80 * 50)
     assert info["cost"] == fuel + 200  # the peaker starts
     assert reward == -info["cost"] / REWARD_SCALE
@@ -34,26 +31,27 @@ def test_reward_is_minus_the_cost_of_the_hour(env: UnitCommitment) -> None:
 
 def test_lost_load_is_charged(env: UnitCommitment) -> None:
     env.demand[0] = 350
-    _, _, _, _, info = env.step(np.int64(BASELOAD))
+    _, _, _, _, info = env.step(outputs(300, 0, 0))
     assert info["cost"] == 500 + 20 * 300 + 1000 * 50
 
 
-def test_mask_enforces_minimum_up_and_down_times(env: UnitCommitment) -> None:
-    _, info = env.reset(seed=123)
-    assert info["action_mask"].tolist() == [1] * 8  # every generator may switch at the start of the day
+def test_running_generator_stays_within_its_output_range(env: UnitCommitment) -> None:
+    with pytest.raises(ValueError, match="output range"):
+        env.step(outputs(100, 0, 0))  # the baseload generator produces at least 150 MW
 
-    _, _, _, _, info = env.step(np.int64(BASELOAD_AND_MID))
-    mid_runs = [action >> 1 & 1 for action in range(8)]
-    assert info["action_mask"].tolist() == mid_runs  # started an hour ago, the mid-merit generator stays on
 
+def test_minimum_up_and_down_times_are_enforced(env: UnitCommitment) -> None:
+    env.step(outputs(300, 100, 0))
     with pytest.raises(ValueError, match="minimum up or down time"):
-        env.step(np.int64(BASELOAD))
+        env.step(outputs(300, 0, 0))  # started an hour ago, the mid-merit generator stays on
     for _ in range(2):
-        _, _, _, _, info = env.step(np.int64(BASELOAD_AND_MID))
-    assert info["action_mask"].tolist() == [1] * 8
+        env.step(outputs(300, 100, 0))
 
-    _, _, _, _, info = env.step(np.int64(ALL_OFF))
-    assert info["action_mask"].tolist() == [1, 0, 0, 0, 1, 0, 0, 0]  # only the peaker may start again
+    env.step(outputs(0, 0, 0))
+    with pytest.raises(ValueError, match="minimum up or down time"):
+        env.step(outputs(300, 0, 0))  # stopped an hour ago, the baseload generator stays off
+    _, _, _, _, info = env.step(outputs(0, 0, 50))  # the peaker may start again
+    assert info["cost"] == 100 + 80 * 50 + 200 + 1000 * (env.demand[4] - 50)
 
 
 def test_episode_lasts_a_day_and_is_reproducible() -> None:
@@ -73,9 +71,9 @@ def test_episode_lasts_a_day_and_is_reproducible() -> None:
     assert episodes[0][1] == episodes[1][1]
 
 
-def test_render_draws_the_dispatched_hours(env: UnitCommitment) -> None:
+def test_render_draws_the_outputs_of_the_played_hours(env: UnitCommitment) -> None:
     blank = env.render()
-    env.step(np.int64(ALL_ON))
+    env.step(ALL_ON)
     frame = env.render()
     assert frame.shape == blank.shape
     first_hour = slice(0, frame.shape[1] // HORIZON)
