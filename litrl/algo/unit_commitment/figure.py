@@ -1,0 +1,101 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import numpy as np
+import plotly.graph_objects as go
+
+if TYPE_CHECKING:
+    from litrl.algo.unit_commitment.interface import Results, UnitCommitmentInput
+
+BUS_COLOR = "#257de0"
+LINE_COLOR = "#9c9c9c"
+FULL_LINE_COLOR = "#dc3c3d"
+TEXT_COLOR = "#191919"
+FIGURE_WIDTH = 640
+FIGURE_HEIGHT = 520
+LABEL_DISTANCE = 1.45  # of a bus label from the centre, where the buses sit at 1
+
+
+def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results, hour: int) -> go.Figure:
+    """Draw the network in one hour of the plan: what each bus produces, demands and loses, and what the lines carry."""
+    network = unit_commitment_input.network
+    if network is None or results.line_flow is None:
+        msg = "The plan has no network to draw"
+        raise ValueError(msg)
+    angles = np.pi / 2 - 2 * np.pi * np.arange(network.n_buses) / network.n_buses
+    x, y = np.cos(angles), np.sin(angles)
+    produced = results.output[hour] @ network.generator_at_bus
+    demand = unit_commitment_input.demand[hour] * network.demand_share
+    lost_load = results.lost_load[hour]
+
+    figure = go.Figure()
+    for sender, receiver in zip(*np.nonzero(results.line_flow[hour] >= 0), strict=True):
+        capacity = network.capacity[sender, receiver]
+        if capacity == 0 or (results.line_flow[hour, sender, receiver] == 0 and sender > receiver):
+            continue
+        flow = results.line_flow[hour, sender, receiver]
+        full = bool(np.isclose(flow, capacity))
+        color = FULL_LINE_COLOR if full else LINE_COLOR
+        figure.add_scatter(
+            x=x[[sender, receiver]],
+            y=y[[sender, receiver]],
+            mode="lines",
+            line={"color": color, "width": 4 if full else 2},
+            hoverinfo="skip",
+        )
+        if flow > 0:
+            # An arrow near the receiving end of the line, clear of the label in the middle.
+            start, end = 0.7, 0.85
+            figure.add_annotation(
+                x=x[sender] + end * (x[receiver] - x[sender]),
+                y=y[sender] + end * (y[receiver] - y[sender]),
+                ax=x[sender] + start * (x[receiver] - x[sender]),
+                ay=y[sender] + start * (y[receiver] - y[sender]),
+                xref="x",
+                yref="y",
+                axref="x",
+                ayref="y",
+                text="",
+                arrowhead=2,
+                arrowsize=1.5,
+                arrowwidth=2,
+                arrowcolor=color,
+            )
+        figure.add_annotation(
+            x=(x[sender] + x[receiver]) / 2,
+            y=(y[sender] + y[receiver]) / 2,
+            text=f"{flow:.0f} / {capacity:.0f} MW" + (" (full)" if full else ""),
+            showarrow=False,
+            bgcolor="white",
+            font={"color": TEXT_COLOR},
+        )
+    figure.add_scatter(
+        x=x,
+        y=y,
+        mode="markers",
+        marker={"color": BUS_COLOR, "size": 22, "line": {"color": "white", "width": 2}},
+        hoverinfo="skip",
+    )
+    for bus in range(network.n_buses):
+        lines = [f"<b>Bus {bus}</b>", f"produces {produced[bus]:.0f} MW", f"demands {demand[bus]:.0f} MW"]
+        if not np.isclose(lost_load[bus], 0):
+            lines.append(f"loses {lost_load[bus]:.0f} MW")
+        figure.add_annotation(
+            x=LABEL_DISTANCE * x[bus],
+            y=LABEL_DISTANCE * y[bus],
+            text="<br>".join(lines),
+            showarrow=False,
+            font={"color": TEXT_COLOR},
+        )
+    figure.update_xaxes(visible=False, range=[-1.9, 1.9])
+    figure.update_yaxes(visible=False, range=[-1.5, 1.7], scaleanchor="x")
+    figure.update_layout(
+        title_text=f"Hour {hour}",
+        template="plotly_white",
+        showlegend=False,
+        width=FIGURE_WIDTH,
+        height=FIGURE_HEIGHT,
+        margin={"l": 20, "r": 20, "t": 50, "b": 20},
+    )
+    return figure

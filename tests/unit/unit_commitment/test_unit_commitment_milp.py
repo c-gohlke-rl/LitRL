@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from litrl.algo.unit_commitment.agent import MILPAgent
+from litrl.algo.unit_commitment.figure import network_figure
 from litrl.algo.unit_commitment.interface import Network, UnitCommitmentInput
 from litrl.algo.unit_commitment.unit_commitment import UnitCommitmentMILP
 from litrl.env.make import make
@@ -118,6 +119,26 @@ def test_load_behind_a_full_line_is_lost() -> None:
 
     assert results.lost_load == pytest.approx(np.array([[0, 40]]))
     assert results.costs.lost_load.value == pytest.approx(np.array([[0, 40_000]]))
+
+
+def test_network_figure_labels_the_buses_and_the_full_line() -> None:
+    network = Network(
+        generator_bus=np.array([0, 0]),
+        demand_share=np.array([0.0, 1.0]),
+        capacity=np.array([[0.0, 60.0], [60.0, 0.0]]),
+    )
+    unit_commitment_input = two_generators(demand=[100], hours_since_switch=[-2, -1], network=network)
+    results = UnitCommitmentMILP.optimize(unit_commitment_input)
+
+    figure = network_figure(unit_commitment_input, results, hour=0)
+
+    texts = [annotation.text for annotation in figure.layout.annotations if annotation.text]
+    assert texts == [
+        "60 / 60 MW (full)",
+        "<b>Bus 0</b><br>produces 60 MW<br>demands 0 MW",
+        "<b>Bus 1</b><br>produces 0 MW<br>demands 100 MW<br>loses 40 MW",
+    ]
+    assert figure.layout.title.text == "Hour 0"
 
 
 def test_agent_plays_the_day_at_the_cost_of_its_first_plan() -> None:
