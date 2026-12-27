@@ -102,11 +102,13 @@ class Root(Node[None]):
     def parent(self) -> None:
         return None
 
-    def new_root(self, action: MctsActionType, env: MultiAgentMctsEnv) -> Root:
+    def new_root(self, action: MctsActionType) -> Root:
+        """Return the root of the position `action` leads to, with the search already done below it."""
+        env = self.env.copy()
+        env.render_mode = None
+        env.step(action)
         new_root = Root(env)
-        child = self.edges[action].child
-        new_root.parent_edge = None
-        new_root.edges = child.edges
+        new_root.edges = self.edges[action].child.edges
         return new_root
 
 

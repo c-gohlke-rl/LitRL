@@ -21,14 +21,6 @@ def _board(env: MultiAgentMctsEnv) -> FlatBoard:
     return env.board
 
 
-def _after(env: MultiAgentMctsEnv, action: int) -> MultiAgentMctsEnv:
-    """Return the position `action` leads to, leaving `env` where it is."""
-    env = env.copy()
-    env.render_mode = None
-    env.step(action)
-    return env
-
-
 class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
     def __init__(
         self,
@@ -72,19 +64,22 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
         """Move the root to the position after `action`, keeping the search done below it."""
         if self.mcts is None:
             return
-        if action not in self.mcts.root.edges or _board(env) != _board(_after(self.mcts.root.env, action)):
-            self.mcts = None  # the action was not played from the tree's position
+        del env  # the root plays the move on its own game; `get_action` compares the positions
+        if action not in self.mcts.root.edges:
+            self.mcts = None  # the tree has not explored this move
             return
-        self.mcts.root = self.mcts.root.new_root(action, env)
+        self.mcts.root = self.mcts.root.new_root(action)
         if len(self.mcts.root.edges) == 0:
             # was not expanded, probably small simulation count.
             self.mcts.cfg.expansion_strategy.expand(self.mcts.root.env, self.mcts.root)
 
     def reset(self, env: MultiAgentMctsEnv) -> None:
-        """Reset the environment and go back to the tree of the first position, keeping its search."""
+        """Reset the environment and go back to the tree of the first position, if it was searched."""
         env.reset()
         if self.mcts is not None and self.game_root is not None:
             self.mcts.root = self.game_root
+        else:
+            self.mcts = None
 
     def on_reset(self, env: MultiAgentMctsEnv) -> None:
         """Start the new game with an empty tree, so that every game is played at the same strength."""
