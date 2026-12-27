@@ -69,6 +69,15 @@ class TestReproducibility:
 
         assert_equals(new_mcts.root.__dict__, mcts.root.__dict__)
 
+    def test_seeded_search(self, connect_four: ConnectFour, simulations: int = 500) -> None:
+        mcts_config = MCTSConfig(
+            simulations=simulations, evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
+        )
+        mcts = MCTS(env=connect_four, cfg=mcts_config)
+        assert mcts.get_action() == 3
+        assert [edge.visits for edge in mcts.root.edges.values()] == [30, 89, 39, 136, 132, 51, 23]
+        assert [edge.reward_sum for edge in mcts.root.edges.values()] == [-8, 12, -5, 34, 32, -1, -9]
+
     def test_node_selection(
         self,
         connect_four: ConnectFour,
