@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 import git
 import imageio.v3 as iio
+import numpy as np
 import torch
 import yaml
 from huggingface_hub import CommitOperationAdd, HfApi, metadata_eval_result
@@ -179,7 +180,11 @@ class RunUploader:
         video = videos[0]
         gif = self.staging_dir.joinpath(RUN_GIF)
         fps = iio.immeta(video, plugin="FFMPEG")["fps"]
-        iio.imwrite(gif, iio.imread(video, plugin="FFMPEG"), plugin="pillow", duration=1000 / fps, loop=0)
+        frames = iio.imread(video, plugin="FFMPEG")
+        # A gif times a frame in hundredths of a second: each frame ends at the nearest one to its end in the video.
+        frame_ends = np.round(np.arange(len(frames) + 1) * 100 / fps)
+        durations = (np.diff(frame_ends) * 10).tolist()
+        iio.imwrite(gif, frames, plugin="pillow", duration=durations, loop=0)
         self.model_operations += [
             CommitOperationAdd(path_in_repo=f"{self.hf_model_run_dir}/{RUN_VIDEO}", path_or_fileobj=str(video)),
             CommitOperationAdd(path_in_repo=f"{self.hf_model_run_dir}/{RUN_GIF}", path_or_fileobj=str(gif)),
