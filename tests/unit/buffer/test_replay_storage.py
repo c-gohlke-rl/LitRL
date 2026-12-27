@@ -49,6 +49,17 @@ def test_checkpointed_buffer_holds_only_its_filled_entries(config_id: ConfigId) 
     assert leading_dims(state["_storage"]["_storage"]) == {filled}
 
 
+def test_buffer_state_shares_the_memory_of_its_filled_entries() -> None:
+    buffer = make_buffer()
+    filled = 3
+    buffer.extend(transitions(0, filled))
+
+    obs = buffer.state_dict()["_storage"]["_storage"]["obs"]
+
+    assert obs.data_ptr() == buffer[:]["obs"].data_ptr()
+    assert obs.untyped_storage().nbytes() == filled * 3 * obs.element_size()
+
+
 @pytest.mark.parametrize("writes", [3, CAPACITY, CAPACITY + 3], ids=["partly filled", "full", "wrapped around"])
 def test_buffer_restored_from_its_state_continues_like_the_original(writes: int) -> None:
     original = make_buffer()
