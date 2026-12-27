@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 import cvxpy as cp
 
@@ -9,8 +9,6 @@ from litrl.algo.unit_commitment.interface import ObjectiveResult
 if TYPE_CHECKING:
     from litrl.algo.unit_commitment.interface import UnitCommitmentInput
     from litrl.algo.unit_commitment.variables import Variables
-
-ObjectiveFunction = Callable[["Variables", "UnitCommitmentInput"], cp.Expression]
 
 
 def _fuel_cost(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> cp.Expression:
@@ -29,22 +27,18 @@ def _lost_load_cost(variables: Variables, unit_commitment_input: UnitCommitmentI
 
 
 class Objectives:
-    def __init__(self) -> None:
-        self.objectives: dict[str, ObjectiveFunction] = {
-            "fuel_cost": _fuel_cost,
-            "startup_cost": _startup_cost,
-            "lost_load_cost": _lost_load_cost,
-        }
-
-    def evaluate(self, variables: Variables, unit_commitment_input: UnitCommitmentInput) -> ObjectiveResult:
+    @staticmethod
+    def evaluate(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> ObjectiveResult:
         return ObjectiveResult(
-            **{
-                name: float(objective(variables, unit_commitment_input).value.sum())
-                for name, objective in self.objectives.items()
-            },
+            fuel_cost=float(_fuel_cost(variables, unit_commitment_input).value.sum()),
+            startup_cost=float(_startup_cost(variables, unit_commitment_input).value.sum()),
+            lost_load_cost=float(_lost_load_cost(variables, unit_commitment_input).value.sum()),
         )
 
-    def minimize(self, variables: Variables, unit_commitment_input: UnitCommitmentInput) -> cp.Minimize:
+    @staticmethod
+    def minimize(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> cp.Minimize:
         return cp.Minimize(
-            cp.sum([cp.sum(objective(variables, unit_commitment_input)) for objective in self.objectives.values()]),
+            cp.sum(_fuel_cost(variables, unit_commitment_input))
+            + cp.sum(_startup_cost(variables, unit_commitment_input))
+            + cp.sum(_lost_load_cost(variables, unit_commitment_input)),
         )

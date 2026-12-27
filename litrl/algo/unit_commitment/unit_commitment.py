@@ -96,9 +96,8 @@ class UnitCommitmentMILP:
     def optimize(cls: type[Self], unit_commitment_input: UnitCommitmentInput) -> Results:
         variables = Variables.from_unit_commitment_input(unit_commitment_input)
         constraints = cls._get_constraints(variables, unit_commitment_input)
-        objective = Objectives()
         problem = cp.Problem(
-            objective.minimize(variables, unit_commitment_input),
+            Objectives.minimize(variables, unit_commitment_input),
             constraints=list(constraints.values()),
         )
         objective_value = problem.solve(solver=cp.HIGHS)
@@ -106,6 +105,6 @@ class UnitCommitmentMILP:
             commitment=variables.commitment.value > 0.5,  # noqa: PLR2004  # the solver returns 0 or 1 up to a tolerance
             output=variables.output.value,
             lost_load=variables.lost_load.value,
-            objectives=objective.evaluate(variables, unit_commitment_input),
+            objectives=Objectives.evaluate(variables, unit_commitment_input),
             objective_value=objective_value,
         )
