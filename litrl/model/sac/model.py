@@ -17,12 +17,12 @@ from torch import nn
 from torch.distributions.categorical import Categorical
 from torchmetrics import MeanSquaredError
 from torchmetrics.aggregation import RunningMean
-from torchrl.data import LazyMemmapStorage
 from torchrl.data.replay_buffers.replay_buffers import TensorDictReplayBuffer
 
 from litrl.common.constants import ILLEGAL_LOGIT
 from litrl.common.dummy_loader import DummyLoader
 from litrl.common.observation import process_obs
+from litrl.common.replay_storage import FilledMemmapStorage
 from litrl.env.make import make_env
 from litrl.env.typing import SingleAgentEnv
 from litrl.model.base_module import LitRLModule
@@ -184,7 +184,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         self.mask = info.get("action_mask")
         self.build_network()
         self.buffer = TensorDictReplayBuffer(
-            storage=LazyMemmapStorage(max_size=self.cfg.buffer.max_size),
+            storage=FilledMemmapStorage(max_size=self.cfg.buffer.max_size),
             batch_size=self.cfg.buffer.batch_size,
         )
         self.critic_criterion = MeanSquaredError()

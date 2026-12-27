@@ -9,11 +9,11 @@ import numpy.typing as npt
 import torch
 from gymnasium.spaces import Box, Discrete
 from huggingface_hub import hf_hub_download
-from torchrl.data import LazyMemmapStorage
 from torchrl.data.replay_buffers.replay_buffers import TensorDictReplayBuffer
 
 from litrl.common.dummy_loader import DummyLoader
 from litrl.common.huggingface import DATASET_REPO_TYPE
+from litrl.common.replay_storage import FilledMemmapStorage
 from litrl.env.make import make_env, make_opponent
 from litrl.env.static_opponent import StaticOpponentEnv
 from litrl.env.typing import SingleAgentEnv
@@ -84,7 +84,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         self.actor = Actor(obs_size, self.cfg.hidden_size, n_actions, self.cfg.n_hidden_layers)
         self.critic = Critic(obs_size, self.cfg.hidden_size, self.cfg.n_hidden_layers)
         self.buffer = TensorDictReplayBuffer(
-            storage=LazyMemmapStorage(max_size=self.cfg.buffer.max_size),
+            storage=FilledMemmapStorage(max_size=self.cfg.buffer.max_size),
             batch_size=self.cfg.buffer.batch_size,
         )
 
