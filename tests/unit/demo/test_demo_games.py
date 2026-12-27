@@ -8,6 +8,7 @@ from loguru import logger
 from src import app as backend
 from src import app_state
 
+from litrl.algo.mcts.agent import MCTSAgent
 from litrl.common.config import ConfigId, get_config
 from litrl.common.observation import process_obs
 from litrl.model.make import make_model
@@ -156,6 +157,23 @@ class TestGames:
             bot_played = client.post("/connect_four/bot_play", json={"agent_type": "random"}, headers=game("alice"))
             assert bot_played.status_code == 200
             assert sum(map(sum, sum(bot_played.json()["grid"], []))) == discs + 1
+
+    def test_mcts_bot_plays_the_current_board_after_a_restart(self, client: TestClient) -> None:
+        cpu_config = {"agent_type": "mcts", "simulations": 20}
+        for opening in ([3, 4, 2], [0, 0, 0]):
+            client.get("/connect_four/reset", headers=game("alice"))
+            for action in opening:
+                played = client.post("/connect_four/play", params={"action": action}, headers=game("alice"))
+                grid = played.json()["grid"]
+                open_columns = {column for column, cell in enumerate(grid[0]) if cell == [0, 0]}
+                response = client.post("/connect_four/bot_play", json=cpu_config, headers=game("alice"))
+                assert response.status_code == 200
+                assert response.json()["action"] in open_columns
+                agent = backend._games["alice"].agent
+                assert isinstance(agent, MCTSAgent)
+                assert agent.mcts is not None
+                still_open = {column for column, cell in enumerate(response.json()["grid"][0]) if cell == [0, 0]}
+                assert set(agent.mcts.root.edges) == still_open
 
     def test_human_opens_again_after_a_restart(self, client: TestClient) -> None:
         client.post("/connect_four/play", params={"action": 3}, headers=game("alice"))

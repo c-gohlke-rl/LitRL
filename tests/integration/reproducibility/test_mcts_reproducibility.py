@@ -27,6 +27,9 @@ def assert_equals(a: dict[str, Any], b: dict[str, Any]) -> None:
         assert type(new_key) == type(key)
         if key in ["parent_edge", "parent"]:  # prevent infinite recursion
             continue
+        if key == "env":  # each root holds its own copy of the game
+            assert new_val.board == val.board
+            continue
         if type(new_val) in [dict]:
             assert_equals(new_val, val)
         elif type(new_val) in [Edge, Root, Node, ChildNode, Winrate]:
