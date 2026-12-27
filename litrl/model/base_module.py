@@ -15,8 +15,6 @@ if TYPE_CHECKING:
 
 
 class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
-    default_config: "ModelConfigSchemaType"
-
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.buffer: "TensorDictReplayBuffer"
