@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from litrl.algo.mcts.backpropagate import backpropagate
 from litrl.algo.mcts.expansion import expand
 from litrl.algo.mcts.node import Root
+from litrl.algo.mcts.select import select_and_step
 
 if TYPE_CHECKING:
     from litrl.algo.mcts.mcts_config import MCTSConfig
@@ -24,10 +25,7 @@ class MCTS:
     def simulate(self) -> None:
         temp_env = self.root.env.copy()
         temp_env.render_mode = None
-        node = self.cfg.selection_strategy.select_and_step(
-            temp_env,
-            self.root,
-        )
+        node = select_and_step(temp_env, self.root)
         expand(temp_env, node)
         reward = self.cfg.evaluation_strategy.evaluate(
             temp_env,
