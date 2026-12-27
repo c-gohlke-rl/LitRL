@@ -9,7 +9,7 @@ from plotly.colors import sample_colorscale
 if TYPE_CHECKING:
     from litrl.algo.unit_commitment.interface import Results, UnitCommitmentInput
 
-BUS_COLOR = "#191919"
+COST_COLORS = [[0.0, "#fbd3bd"], [0.5, "#f47230"], [1.0, "#8f3a0d"]]  # from the plan's lowest marginal cost up
 LOADING_COLORS = [[0.0, "#b6d5f8"], [0.5, "#338ced"], [1.0, "#0e3d7e"]]  # from an empty line to a full one
 TEXT_COLOR = "#191919"
 FIGURE_WIDTH = 640
@@ -20,8 +20,8 @@ LABEL_DISTANCE = 1.45  # of a bus label from the centre, where the buses sit at 
 def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results, hour: int) -> go.Figure:
     """Draw the network in one hour of the plan.
 
-    Each bus shows what it produces, demands and loses and what one more MW costs there. Each line shows what it
-    carries, coloured by how full it is.
+    Each bus shows what it produces, demands and loses and what one more MW costs there, coloured by that cost
+    between the lowest and the highest of the plan. Each line shows what it carries, coloured by how full it is.
     """
     network = unit_commitment_input.network
     if network is None or results.line_flow is None:
@@ -78,7 +78,16 @@ def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results,
         x=x,
         y=y,
         mode="markers",
-        marker={"color": BUS_COLOR, "size": 22, "line": {"color": "white", "width": 2}},
+        marker={
+            "color": results.marginal_cost[hour],
+            "cmin": results.marginal_cost.min(),
+            "cmax": results.marginal_cost.max(),
+            "colorscale": COST_COLORS,
+            "showscale": True,
+            "colorbar": {"title": {"text": "Marginal cost ($/MWh)"}, "thickness": 14, "len": 0.42, "y": 0.26},
+            "size": 22,
+            "line": {"color": TEXT_COLOR, "width": 1},
+        },
         hoverinfo="skip",
     )
     # A trace without points, for the colour bar of the lines.
@@ -92,7 +101,13 @@ def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results,
             "cmax": 1,
             "colorscale": LOADING_COLORS,
             "showscale": True,
-            "colorbar": {"title": {"text": "Line loading"}, "tickformat": ".0%", "thickness": 14, "len": 0.6},
+            "colorbar": {
+                "title": {"text": "Line loading"},
+                "tickformat": ".0%",
+                "thickness": 14,
+                "len": 0.42,
+                "y": 0.76,
+            },
         },
         hoverinfo="skip",
     )
