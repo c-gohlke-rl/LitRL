@@ -139,7 +139,7 @@ class Env(gym.Env[ObsType, ActType]):
             self.video_folder.joinpath(f"{self._video_name}.mp4"),
             [pad_to_even_size(frame) for frame in self._frames],
             plugin="FFMPEG",
-            fps=self.metadata.get("render_fps", 30),
+            fps=self.metadata["render_fps"],
             codec="libx264",
             pixelformat="yuv420p",
             macro_block_size=2,
