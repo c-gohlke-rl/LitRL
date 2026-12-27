@@ -7,11 +7,6 @@ on:
 permissions:
   contents: read
 
-env:
-  # Public Hugging Face repos the tests read from; no token is needed for that.
-  HF_MODEL_REPO: c-gohlke/LitRL
-  HF_DATASET_REPO: c-gohlke/LitRL
-
 jobs:
   test:
     # The release workflow pushes this commit itself; it needs no checks and must not start another release.

@@ -153,6 +153,7 @@ class TestHuggingfaceCallback:
         post_training_huggingface_callback: HuggingfaceCallback,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        monkeypatch.setenv("HF_MODEL_REPO", "someone/models")
         monkeypatch.setattr(post_training_huggingface_callback.uploader, "hf_api", empty_repo_api())
         post_training_huggingface_callback.uploader.add_env_results(1.0)
         assert len(post_training_huggingface_callback.uploader.model_operations) == 1
@@ -167,6 +168,7 @@ class TestHuggingfaceCallback:
         post_training_huggingface_callback: HuggingfaceCallback,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        monkeypatch.setenv("HF_MODEL_REPO", "someone/models")
         monkeypatch.setattr(post_training_huggingface_callback.uploader, "hf_api", empty_repo_api())
         post_training_huggingface_callback.uploader.add_model_results(1.0)
         assert len(post_training_huggingface_callback.uploader.model_operations) == 1
