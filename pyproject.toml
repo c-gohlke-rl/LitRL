@@ -37,7 +37,7 @@ classifiers = [
 ]
 dependencies = [
   "swig==4.5.1",
-  "Pillow==11.3.0",
+  "Pillow==13.0.0",
   "lightning==2.6.6",
   "gymnasium[box2d]==1.4.0",
   "loguru==0.8.0",
@@ -48,7 +48,8 @@ dependencies = [
   "mlflow==3.19.0",
   "stable-baselines3==2.9.2",
   "pydantic==2.14.4",
-  "moviepy==2.2.1",
+  "imageio==2.37.2",
+  "imageio-ffmpeg==0.6.0",
   "pyrootutils==1.0.4",
   "torchmetrics==1.9.0",
   "tensordict==0.15.7",

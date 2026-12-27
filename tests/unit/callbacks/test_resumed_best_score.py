@@ -83,7 +83,7 @@ def test_resumed_run_that_scores_higher_uploads_its_own_checkpoint_and_video(
     upload.assert_called_once_with(str(own_checkpoint), FIRST_SCORE + 1)
     assert Path(first_checkpoint).exists()
 
-    monkeypatch.setattr(hub_upload, "VideoFileClip", MagicMock())
+    monkeypatch.setattr(hub_upload, "iio", MagicMock())
     resumed.uploader.run.mp4_dir = resumed_dir
     for epoch in (0, 1):
         resumed_dir.joinpath(f"rl_video-epoch-{epoch}.mp4").touch()

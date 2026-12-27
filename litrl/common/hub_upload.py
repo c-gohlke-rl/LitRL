@@ -6,13 +6,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import git
+import imageio.v3 as iio
 import torch
 import yaml
 from huggingface_hub import CommitOperationAdd, HfApi, metadata_eval_result
 from huggingface_hub.errors import RepositoryNotFoundError
 from huggingface_hub.repocard import metadata_save
 from loguru import logger
-from moviepy import VideoFileClip
 from pydantic import RootModel
 
 from litrl._version import __version__
@@ -175,7 +175,8 @@ class RunUploader:
         # A validation that plays several pairings records one video each; the first by name stands for the run.
         video = videos[0]
         gif = self.run.tempdir.joinpath(RUN_GIF)
-        VideoFileClip(str(video)).write_gif(str(gif))
+        fps = iio.immeta(video, plugin="FFMPEG")["fps"]
+        iio.imwrite(gif, iio.imread(video, plugin="FFMPEG"), plugin="pillow", duration=1000 / fps, loop=0)
         self.model_operations += [
             CommitOperationAdd(path_in_repo=f"{self.hf_model_run_dir}/{RUN_VIDEO}", path_or_fileobj=str(video)),
             CommitOperationAdd(path_in_repo=f"{self.hf_model_run_dir}/{RUN_GIF}", path_or_fileobj=str(gif)),
