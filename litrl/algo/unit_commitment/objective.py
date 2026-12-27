@@ -4,8 +4,6 @@ from typing import TYPE_CHECKING
 
 import cvxpy as cp
 
-from litrl.algo.unit_commitment.interface import ObjectiveResult
-
 if TYPE_CHECKING:
     from litrl.algo.unit_commitment.interface import UnitCommitmentInput
     from litrl.algo.unit_commitment.variables import Variables
@@ -26,19 +24,9 @@ def _lost_load_cost(variables: Variables, unit_commitment_input: UnitCommitmentI
     return unit_commitment_input.lost_load_cost * variables.lost_load
 
 
-class Objectives:
-    @staticmethod
-    def evaluate(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> ObjectiveResult:
-        return ObjectiveResult(
-            fuel_cost=float(_fuel_cost(variables, unit_commitment_input).value.sum()),
-            startup_cost=float(_startup_cost(variables, unit_commitment_input).value.sum()),
-            lost_load_cost=float(_lost_load_cost(variables, unit_commitment_input).value.sum()),
-        )
-
-    @staticmethod
-    def minimize(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> cp.Minimize:
-        return cp.Minimize(
-            cp.sum(_fuel_cost(variables, unit_commitment_input))
-            + cp.sum(_startup_cost(variables, unit_commitment_input))
-            + cp.sum(_lost_load_cost(variables, unit_commitment_input)),
-        )
+def minimize(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> cp.Minimize:
+    return cp.Minimize(
+        cp.sum(_fuel_cost(variables, unit_commitment_input))
+        + cp.sum(_startup_cost(variables, unit_commitment_input))
+        + cp.sum(_lost_load_cost(variables, unit_commitment_input)),
+    )

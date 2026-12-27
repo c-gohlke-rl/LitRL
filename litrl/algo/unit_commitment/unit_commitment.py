@@ -6,7 +6,7 @@ import cvxpy as cp
 import numpy as np
 
 from litrl.algo.unit_commitment.interface import Results, UnitCommitmentInput
-from litrl.algo.unit_commitment.objective import Objectives
+from litrl.algo.unit_commitment.objective import minimize
 from litrl.algo.unit_commitment.variables import Variables
 
 if TYPE_CHECKING:
@@ -97,7 +97,7 @@ class UnitCommitmentMILP:
         variables = Variables.from_unit_commitment_input(unit_commitment_input)
         constraints = cls._get_constraints(variables, unit_commitment_input)
         problem = cp.Problem(
-            Objectives.minimize(variables, unit_commitment_input),
+            minimize(variables, unit_commitment_input),
             constraints=list(constraints.values()),
         )
         objective_value = problem.solve(solver=cp.HIGHS)
@@ -105,6 +105,5 @@ class UnitCommitmentMILP:
             commitment=variables.commitment.value > 0.5,  # noqa: PLR2004  # the solver returns 0 or 1 up to a tolerance
             output=variables.output.value,
             lost_load=variables.lost_load.value,
-            objectives=Objectives.evaluate(variables, unit_commitment_input),
             objective_value=objective_value,
         )

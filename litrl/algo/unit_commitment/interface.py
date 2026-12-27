@@ -69,18 +69,8 @@ class UnitCommitmentInput:
 
 
 @dataclass(frozen=True)
-class ObjectiveResult:
-    """The cost of the plan in $, by component."""
-
-    fuel_cost: float
-    startup_cost: float
-    lost_load_cost: float
-
-
-@dataclass(frozen=True)
 class Results:
     commitment: npt.NDArray[np.bool_]  # (hours, generators), whether the generator is on
     output: npt.NDArray[np.float64]  # (hours, generators), MW
     lost_load: npt.NDArray[np.float64]  # (hours,), MW
-    objectives: ObjectiveResult
     objective_value: float  # $
