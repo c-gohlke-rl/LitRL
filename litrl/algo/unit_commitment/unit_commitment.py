@@ -47,7 +47,7 @@ class UnitCommitmentMILP:
         demand = unit_commitment_input.demand[:, np.newaxis] * network.demand_share[np.newaxis, :]
         leaving = cp.sum(variables.line_flow, axis=2) - cp.sum(variables.line_flow, axis=1)
         return {
-            "lost_load": variables.lost_load >= demand - variables.output @ network.generator_at_bus + leaving,
+            "lost_load": variables.lost_load >= demand - variables.output + leaving,
             "lost_load_within_demand": variables.lost_load <= demand,
             "line_capacity": variables.line_flow <= network.capacity[np.newaxis, :, :],
         }

@@ -14,18 +14,22 @@ def two_generators(
     demand: list[float],
     hours_since_switch: list[int],
     network: Network | None = None,
+    buses_without_generator: int = 0,
 ) -> UnitCommitmentInput:
-    """Build a cheap generator that is slow to switch and an expensive one that switches every hour."""
+    """Build a cheap generator that is slow to switch and an expensive one that switches every hour.
+
+    Each bus without a generator comes after them, with a generator that produces nothing.
+    """
     return UnitCommitmentInput(
         demand=np.array(demand),
-        hours_since_switch=np.array(hours_since_switch),
-        min_output=np.array([50.0, 10.0]),
-        max_output=np.array([100.0, 50.0]),
-        marginal_cost=np.array([10.0, 50.0]),
-        no_load_cost=np.array([100.0, 20.0]),
-        startup_cost=np.array([1000.0, 30.0]),
-        min_up=np.array([3, 1]),
-        min_down=np.array([2, 1]),
+        hours_since_switch=np.array(hours_since_switch + [-1] * buses_without_generator),
+        min_output=np.array([50.0, 10.0] + [0.0] * buses_without_generator),
+        max_output=np.array([100.0, 50.0] + [0.0] * buses_without_generator),
+        marginal_cost=np.array([10.0, 50.0] + [0.0] * buses_without_generator),
+        no_load_cost=np.array([100.0, 20.0] + [0.0] * buses_without_generator),
+        startup_cost=np.array([1000.0, 30.0] + [0.0] * buses_without_generator),
+        min_up=np.array([3, 1] + [1] * buses_without_generator),
+        min_down=np.array([2, 1] + [1] * buses_without_generator),
         lost_load_cost=1000.0,
         network=network,
     )
@@ -84,11 +88,7 @@ def test_minimum_times_hold_within_the_plan() -> None:
 
 def test_line_at_capacity_moves_production_behind_it() -> None:
     # The cheap generator at bus 0, the expensive one and the demand at bus 1, one line of 60 MW between them.
-    network = Network(
-        generator_bus=np.array([0, 1]),
-        demand_share=np.array([0.0, 1.0]),
-        capacity=np.array([[0.0, 60.0], [60.0, 0.0]]),
-    )
+    network = Network(demand_share=np.array([0.0, 1.0]), capacity=np.array([[0.0, 60.0], [60.0, 0.0]]))
     results = UnitCommitmentMILP.optimize(two_generators(demand=[100], hours_since_switch=[-2, -1], network=network))
 
     assert results.output == pytest.approx(np.array([[60, 40]]))
@@ -100,40 +100,33 @@ def test_line_at_capacity_moves_production_behind_it() -> None:
 
 
 def test_power_takes_every_path_to_the_demand() -> None:
-    # The cheap generator at bus 0, the expensive one and the demand at bus 2. The direct line carries 40 MW and the
-    # detour over bus 1 another 30 MW.
+    # The cheap generator at bus 0, the expensive one and the demand at bus 1, nothing at bus 2. The direct line
+    # carries 40 MW and the detour over bus 2 another 30 MW.
     network = Network(
-        generator_bus=np.array([0, 2]),
-        demand_share=np.array([0.0, 0.0, 1.0]),
-        capacity=np.array([[0.0, 30.0, 40.0], [30.0, 0.0, 30.0], [40.0, 30.0, 0.0]]),
+        demand_share=np.array([0.0, 1.0, 0.0]),
+        capacity=np.array([[0.0, 40.0, 30.0], [40.0, 0.0, 30.0], [30.0, 30.0, 0.0]]),
     )
-    results = UnitCommitmentMILP.optimize(two_generators(demand=[90], hours_since_switch=[-2, -1], network=network))
+    results = UnitCommitmentMILP.optimize(
+        two_generators(demand=[90], hours_since_switch=[-2, -1], network=network, buses_without_generator=1),
+    )
 
-    assert results.output == pytest.approx(np.array([[70, 20]]))
-    assert results.line_flow == pytest.approx(np.array([[[0, 30, 40], [-30, 0, 30], [-40, -30, 0]]]))
+    assert results.output == pytest.approx(np.array([[70, 20, 0]]))
+    assert results.line_flow == pytest.approx(np.array([[[0, 40, 30], [-40, 0, -30], [-30, 30, 0]]]))
 
 
 def test_load_behind_a_full_line_is_lost() -> None:
-    # Both generators at bus 0 and the demand at bus 1: the line serves 60 MW of the 100 MW.
-    network = Network(
-        generator_bus=np.array([0, 0]),
-        demand_share=np.array([0.0, 1.0]),
-        capacity=np.array([[0.0, 60.0], [60.0, 0.0]]),
-    )
-    results = UnitCommitmentMILP.optimize(two_generators(demand=[100], hours_since_switch=[-2, -1], network=network))
+    # Of the 120 MW demanded at bus 1, the line brings 60 MW and the generator there produces its 50 MW.
+    network = Network(demand_share=np.array([0.0, 1.0]), capacity=np.array([[0.0, 60.0], [60.0, 0.0]]))
+    results = UnitCommitmentMILP.optimize(two_generators(demand=[120], hours_since_switch=[-2, -1], network=network))
 
-    assert results.lost_load == pytest.approx(np.array([[0, 40]]))
-    assert results.costs.lost_load.value == pytest.approx(np.array([[0, 40_000]]))
+    assert results.lost_load == pytest.approx(np.array([[0, 10]]))
+    assert results.costs.lost_load.value == pytest.approx(np.array([[0, 10_000]]))
     assert results.marginal_cost == pytest.approx(np.array([[10, 1000]]))
 
 
 def test_network_figure_labels_the_buses_and_the_line() -> None:
-    network = Network(
-        generator_bus=np.array([0, 0]),
-        demand_share=np.array([0.0, 1.0]),
-        capacity=np.array([[0.0, 60.0], [60.0, 0.0]]),
-    )
-    unit_commitment_input = two_generators(demand=[100], hours_since_switch=[-2, -1], network=network)
+    network = Network(demand_share=np.array([0.0, 1.0]), capacity=np.array([[0.0, 60.0], [60.0, 0.0]]))
+    unit_commitment_input = two_generators(demand=[120], hours_since_switch=[-2, -1], network=network)
     results = UnitCommitmentMILP.optimize(unit_commitment_input)
 
     figure = network_figure(unit_commitment_input, results, hour=0)
@@ -142,7 +135,7 @@ def test_network_figure_labels_the_buses_and_the_line() -> None:
     assert texts == [
         "60 / 60 MW",
         "<b>Bus 0</b><br>produces 60 MW<br>demands 0 MW",
-        "<b>Bus 1</b><br>produces 0 MW<br>demands 100 MW<br>loses 40 MW",
+        "<b>Bus 1</b><br>produces 50 MW<br>demands 120 MW<br>loses 10 MW",
     ]
     assert [list(trace.text) for trace in figure.data if trace.mode == "markers+text"] == [["10", "1000"]]
     assert figure.layout.title.text == "Hour 0"

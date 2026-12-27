@@ -31,7 +31,7 @@ def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results,
     # The buses are drawn evenly around a circle, the first one at the top.
     around_circle = np.pi / 2 - 2 * np.pi * np.arange(network.n_buses) / network.n_buses
     x, y = np.cos(around_circle), np.sin(around_circle)
-    produced = results.output[hour] @ network.generator_at_bus
+    produced = results.output[hour]
     demand = unit_commitment_input.demand[hour] * network.demand_share
     lost_load = results.lost_load[hour]
 

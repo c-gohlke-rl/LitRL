@@ -3,8 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-import numpy as np
-
 from litrl.env.unit_commitment import (
     HORIZON,
     LOST_LOAD_COST,
@@ -18,6 +16,7 @@ from litrl.env.unit_commitment import (
 )
 
 if TYPE_CHECKING:
+    import numpy as np
     import numpy.typing as npt
     from typing_extensions import Self
 
@@ -27,20 +26,18 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class Network:
-    """The buses the generators and the demand sit at, and how much power the lines carry between them."""
+    """The buses the generators and the demand sit at, and how much power the lines carry between them.
 
-    generator_bus: npt.NDArray[np.int64]  # one entry per generator
+    Each bus has one generator, in the order of the generators. A bus that only demands or passes power on has a
+    generator whose maximum output is zero.
+    """
+
     demand_share: npt.NDArray[np.float64]  # one entry per bus, the part of the demand at the bus
     capacity: npt.NDArray[np.float64]  # (buses, buses), MW the row bus can send to the column bus
 
     @property
     def n_buses(self) -> int:
         return len(self.demand_share)
-
-    @property
-    def generator_at_bus(self) -> npt.NDArray[np.float64]:
-        """(generators, buses), 1 where the generator sits at the bus."""
-        return np.eye(self.n_buses)[self.generator_bus]
 
 
 @dataclass(frozen=True)
