@@ -86,34 +86,24 @@ class RunUploader:
             self.add_env_config()
             self.add_video(best_model_path)
             self.add_logs()
-            try:
-                self.hf_api.create_commit(
-                    repo_id=os.environ["HF_MODEL_REPO"],
-                    repo_type=MODEL_REPO_TYPE,
-                    operations=self.model_operations,
-                    commit_message="Upload new model run",
-                )
-            except RuntimeError as e:
-                logger.error(f"Can't upload model to huggingface! {e}")
+            self.hf_api.create_commit(
+                repo_id=os.environ["HF_MODEL_REPO"],
+                repo_type=MODEL_REPO_TYPE,
+                operations=self.model_operations,
+                commit_message="Upload new model run",
+            )
 
         if self.upload_dataset:
             self.ensure_repo(os.environ["HF_DATASET_REPO"], DATASET_REPO_TYPE)
             self.add_dataset()
-            try:
-                self.hf_api.create_commit(
-                    repo_id=os.environ["HF_DATASET_REPO"],
-                    repo_type=DATASET_REPO_TYPE,
-                    operations=self.dataset_operations,
-                    commit_message="Upload dataset",
-                )
-            except RuntimeError as e:
-                logger.error(f"Can't upload dataset to huggingface! {e}")
+            self.hf_api.create_commit(
+                repo_id=os.environ["HF_DATASET_REPO"],
+                repo_type=DATASET_REPO_TYPE,
+                operations=self.dataset_operations,
+                commit_message="Upload dataset",
+            )
 
     def add_logs(self) -> None:
-        if not self.run.log_dir.exists():
-            logger.error(f"log dir not found {self.run.log_dir}")
-            return
-
         hf_log_path = f"{self.hf_model_run_dir}/mlruns"
         self.hf_api.upload_folder(
             repo_id=os.environ["HF_MODEL_REPO"],
@@ -169,9 +159,6 @@ class RunUploader:
         if not self.run.mp4_dir.exists():
             logger.error(f"mp4_dir not found {self.run.mp4_dir}")
             return
-        if best_model_path == "":
-            logger.error("Best model not found")
-            return
         best_metrics = Path(best_model_path).stem.split("__")  # ['val_reward=-51.24', 'epoch=1', 'step=3000']
         best_epoch = best_metrics[1].strip("epoch=")
         videos = sorted(self.run.mp4_dir.glob(f"*-epoch-{best_epoch}.mp4"))
@@ -195,9 +182,6 @@ class RunUploader:
     def add_checkpoint(self, best_model_path: str) -> None:
         hf_checkpoint_path = f"{self.hf_model_run_dir}/model.pt"
         logger.info(f"best model path is {best_model_path}")
-        if best_model_path == "":
-            logger.error("Best model not found")
-            return
         # The checkpoint is this run's own; it holds the pickled config next to the weights.
         checkpoint = torch.load(best_model_path, map_location="cpu", weights_only=False)  # nosec B614
         published_path = self.staging_dir.joinpath("model.pt")
