@@ -1,4 +1,4 @@
-FROM node:20.20.2
+FROM node:26.15.1
 
 WORKDIR /opt
 COPY ./package.json ./package-lock.json /opt/
