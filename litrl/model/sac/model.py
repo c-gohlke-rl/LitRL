@@ -24,8 +24,8 @@ from litrl.common.constants import ILLEGAL_LOGIT
 from litrl.common.dummy_loader import DummyLoader
 from litrl.common.observation import process_obs
 from litrl.env.make import make_env
-from litrl.env.typing import SingleAgentEnv
-from litrl.model.base_module import LitRLModule
+from litrl.env.typing import GymId, PettingZooId, SingleAgentEnv
+from litrl.model.base_module import EPISODE, LitRLModule
 from litrl.schema.callback import Metric
 from litrl.schema.model import NetworkType, SacConfigSchema
 
@@ -45,6 +45,8 @@ InfoType = Dict[str, Any]
 
 EnvType = SingleAgentEnv[Any, np.int64]
 TRAIN_REWARD = "train_reward"  # checkpoint key of the running training reward
+# The envs whose copy is at the same point of the episode; gymnasium copies Box2D and Atari envs as new ones.
+COPYABLE_ENVS = (GymId.CARTPOLE, PettingZooId.CONNECT_FOUR)
 
 
 ModelSchemaType = TypeVar("ModelSchemaType", bound=SacConfigSchema[EnvType])
@@ -206,16 +208,27 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         super().teardown(stage)
 
     def on_save_checkpoint(self, checkpoint: dict[str, Any]) -> None:
-        """Save the running training reward, which torchmetrics keeps out of the module's weights."""
+        """Save the running training reward, which torchmetrics keeps out of the module's weights, and the episode."""
         super().on_save_checkpoint(checkpoint)
+        if self.env_cfg.id in COPYABLE_ENVS:
+            # Copied together, the env's opponent keeps drawing from the copied stream.
+            checkpoint[EPISODE] = deepcopy((self.env, self.opponent_generators[0], self.obs, self.mask))
         checkpoint[TRAIN_REWARD] = {
             "states": self.train_reward_metric.metric_state,
             "num_vals_seen": self.train_reward_metric._num_vals_seen,  # noqa: SLF001
         }
 
     def on_load_checkpoint(self, checkpoint: dict[str, Any]) -> None:
-        """Take the running training reward back; a checkpoint without one leaves it empty."""
+        """Take back the running training reward and the episode in progress that the checkpoint holds."""
         super().on_load_checkpoint(checkpoint)
+        if EPISODE in checkpoint:
+            self.env.close()
+            self.env, self.opponent_generators[0], self.obs, self.mask = checkpoint[EPISODE]
+        elif "loops" in checkpoint:
+            logger.warning(
+                f"The checkpoint does not hold the episode in progress on {self.env_cfg.id.value}: "
+                "training resumes on a new episode",
+            )
         if TRAIN_REWARD in checkpoint:
             for name, value in checkpoint[TRAIN_REWARD]["states"].items():
                 setattr(self.train_reward_metric, name, value)
