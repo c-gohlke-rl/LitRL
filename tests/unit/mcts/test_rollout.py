@@ -1,5 +1,4 @@
 from types import SimpleNamespace
-from typing import Any
 
 import pytest
 
@@ -12,11 +11,11 @@ class FinishedGame:
     """A finished game, seen by the player whose turn it would be."""
 
     def __init__(self, reward: float) -> None:
-        self.reward = reward
-        self.unwrapped = SimpleNamespace(agent_selection="player_0")
-
-    def last(self) -> tuple[None, float, bool, bool, dict[str, Any]]:
-        return None, self.reward, True, False, {}
+        self.agent_selection = "player_0"
+        self.unwrapped = SimpleNamespace(agent_selection=self.agent_selection)
+        self.terminations = {self.agent_selection: True}
+        self.truncations = {self.agent_selection: False}
+        self._cumulative_rewards = {self.agent_selection: reward}
 
 
 class TestRollout:
