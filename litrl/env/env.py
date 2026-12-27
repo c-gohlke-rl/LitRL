@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, SupportsFloat
 
 import gymnasium as gym
+import imageio.v3 as iio
 from dateutil import tz
 
 from litrl.env.typing import ActType, MultiAgentEnv, ObsType
@@ -114,12 +115,17 @@ class Env(gym.Env[ObsType, ActType]):
 
     def stop_recording(self) -> None:
         """Write the recorded frames to the video."""
-        # Imported here: moviepy is slow to import and only an env that records needs it.
-        from moviepy.video.io.ImageSequenceClip import ImageSequenceClip
-
         self.video_folder.mkdir(parents=True, exist_ok=True)
-        clip = ImageSequenceClip(self._frames, fps=self.metadata.get("render_fps", 30))
-        clip.write_videofile(str(self.video_folder.joinpath(f"{self._video_name}.mp4")), logger=None)
+        # H.264 in yuv420p plays in browsers; it needs an even width and height, hence the block size of 2.
+        iio.imwrite(
+            self.video_folder.joinpath(f"{self._video_name}.mp4"),
+            self._frames,
+            plugin="FFMPEG",
+            fps=self.metadata.get("render_fps", 30),
+            codec="libx264",
+            pixelformat="yuv420p",
+            macro_block_size=2,
+        )
         self._frames = []
         self.recording = False
 

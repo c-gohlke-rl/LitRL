@@ -2,16 +2,19 @@ from pathlib import Path
 from typing import cast
 from unittest.mock import MagicMock
 
+import imageio.v3 as iio
+import numpy as np
 import pytest
 from huggingface_hub.errors import RepositoryNotFoundError
 
-from litrl.common import hub_upload
 from litrl.common.hub_upload import DATASET_REPO_TYPE, MODEL_REPO_TYPE, RunUploader, TrainingRun
 from litrl.common.huggingface import HuggingfaceCallback
 from tests.fixtures.lightning.boring import BoringValRewardLoggingActor
 
 MODEL_REPO = "someone/models"
 DATASET_REPO = "someone/datasets"
+VIDEO_FRAMES = 5
+VIDEO_FPS = 10
 
 
 @pytest.fixture()
@@ -103,14 +106,15 @@ def test_model_repo_exists_before_results_are_read(monkeypatch: pytest.MonkeyPat
     assert cast(MagicMock, run_uploader.hf_api).create_commit.call_count == 2
 
 
-def test_best_epoch_video_is_published_under_the_fixed_name(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(hub_upload, "VideoFileClip", MagicMock())
+def test_best_epoch_video_is_published_under_the_fixed_name(tmp_path: Path) -> None:
     run_uploader = uploader()
     run_uploader.run.mp4_dir = tmp_path
     run_uploader.run.tempdir = tmp_path
+    # Each frame has its own shade: a gif merges consecutive frames that are identical.
+    shades = np.arange(VIDEO_FRAMES, dtype=np.uint8) * 50
+    frames = np.broadcast_to(shades[:, None, None, None], (VIDEO_FRAMES, 32, 48, 3))
     for name in ("critic_random-epoch-5.mp4", "actor_random-epoch-5.mp4", "actor_random-epoch-0.mp4"):
-        tmp_path.joinpath(name).touch()
-    tmp_path.joinpath("video.gif").touch()  # stands for the file the mocked conversion writes
+        iio.imwrite(tmp_path.joinpath(name), frames, plugin="FFMPEG", fps=VIDEO_FPS)
 
     run_uploader.add_video("val_reward=1.00__epoch=5__step=100.ckpt")
 
@@ -120,3 +124,6 @@ def test_best_epoch_video_is_published_under_the_fixed_name(tmp_path: Path, monk
         f"{run_dir}/video.mp4": str(tmp_path.joinpath("actor_random-epoch-5.mp4")),
         f"{run_dir}/video.gif": str(tmp_path.joinpath("video.gif")),
     }
+    gif = tmp_path.joinpath("video.gif")
+    assert iio.imread(gif, plugin="pillow", mode="RGB").shape == frames.shape
+    assert iio.immeta(gif, plugin="pillow")["duration"] == 1000 / VIDEO_FPS
