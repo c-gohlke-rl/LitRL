@@ -2,7 +2,7 @@ import "./EnvContainer.css";
 import React, { useRef, useEffect } from "react";
 import axios from "axios";
 
-const apiUrl = import.meta.env.VITE_API_URL; // "https://c-gohlke-litrl-api.hf.space" or "http://0.0.0.0:7860"
+const apiUrl = import.meta.env.VITE_API_URL; // "https://c-gohlke-litrl-inference.hf.space" or "http://0.0.0.0:7860"
 
 interface ContainerProps {
   name: string;
