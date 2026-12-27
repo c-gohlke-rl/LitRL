@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Iterator
-
-from litrl.algo.mcts.expansion import VanillaExpansion
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from litrl.algo.mcts.typing import AnyNode, MultiAgentMctsEnv
@@ -59,21 +57,3 @@ class VanillaSelection(SelectionStrategy):
         if child.depth % 2 != root_depth % 2:
             child = self.opponent_selection.select_and_step(env, child)
         return self._select_and_step(env, child, root_depth)
-
-
-class HardcodedSelectionStrategy(SelectionStrategy):
-    def __init__(self, actions: Iterator[int]) -> None:
-        self.actions = actions
-        self.expansion = VanillaExpansion()
-
-    def select_and_step(self, env: MultiAgentMctsEnv, node: AnyNode) -> AnyNode:
-        try:
-            while True:
-                action = next(self.actions)
-                env.step(action)
-                node = node.children[action]
-                if len(node.children) == 0:
-                    self.expansion.expand(env, node)
-        except StopIteration:
-            pass
-        return node

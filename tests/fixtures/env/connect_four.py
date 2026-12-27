@@ -10,7 +10,11 @@ import numpy as np
 import pytest
 
 from litrl import make_multiagent
-from litrl.env.connect_four import Board, ConnectFour, flatten_board
+from litrl.env.connect_four import Board, ConnectFour, FlatBoard
+
+
+def flatten_board(board: Board) -> FlatBoard:
+    return [item for row in board for item in row]
 
 
 def set_state(env: ConnectFour, board: Board) -> None:

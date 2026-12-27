@@ -3,8 +3,9 @@ from typing import Any
 
 import pytest
 
-from litrl.algo.mcts.rollout import HardcodedRolloutAgent, VanillaRollout
+from litrl.algo.mcts.rollout import VanillaRollout
 from litrl.env.connect_four import ConnectFour
+from tests.fixtures.algo.hardcoded import HardcodedRolloutAgent
 
 
 class FinishedGame:
