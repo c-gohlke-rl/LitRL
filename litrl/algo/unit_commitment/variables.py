@@ -18,7 +18,7 @@ class Variables:
     shutdown: cp.Variable  # whether the generator switches off at the start of the hour
     output: cp.Variable  # MW
     lost_load: cp.Variable  # MW, per bus with a network
-    line_flow: cp.Variable  # MW the row bus sends to the column bus; only a network constrains it
+    line_flow: cp.Variable | None  # MW the row bus sends to the column bus; None without a network
 
     @classmethod
     def from_unit_commitment_input(
@@ -29,16 +29,20 @@ class Variables:
     ) -> Self:
         """Make the variables of the plan. With `boolean` off, the on/off variables take any value."""
         shape = (unit_commitment_input.horizon, unit_commitment_input.n_generators)
-        bus_shape = (unit_commitment_input.horizon, unit_commitment_input.n_buses)
+        horizon, network = unit_commitment_input.horizon, unit_commitment_input.network
         return cls(
             commitment=cp.Variable(shape, boolean=boolean, name="commitment"),
             startup=cp.Variable(shape, boolean=boolean, name="startup"),
             shutdown=cp.Variable(shape, boolean=boolean, name="shutdown"),
             output=cp.Variable(shape, nonneg=True, name="output"),
             lost_load=cp.Variable(
-                unit_commitment_input.horizon if unit_commitment_input.network is None else bus_shape,
+                horizon if network is None else (horizon, network.n_buses),
                 nonneg=True,
                 name="lost_load",
             ),
-            line_flow=cp.Variable((*bus_shape, unit_commitment_input.n_buses), nonneg=True, name="line_flow"),
+            line_flow=(
+                None
+                if network is None
+                else cp.Variable((horizon, network.n_buses, network.n_buses), nonneg=True, name="line_flow")
+            ),
         )

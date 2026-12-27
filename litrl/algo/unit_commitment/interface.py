@@ -82,10 +82,6 @@ class UnitCommitmentInput:
         return ~np.isnan(self.max_output)
 
     @property
-    def n_buses(self) -> int:
-        return 1 if self.network is None else self.network.n_buses
-
-    @property
     def running(self) -> npt.NDArray[np.bool_]:
         """Which generators are on before the first hour."""
         return self.hours_since_switch > 0
