@@ -46,6 +46,14 @@ class TestGames:
     def test_game_id_is_required(self, client: TestClient) -> None:
         assert client.get("/connect_four/observe").status_code == 422
 
+    def test_refused_request_is_told_what_is_wrong_without_server_paths(self, client: TestClient) -> None:
+        message = client.post("/connect_four/bot_play", json={"agent_type": "nope"}, headers=game("alice")).json()[
+            "message"
+        ]
+        assert message.startswith("body.agent_type: ")
+        assert 'File "' not in message
+        assert ".py" not in message
+
     def test_oldest_game_is_dropped_past_the_limit(self, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(backend, "MAX_GAMES", 2)
         warnings: list[str] = []
