@@ -6,11 +6,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, SupportsFloat
 
 import gymnasium as gym
+import imageio.v3 as iio
 from dateutil import tz
 
 from litrl.env.typing import ActType, MultiAgentEnv, ObsType
 
 if TYPE_CHECKING:
+    import numpy as np
     from gymnasium.spaces import Space
 
 
@@ -101,6 +103,10 @@ class Env(gym.Env[ObsType, ActType]):
     def render(self) -> Any:
         return self.env.render()
 
+    def generators(self) -> list[np.random.Generator]:
+        """Return the random streams the env draws from, in a fixed order."""
+        return [self.np_random, self.action_space.np_random]
+
     def close(self) -> None:
         if self.recording:
             self.stop_recording()
@@ -114,12 +120,17 @@ class Env(gym.Env[ObsType, ActType]):
 
     def stop_recording(self) -> None:
         """Write the recorded frames to the video."""
-        # Imported here: moviepy is slow to import and only an env that records needs it.
-        from moviepy.video.io.ImageSequenceClip import ImageSequenceClip
-
         self.video_folder.mkdir(parents=True, exist_ok=True)
-        clip = ImageSequenceClip(self._frames, fps=self.metadata.get("render_fps", 30))
-        clip.write_videofile(str(self.video_folder.joinpath(f"{self._video_name}.mp4")), logger=None)
+        # H.264 in yuv420p plays in browsers; it needs an even width and height, hence the block size of 2.
+        iio.imwrite(
+            self.video_folder.joinpath(f"{self._video_name}.mp4"),
+            self._frames,
+            plugin="FFMPEG",
+            fps=self.metadata.get("render_fps", 30),
+            codec="libx264",
+            pixelformat="yuv420p",
+            macro_block_size=2,
+        )
         self._frames = []
         self.recording = False
 
@@ -137,3 +148,6 @@ class GymEnv(Env[ObsType, ActType]):
 
     def _step(self, action: ActType) -> tuple[ObsType, SupportsFloat, bool, bool, dict[str, Any]]:
         return self.env.step(action)
+
+    def generators(self) -> list[np.random.Generator]:
+        return [*super().generators(), self.env.np_random]

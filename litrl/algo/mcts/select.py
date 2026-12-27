@@ -11,8 +11,7 @@ if TYPE_CHECKING:
 
 class SelectionStrategy(ABC):
     @abstractmethod
-    def select_and_step(self, env: MultiAgentMctsEnv, node: AnyNode) -> AnyNode:
-        ...
+    def select_and_step(self, env: MultiAgentMctsEnv, node: AnyNode) -> AnyNode: ...
 
 
 def ucb_select_and_step(env: MultiAgentMctsEnv, node: AnyNode) -> AnyNode:

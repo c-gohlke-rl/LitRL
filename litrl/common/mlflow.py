@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import mlflow
+import yaml
 
 if TYPE_CHECKING:
     import pandas as pd
 from loguru import logger
+
+EXPERIMENT_ID = "0"
 
 
 def get_load_path(tags: dict[str, str], load: str | None) -> Path | None:
@@ -50,3 +54,34 @@ def get_load_path_from_dir(checkpoint_dir: Path) -> Path | None:
         return None
     logger.debug(f"checkpoint to use at {load_path}")
     return load_path
+
+
+def copy_run_to_store(run_path: Path, store_path: Path, run_id: str) -> None:
+    """Copy the files of a run into the file store at `store_path`, where `mlflow ui` lists it with its artifacts."""
+    experiment_path = store_path.joinpath(EXPERIMENT_ID)
+    local_run_path = experiment_path.joinpath(run_id)
+    if local_run_path.exists():
+        logger.warning(f"File {local_run_path} already there")
+    else:
+        shutil.copytree(src=run_path, dst=local_run_path)
+
+    # A run's meta.yaml holds the artifact location of the machine that trained it.
+    run_meta_path = local_run_path.joinpath("meta.yaml")
+    with run_meta_path.open() as f:
+        run_metadata = yaml.safe_load(f)
+    run_metadata["artifact_uri"] = local_run_path.joinpath("artifacts").absolute().as_uri()
+    with run_meta_path.open("w") as f:
+        yaml.dump(run_metadata, f, default_flow_style=False)
+
+    experiment_meta_path = experiment_path.joinpath("meta.yaml")
+    if not experiment_meta_path.exists():
+        experiment_metadata = {  # TODO less hardcoded
+            "artifact_location": experiment_path.absolute().as_uri(),
+            "creation_time": 1707040606940,
+            "experiment_id": EXPERIMENT_ID,
+            "last_update_time": 1707040606940,
+            "lifecycle_stage": "active",
+            "name": "Default",
+        }
+        with experiment_meta_path.open("w") as f:
+            yaml.dump(experiment_metadata, f, default_flow_style=False)

@@ -51,10 +51,6 @@ class MaskedObs(TypedDict, Generic[ObsType, MaskType]):
     action_mask: MaskType  # NDArray[Shape[MaskShape], Int64]
 
 
-class MaskedInfo(TypedDict, Generic[MaskType]):
-    action_mask: MaskType  # NDArray[MaskShape, Int64]
-
-
 @runtime_checkable
 class SingleAgentEnv(Protocol, Generic[ObsType_co, ActType]):
     """Gym environments interface.
@@ -67,35 +63,28 @@ class SingleAgentEnv(Protocol, Generic[ObsType_co, ActType]):
     episode_steps: int
 
     @property
-    def unwrapped(self) -> Self:
-        ...
+    def unwrapped(self) -> Self: ...
 
     @property
-    def observation_space(self) -> Space[ObsType_co]:
-        ...
+    def observation_space(self) -> Space[ObsType_co]: ...
 
     @property
-    def action_space(self) -> Space[ActType]:
-        ...
+    def action_space(self) -> Space[ActType]: ...
 
     def step(
         self,
         action: ActType,
-    ) -> tuple[ObsType_co, float, bool, bool, dict[str, Any]]:
-        ...
+    ) -> tuple[ObsType_co, float, bool, bool, dict[str, Any]]: ...
 
     def reset(
         self,
         seed: int | None = None,
         options: dict[str, Any] | None = None,
-    ) -> tuple[ObsType_co, dict[str, Any]]:
-        ...
+    ) -> tuple[ObsType_co, dict[str, Any]]: ...
 
-    def close(self) -> None:
-        ...
+    def close(self) -> None: ...
 
-    def render(self) -> Any:
-        ...
+    def render(self) -> Any: ...
 
 
 class MultiAgentEnv(ABC, Generic[ObsType_co, ActType, AgentID]):

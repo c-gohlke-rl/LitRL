@@ -18,6 +18,10 @@ demo.
 - **Show that it improves.** A change to a config value or to an algorithm comes with evidence that the results get
   better: in the PR, a screenshot of the validation curve before the change next to one after it, from runs that
   differ only in that change (see the `benchmarking` skill). Without that evidence the PR stays a draft.
+- **Show what it looks like.** A change to something that is looked at (an env's `render()`, a plot, the demo
+  frontend) comes with a screenshot of the result in the PR description, next to one of the previous state when
+  there is one. Upload the images through GitHub (paste them into the PR's comment box and reuse the links); don't
+  commit them or push them to a branch. Without the screenshot the PR stays a draft.
 
 ## Layout
 
@@ -42,7 +46,7 @@ Python 3.13, `uv` only.
 | All tests | `HF_MODEL_REPO=c-gohlke/LitRL HF_DATASET_REPO=c-gohlke/LitRL uv run python -m scripts.test.test_pipeline` |
 | One linter | `uv run python -m scripts.lint.<ruff\|black\|mypy\|pylint\|bandit> --pipeline` |
 | Train | `uv run python -m litrl --config=<model>_<env>` |
-| Frontend checks | `npm ci && npm run lint && npx tsc --noEmit && npx vitest run && npm run build` in `demo/frontend` |
+| Frontend checks | `npm ci && npm run lint && npx tsc --noEmit && npm test && npm run build` in `demo/frontend` |
 
 Iterate fast: while working, run only the tests and linters that cover the change. CI runs the full suite and all
 five linters on every push, so push early and let it do the full run. A PR is ready once CI is green.

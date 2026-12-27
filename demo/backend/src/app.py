@@ -142,8 +142,8 @@ def create_app() -> FastAPI:  # noqa: C901 # TODO move to routes
             logger.debug(f"body: {request._body.decode()}")  # noqa: SLF001
         logger.debug(f"header: {request.headers}")
         logger.error(f"{request}: {exc}")
-        exc_str = str(exc).replace("\n", " ").replace("   ", " ")
-        return JSONResponse(content={"message": exc_str}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
+        message = "; ".join(f"{'.'.join(map(str, error['loc']))}: {error['msg']}" for error in exc.errors())
+        return JSONResponse(content={"message": message}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
 
     app.add_middleware(
         middleware_class=CORSMiddleware,

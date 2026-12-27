@@ -1,11 +1,18 @@
 from __future__ import annotations
 
-from typing import Any
+import io
+from typing import TYPE_CHECKING, Any
 
 import gymnasium as gym
+import kaleido
 import numpy as np
 import numpy.typing as npt
 from gymnasium.spaces import Box
+from PIL import Image
+from plotly.subplots import make_subplots
+
+if TYPE_CHECKING:
+    import plotly.graph_objects as go
 
 # One entry per generator: baseload, mid-merit, peaker.
 MIN_OUTPUT = np.array([150.0, 80.0, 20.0])  # MW, the least a running generator produces
@@ -21,8 +28,13 @@ HORIZON = 24  # hours
 LOST_LOAD_COST = 1000.0  # $/MWh of demand that is not served
 REWARD_SCALE = 10_000.0  # $ per unit of reward
 
-FRAME_HEIGHT = 200
-HOUR_WIDTH = 20
+GENERATORS = ("Baseload", "Mid-merit", "Peaker")
+COST_COMPONENTS = ("Fuel", "Start-up", "Lost load")
+GENERATOR_COLORS = ("#257de0", "#f47230", "#00b894")
+COST_COLORS = ("#f2a600", "#ee7fac", "#008a17")
+DEMAND_COLOR = "#191919"
+FRAME_WIDTH = 800
+FRAME_HEIGHT = 600
 
 
 class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
@@ -55,6 +67,7 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         daily_shape = 350 - 130 * np.cos(2 * np.pi * (hours - 4) / 24)
         self.demand = daily_shape * self.np_random.uniform(0.9, 1.15)
         self.outputs = np.zeros((HORIZON, N_GENERATORS))
+        self.costs = np.zeros((HORIZON, len(COST_COMPONENTS)))
         return self._observation(), {}
 
     def step(
@@ -71,11 +84,12 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         if ((commitment != running) & ~may_switch).any():
             msg = f"Outputs {output} break a minimum up or down time"
             raise ValueError(msg)
-        cost = (
-            (commitment * (NO_LOAD_COST + MARGINAL_COST * output)).sum()
-            + STARTUP_COST[commitment & ~running].sum()
-            + LOST_LOAD_COST * max(self.demand[self.hour] - output.sum(), 0.0)
+        self.costs[self.hour] = (
+            (commitment * (NO_LOAD_COST + MARGINAL_COST * output)).sum(),
+            STARTUP_COST[commitment & ~running].sum(),
+            LOST_LOAD_COST * max(self.demand[self.hour] - output.sum(), 0.0),
         )
+        cost = self.costs[self.hour].sum()
         self.hours_since_switch = np.where(
             commitment == running,
             self.hours_since_switch + np.sign(self.hours_since_switch),
@@ -92,19 +106,62 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         demand = self.demand[self.hour] / MAX_OUTPUT.sum()
         return np.array([*state, demand, self.hour / HORIZON], dtype=np.float32)
 
+    def figure(self) -> go.Figure:
+        """Plot the played hours: the output of each generator under the demand, and the cost by component."""
+        figure = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.08)
+        hours = np.arange(HORIZON)
+        played = hours[: self.hour]
+
+        for generator, name in enumerate(GENERATORS):
+            figure.add_bar(
+                x=played,
+                y=self.outputs[: self.hour, generator],
+                name=name,
+                marker_color=GENERATOR_COLORS[generator],
+                legend="legend",
+                row=1,
+                col=1,
+            )
+        figure.add_scatter(
+            x=hours,
+            y=self.demand[:HORIZON],
+            name="Demand",
+            mode="lines",
+            line={"color": DEMAND_COLOR, "width": 2, "shape": "hvh"},
+            legend="legend",
+            row=1,
+            col=1,
+        )
+        for component, name in enumerate(COST_COMPONENTS):
+            figure.add_scatter(
+                x=played,
+                y=self.costs[: self.hour, component],
+                name=name,
+                mode="lines+markers",
+                line={"color": COST_COLORS[component], "width": 2},
+                legend="legend2",
+                row=2,
+                col=1,
+            )
+
+        figure.update_yaxes(title_text="Output (MW)", range=[0, 1.05 * MAX_OUTPUT.sum()], row=1, col=1)
+        figure.update_yaxes(title_text="Cost ($)", rangemode="tozero", row=2, col=1)
+        figure.update_xaxes(range=[-0.5, HORIZON - 0.5], dtick=2)
+        figure.update_xaxes(title_text="Hour", row=2, col=1)
+        figure.update_layout(
+            barmode="stack",
+            template="plotly_white",
+            width=FRAME_WIDTH,
+            height=FRAME_HEIGHT,
+            margin={"l": 70, "r": 20, "t": 40, "b": 60},
+            legend={"orientation": "h", "x": 0, "y": 1.0, "yanchor": "bottom"},
+            legend2={"orientation": "h", "x": 0, "y": 0.46, "yanchor": "bottom"},
+        )
+        return figure
+
     def render(self) -> npt.NDArray[np.uint8]:
-        """Draw the output of each generator as stacked grey bars, one per hour, under the demand in black."""
-        frame = np.full((FRAME_HEIGHT, HORIZON * HOUR_WIDTH, 3), 255, dtype=np.uint8)
-        pixels_per_mw = (FRAME_HEIGHT - 1) / MAX_OUTPUT.sum()
-
-        def row(megawatts: float) -> int:
-            return FRAME_HEIGHT - 1 - int(megawatts * pixels_per_mw)
-
-        for hour in range(HORIZON):
-            columns = slice(hour * HOUR_WIDTH + 2, (hour + 1) * HOUR_WIDTH - 2)
-            stacked = np.concatenate([[0.0], np.cumsum(self.outputs[hour])])
-            for generator in range(N_GENERATORS):
-                frame[row(stacked[generator + 1]) : row(stacked[generator]), columns] = 60 + 60 * generator
-            demand_row = row(min(self.demand[hour], MAX_OUTPUT.sum()))
-            frame[demand_row : demand_row + 2, hour * HOUR_WIDTH : (hour + 1) * HOUR_WIDTH] = 0
-        return frame
+        """Draw `figure` as an image."""
+        # One browser stays open between frames: starting one for each frame takes over a second.
+        kaleido.start_sync_server(silence_warnings=True)
+        png = kaleido.calc_fig_sync(self.figure(), opts={"format": "png"})
+        return np.asarray(Image.open(io.BytesIO(png)).convert("RGB"))

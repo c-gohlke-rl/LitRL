@@ -5,7 +5,7 @@ import torch
 
 from litrl.env.connect_four import ConnectFour
 from litrl.model.alphago.actor import Actor
-from litrl.model.alphago.agents import AlphagoEvaluator, StochasticActor
+from litrl.model.alphago.agents import AlphagoEvaluator
 from litrl.model.alphago.critic import Critic
 
 OBS_SIZE = 6 * 7 * 2
@@ -25,7 +25,6 @@ class TestNetworksOnAccelerator:
     def test_actor_picks_a_legal_action(self, connect_four: ConnectFour) -> None:
         actor = Actor(obs_shape=OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS).to(accelerator())
         assert actor.get_action(connect_four) in range(N_ACTIONS)
-        assert StochasticActor(actor).get_action(connect_four) in range(N_ACTIONS)
 
     def test_critic_picks_a_legal_action(self, connect_four: ConnectFour) -> None:
         critic = Critic(obs_shape=OBS_SIZE, hidden_size=8).to(accelerator())

@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from torch.utils.data import DataLoader
 
     from litrl.common.agent import Agent
+    from litrl.env.env import Env
     from litrl.schema.env import EnvSchema
 
 ObsType = npt.NDArray[np.float64]
@@ -54,13 +55,17 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         self.env_cfg = env_cfg
         torch.manual_seed(self.cfg.seed)
         # Each opponent and the dataset's two agents draw from their own stream: seed + 1, seed + 2, ...
-        self.val_env = make_env(env_cfg, val=True, opponent_seed=self.cfg.seed + 2)
+        val_opponent_generators = [
+            np.random.default_rng(self.cfg.seed + 5 + index) for index in range(len(self.cfg.val_opponents))
+        ]
+        self.opponent_generators = [np.random.default_rng(self.cfg.seed + 2), *val_opponent_generators]
+        self.val_env = make_env(env_cfg, val=True, opponent_np_random=self.opponent_generators[0])
 
         self.actor_criterion = torch.nn.CrossEntropyLoss()
         self.critic_criterion = torch.nn.MSELoss()
         self.opponents: dict[str, Agent[Any, int]] = {
-            opponent.name: make_opponent(opponent, self.cfg.seed + 5 + index)
-            for index, opponent in enumerate(self.cfg.val_opponents)
+            opponent.name: make_opponent(opponent, np_random)
+            for opponent, np_random in zip(self.cfg.val_opponents, val_opponent_generators, strict=True)
         }
         action_space = self.val_env.action_space
         obs_space = self.val_env.observation_space
@@ -82,6 +87,10 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
             storage=LazyMemmapStorage(max_size=self.cfg.buffer.max_size),
             batch_size=self.cfg.buffer.batch_size,
         )
+
+    def _generators(self) -> list[np.random.Generator]:
+        val_env = cast("Env[Any, Any]", self.val_env)
+        return [*val_env.generators(), *self.opponent_generators]
 
     def configure_optimizers(self) -> OptimizerLRScheduler:
         return (
