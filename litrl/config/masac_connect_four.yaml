@@ -37,7 +37,6 @@ trainer:
   max_epochs: 500
   limit_train_batches: 5000
   logger:
-    log_model: False
     save_dir: ~/mlflow # MLflow store of the runs, shared by every checkout
   callbacks:
   - mode: max # each entry is a HuggingfaceCallback
