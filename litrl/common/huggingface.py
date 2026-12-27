@@ -79,8 +79,6 @@ class HuggingfaceCallback(ModelCheckpoint):
             raise ValueError(msg)
         super().on_fit_start(trainer=trainer, pl_module=pl_module)
         run_id = self.get_run_id(trainer)
-        tempdir = Path.cwd().joinpath("temp", "huggingface", run_id) if self.local_path is None else self.local_path
-        tempdir.mkdir(parents=True, exist_ok=True)
         mp4_dir: Path | None
         try:
             mp4_dir = Path(pl_module.val_env.video_folder)  # type: ignore[union-attr,arg-type]
@@ -99,8 +97,8 @@ class HuggingfaceCallback(ModelCheckpoint):
                 env_cfg=pl_module.env_cfg,
                 run_id=run_id,
                 model_identifier=pl_module.__class__.__name__,
-                log_dir=Path(trainer.logger.save_dir),
-                tempdir=tempdir,
+                # An MLflow logger's name is the experiment id and its version the run id.
+                log_dir=Path(trainer.logger.save_dir, str(trainer.logger.name), str(trainer.logger.version)),
                 mp4_dir=mp4_dir,
                 buffer=buffer,
             ),

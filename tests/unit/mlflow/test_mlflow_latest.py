@@ -18,15 +18,18 @@ def tracking_dir(tmp_path: Path) -> Generator[Path, None, None]:
     mlflow.set_tracking_uri(previous_uri)
 
 
-def finished_run(tracking_dir: Path, end_time: int, tags: dict[str, str] | None = None, epochs: int = 20) -> Path:
-    """Record a finished run with a checkpoint and return the checkpoint path."""
+def finished_run(
+    tracking_dir: Path, end_time: int | None, tags: dict[str, str] | None = None, epochs: int = 20
+) -> Path:
+    """Record a run with a checkpoint, finished unless it has no end time, and return the checkpoint path."""
     client = MlflowClient()
     experiment = client.get_experiment_by_name("test")
     experiment_id = experiment.experiment_id if experiment is not None else client.create_experiment("test")
     run = client.create_run(experiment_id, tags=TAGS if tags is None else tags)
     run_id = run.info.run_id
     client.log_metric(run_id, "epoch", epochs)
-    client.set_terminated(run_id, end_time=end_time)
+    if end_time is not None:
+        client.set_terminated(run_id, end_time=end_time)
     checkpoint = tracking_dir.joinpath(experiment_id, run_id, "checkpoints", "model.ckpt")
     checkpoint.parent.mkdir(parents=True)
     checkpoint.touch()
@@ -69,3 +72,11 @@ def test_latest_skips_a_run_that_saved_no_checkpoint(tracking_dir: Path) -> None
     with_checkpoint = finished_run(tracking_dir, end_time=1000)
     finished_run(tracking_dir, end_time=2000).unlink()
     assert get_latest_path(TAGS) == with_checkpoint
+
+
+def test_latest_takes_a_run_that_never_ended_only_after_the_ended_ones(tracking_dir: Path) -> None:
+    ended = finished_run(tracking_dir, end_time=1000)
+    never_ended = finished_run(tracking_dir, end_time=None)  # started after the other one ended
+    assert get_latest_path(TAGS) == ended
+    ended.unlink()
+    assert get_latest_path(TAGS) == never_ended

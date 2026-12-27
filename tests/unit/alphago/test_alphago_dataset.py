@@ -1,3 +1,4 @@
+import io
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,24 @@ def _no_dataset_repo(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_dataset_is_generated_without_a_dataset_repo() -> None:
     experience = gen_dataset(buffer_size=N_STEPS, simulations=SIMULATIONS, seed=0)
     assert len(experience.to_tensordict()) == N_STEPS  # type: ignore[attr-defined]
+
+
+def test_generated_dataset_is_uploaded_without_a_file_in_the_working_directory(monkeypatch: pytest.MonkeyPatch) -> None:
+    uploaded: list[Any] = []
+    monkeypatch.setenv("HF_DATASET_REPO", "someone/datasets")
+
+    def create_commit(_: HfApi, *, operations: list[Any], **kwargs: Any) -> None:
+        del kwargs
+        uploaded.extend(operations)
+
+    monkeypatch.setattr(HfApi, "create_commit", create_commit)
+
+    experience = gen_dataset(buffer_size=N_STEPS, simulations=SIMULATIONS, seed=0)
+
+    (operation,) = uploaded
+    published = torch.load(io.BytesIO(operation.path_or_fileobj), weights_only=False)
+    assert torch.equal(published.visits, experience.visits)
+    assert list(Path.cwd().iterdir()) == []
 
 
 @pytest.mark.usefixtures("_no_dataset_repo")

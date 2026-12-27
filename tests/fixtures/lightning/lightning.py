@@ -57,6 +57,7 @@ def post_training(
         enable_progress_bar=False,
     )
     trainer.fit(boring_model)
+    callback.uploader.staging_dir = local_path
     return boring_model, callback
 
 
