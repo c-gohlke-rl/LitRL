@@ -1,10 +1,11 @@
 from math import log, sqrt
 from typing import TYPE_CHECKING
 
+from litrl.algo.mcts.value import outcome_to_value
+
 if TYPE_CHECKING:
     from litrl.algo.mcts.node import ChildNode
     from litrl.algo.mcts.typing import AnyNode
-    from litrl.algo.mcts.value import ValueStrategy
 
 
 class Edge:
@@ -25,10 +26,7 @@ class Edge:
         self.visits += 1
         self.reward_sum += reward
 
-    def ucb(self, value_strategy: "ValueStrategy", exploration_coef: float) -> float:
+    def ucb(self, exploration_coef: float) -> float:
         if self.visits == 0:
             return float("inf")
-        value = value_strategy.value(self)
-        if value is None:
-            value = 0
-        return value + exploration_coef * self._uncertainty
+        return outcome_to_value(self.reward_sum / self.visits) + exploration_coef * self._uncertainty

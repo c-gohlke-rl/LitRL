@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Generic, TypeVar
 import numpy as np
 
 from litrl.algo.mcts.edge import Edge
-from litrl.algo.mcts.value import ValueStrategy, Winrate
 
 if TYPE_CHECKING:
     from litrl.algo.mcts.typing import AnyNode, MctsActionType, MultiAgentMctsEnv
@@ -27,15 +26,11 @@ class Node(Generic[EdgeType], ABC):
         self,
         parent_edge: EdgeType,
         depth: int,
-        value_strategy: ValueStrategy | None = None,
         exploration_coef: float = 1,
     ) -> None:
-        if value_strategy is None:
-            value_strategy = Winrate()
         self.parent_edge: EdgeType = parent_edge
         self.edges: dict[MctsActionType, Edge] = {}
         self.exploration_coef = exploration_coef
-        self.value_strategy = value_strategy
         self.depth = depth
 
     def add_child(self, action: MctsActionType) -> None:
