@@ -83,32 +83,28 @@ def test_line_at_capacity_moves_production_behind_it() -> None:
     network = Network(
         generator_bus=np.array([0, 1]),
         demand_share=np.array([0.0, 1.0]),
-        line_from=np.array([0]),
-        line_to=np.array([1]),
-        capacity=np.array([60.0]),
+        capacity=np.array([[0.0, 60.0], [60.0, 0.0]]),
     )
     results = UnitCommitmentMILP.optimize(two_generators(demand=[100], hours_since_switch=[-2, -1], network=network))
 
     assert results.output == pytest.approx(np.array([[60, 40]]))
-    assert results.line_flow == pytest.approx(np.array([[60]]))
+    assert results.line_flow == pytest.approx(np.array([[[0, 60], [-60, 0]]]))
     assert results.lost_load == pytest.approx(np.zeros((1, 2)))
     assert results.objective_value == pytest.approx((1000 + 100 + 60 * 10) + (30 + 20 + 40 * 50))
 
 
-def test_flow_splits_over_parallel_paths() -> None:
-    # A triangle of equal lines, the cheap generator at bus 0, the expensive one and the demand at bus 2. A third of
-    # what bus 0 sends takes the detour over bus 1, so the 40 MW of the direct line let 60 MW through.
+def test_power_takes_every_path_to_the_demand() -> None:
+    # The cheap generator at bus 0, the expensive one and the demand at bus 2. The direct line carries 40 MW and the
+    # detour over bus 1 another 30 MW.
     network = Network(
         generator_bus=np.array([0, 2]),
         demand_share=np.array([0.0, 0.0, 1.0]),
-        line_from=np.array([0, 1, 0]),
-        line_to=np.array([1, 2, 2]),
-        capacity=np.array([100.0, 100.0, 40.0]),
+        capacity=np.array([[0.0, 30.0, 40.0], [30.0, 0.0, 30.0], [40.0, 30.0, 0.0]]),
     )
     results = UnitCommitmentMILP.optimize(two_generators(demand=[90], hours_since_switch=[-2, -1], network=network))
 
-    assert results.output == pytest.approx(np.array([[60, 30]]))
-    assert results.line_flow == pytest.approx(np.array([[20, 20, 40]]))
+    assert results.output == pytest.approx(np.array([[70, 20]]))
+    assert results.line_flow == pytest.approx(np.array([[[0, 30, 40], [-30, 0, 30], [-40, -30, 0]]]))
 
 
 def test_load_behind_a_full_line_is_lost() -> None:
@@ -116,9 +112,7 @@ def test_load_behind_a_full_line_is_lost() -> None:
     network = Network(
         generator_bus=np.array([0, 0]),
         demand_share=np.array([0.0, 1.0]),
-        line_from=np.array([0]),
-        line_to=np.array([1]),
-        capacity=np.array([60.0]),
+        capacity=np.array([[0.0, 60.0], [60.0, 0.0]]),
     )
     results = UnitCommitmentMILP.optimize(two_generators(demand=[100], hours_since_switch=[-2, -1], network=network))
 

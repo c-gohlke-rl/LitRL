@@ -38,26 +38,18 @@ class UnitCommitmentMILP:
         return variables.lost_load >= unit_commitment_input.demand - cp.sum(variables.output, axis=1)
 
     @staticmethod
-    def _line_flow(variables: Variables, network: Network) -> cp.Expression:
-        """(hours, lines), MW."""
-        return variables.angle @ network.adjacency_matrix.T
-
-    @classmethod
     def _network(
-        cls: type[Self],
         variables: Variables,
         unit_commitment_input: UnitCommitmentInput,
         network: Network,
     ) -> dict[str, cp.Constraint]:
         """Serve the demand of each bus with what is produced there and what the lines bring."""
         demand = unit_commitment_input.demand[:, np.newaxis] * network.demand_share[np.newaxis, :]
-        line_flow = cls._line_flow(variables, network)
-        leaving = line_flow @ network.adjacency_matrix
+        leaving = cp.sum(variables.line_flow, axis=2) - cp.sum(variables.line_flow, axis=1)
         return {
             "lost_load": variables.lost_load >= demand - variables.output @ network.generator_at_bus + leaving,
             "lost_load_within_demand": variables.lost_load <= demand,
-            "line_capacity_forward": line_flow <= network.capacity[np.newaxis, :],
-            "line_capacity_backward": line_flow >= -network.capacity[np.newaxis, :],
+            "line_capacity": variables.line_flow <= network.capacity[np.newaxis, :, :],
         }
 
     @staticmethod
@@ -127,12 +119,12 @@ class UnitCommitmentMILP:
         costs = Costs.from_variables(variables, unit_commitment_input)
         problem = cp.Problem(costs.minimize(), constraints=list(constraints.values()))
         objective_value = problem.solve(solver=cp.HIGHS)
-        network = unit_commitment_input.network
+        line_flow = variables.line_flow.value
         return Results(
             commitment=variables.commitment.value > 0.5,  # noqa: PLR2004  # the solver returns 0 or 1 up to a tolerance
             output=variables.output.value,
             lost_load=variables.lost_load.value,
-            line_flow=None if network is None else cls._line_flow(variables, network).value,
+            line_flow=None if unit_commitment_input.network is None else line_flow - line_flow.transpose(0, 2, 1),
             costs=costs,
             objective_value=objective_value,
         )

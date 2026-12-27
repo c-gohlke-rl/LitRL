@@ -27,17 +27,11 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class Network:
-    """The buses the generators and the demand sit at, and the lines between them.
-
-    A line carries the difference between the voltage angles of its two buses, in MW: all lines have the same
-    susceptance.
-    """
+    """The buses the generators and the demand sit at, and how much power the lines carry between them."""
 
     generator_bus: npt.NDArray[np.int64]  # one entry per generator
     demand_share: npt.NDArray[np.float64]  # one entry per bus, the part of the demand at the bus
-    line_from: npt.NDArray[np.int64]  # one entry per line, the bus a positive flow leaves
-    line_to: npt.NDArray[np.int64]  # one entry per line, the bus a positive flow enters
-    capacity: npt.NDArray[np.float64]  # MW in either direction, one entry per line
+    capacity: npt.NDArray[np.float64]  # (buses, buses), MW the row bus can send to the column bus
 
     @property
     def n_buses(self) -> int:
@@ -47,11 +41,6 @@ class Network:
     def generator_at_bus(self) -> npt.NDArray[np.float64]:
         """(generators, buses), 1 where the generator sits at the bus."""
         return np.eye(self.n_buses)[self.generator_bus]
-
-    @property
-    def adjacency_matrix(self) -> npt.NDArray[np.float64]:
-        """(lines, buses), 1 at the bus a positive flow leaves and -1 at the bus it enters."""
-        return np.eye(self.n_buses)[self.line_from] - np.eye(self.n_buses)[self.line_to]
 
 
 @dataclass(frozen=True)
@@ -109,6 +98,7 @@ class Results:
     commitment: npt.NDArray[np.bool_]  # (hours, generators), whether the generator is on
     output: npt.NDArray[np.float64]  # (hours, generators), MW
     lost_load: npt.NDArray[np.float64]  # MW: (hours,), or (hours, buses) with a network
-    line_flow: npt.NDArray[np.float64] | None  # (hours, lines), MW; None without a network
+    # (hours, buses, buses), MW the row bus sends to the column bus, net of what comes back; None without a network
+    line_flow: npt.NDArray[np.float64] | None
     costs: Costs
     objective_value: float  # $
