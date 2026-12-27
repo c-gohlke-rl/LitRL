@@ -141,9 +141,10 @@ def test_network_figure_labels_the_buses_and_the_line() -> None:
     texts = [annotation.text for annotation in figure.layout.annotations if annotation.text]
     assert texts == [
         "60 / 60 MW",
-        "<b>Bus 0</b><br>produces 60 MW<br>demands 0 MW<br>marginal cost 10 $/MWh",
-        "<b>Bus 1</b><br>produces 0 MW<br>demands 100 MW<br>loses 40 MW<br>marginal cost 1000 $/MWh",
+        "<b>Bus 0</b><br>produces 60 MW<br>demands 0 MW",
+        "<b>Bus 1</b><br>produces 0 MW<br>demands 100 MW<br>loses 40 MW",
     ]
+    assert [list(trace.text) for trace in figure.data if trace.mode == "markers+text"] == [["10", "1000"]]
     assert figure.layout.title.text == "Hour 0"
 
 

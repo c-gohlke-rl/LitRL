@@ -20,8 +20,9 @@ LABEL_DISTANCE = 1.45  # of a bus label from the centre, where the buses sit at 
 def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results, hour: int) -> go.Figure:
     """Draw the network in one hour of the plan.
 
-    Each bus shows what it produces, demands and loses and what one more MW costs there, coloured by that cost
-    between the lowest and the highest of the plan. Each line shows what it carries, coloured by how full it is.
+    Each bus shows what it produces, demands and loses. The number in it is what one more MW costs there in $/MWh,
+    and colours it between the lowest and the highest of the plan. Each line shows what it carries, coloured by how
+    full it is.
     """
     network = unit_commitment_input.network
     if network is None or results.line_flow is None:
@@ -74,18 +75,23 @@ def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results,
             bgcolor="white",
             font={"color": TEXT_COLOR},
         )
+    lowest_cost, highest_cost = results.marginal_cost.min(), results.marginal_cost.max()
+    dark_marker = results.marginal_cost[hour] > (lowest_cost + highest_cost) / 2
     figure.add_scatter(
         x=x,
         y=y,
-        mode="markers",
+        mode="markers+text",
+        text=[f"{cost:.0f}" for cost in results.marginal_cost[hour]],
+        textposition="middle center",
+        textfont={"color": np.where(dark_marker, "white", TEXT_COLOR), "size": 11},
         marker={
             "color": results.marginal_cost[hour],
-            "cmin": results.marginal_cost.min(),
-            "cmax": results.marginal_cost.max(),
+            "cmin": lowest_cost,
+            "cmax": highest_cost,
             "colorscale": COST_COLORS,
             "showscale": True,
             "colorbar": {"title": {"text": "Marginal cost ($/MWh)"}, "thickness": 14, "len": 0.42, "y": 0.26},
-            "size": 22,
+            "size": 34,
             "line": {"color": TEXT_COLOR, "width": 1},
         },
         hoverinfo="skip",
@@ -115,7 +121,6 @@ def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results,
         lines = [f"<b>Bus {bus}</b>", f"produces {produced[bus]:.0f} MW", f"demands {demand[bus]:.0f} MW"]
         if not np.isclose(lost_load[bus], 0):
             lines.append(f"loses {lost_load[bus]:.0f} MW")
-        lines.append(f"marginal cost {results.marginal_cost[hour, bus]:.0f} $/MWh")
         figure.add_annotation(
             x=LABEL_DISTANCE * x[bus],
             y=LABEL_DISTANCE * y[bus],
