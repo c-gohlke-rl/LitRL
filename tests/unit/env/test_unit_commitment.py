@@ -33,6 +33,7 @@ def test_lost_load_is_charged(env: UnitCommitment) -> None:
     env.demand[0] = 350
     _, _, _, _, info = env.step(outputs(300, 0, 0))
     assert info["cost"] == 500 + 20 * 300 + 5000 + 1000 * 50
+    assert env.costs[0].tolist() == [500 + 20 * 300, 5000, 1000 * 50]  # fuel, start-up, lost load
 
 
 def test_running_generator_stays_within_its_output_range(env: UnitCommitment) -> None:
@@ -71,11 +72,21 @@ def test_episode_lasts_a_day_and_is_reproducible() -> None:
     assert episodes[0][1] == episodes[1][1]
 
 
-def test_render_draws_the_outputs_of_the_played_hours(env: UnitCommitment) -> None:
+def test_render_draws_the_played_hours(env: UnitCommitment) -> None:
     blank = env.render()
     env.step(ALL_ON)
     frame = env.render()
-    assert frame.shape == blank.shape
-    first_hour = slice(0, frame.shape[1] // HORIZON)
-    assert not np.array_equal(frame[:, first_hour], blank[:, first_hour])
-    assert np.array_equal(frame[:, first_hour.stop :], blank[:, first_hour.stop :])
+    assert frame.shape == blank.shape == (600, 800, 3)
+    assert frame.dtype == np.uint8
+    assert not np.array_equal(frame, blank)
+
+
+def test_figure_plots_the_played_hours(env: UnitCommitment) -> None:
+    env.demand[0] = 700
+    env.step(ALL_ON)
+    traces = {trace.name: list(trace.y) for trace in env.figure().data}
+    assert [traces[generator] for generator in ("Baseload", "Mid-merit", "Peaker")] == [[300], [200], [100]]
+    assert traces["Fuel"] == [(500 + 20 * 300) + (300 + 35 * 200) + (100 + 80 * 100)]
+    assert traces["Start-up"] == [5000 + 1500 + 200]
+    assert traces["Lost load"] == [1000 * 100]
+    assert len(traces["Demand"]) == HORIZON
