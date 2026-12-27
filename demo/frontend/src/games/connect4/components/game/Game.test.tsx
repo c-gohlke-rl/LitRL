@@ -38,6 +38,23 @@ vi.mock("../modal/Modal", () => ({
   ),
 }));
 
+// Counts the state changes of the page, which leave no other trace once it is unmounted.
+const stateChanges = vi.hoisted(() => ({ count: 0 }));
+vi.mock("react", async (importOriginal) => {
+  const react = await importOriginal<typeof import("react")>();
+  return {
+    ...react,
+    useState: <S,>(initial: S | (() => S)) => {
+      const [value, setValue] = react.useState(initial);
+      const countedSetValue: typeof setValue = (next) => {
+        stateChanges.count += 1;
+        setValue(next);
+      };
+      return [value, countedSetValue];
+    },
+  };
+});
+
 import Game from "./Game";
 
 const EMPTY_GRID = Array.from({ length: 6 }, () =>
@@ -256,4 +273,23 @@ test("the bot's progress is no longer read when the page is left", async () => {
   const requests = api.get.mock.calls.length;
   await advance(1000);
   expect(api.get.mock.calls.length).toBe(requests);
+});
+
+test("the game read when the page loads is not applied once the page is left", async () => {
+  let answer!: (response: object) => void;
+  api.get.mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve;
+    })
+  );
+
+  const { unmount } = render(<Game />);
+  unmount();
+  const changes = stateChanges.count;
+  answer({
+    data: { grid: EMPTY_GRID, outcome: null, turn: "human", busy: false },
+  });
+  await new Promise((r) => setTimeout(r, 50));
+
+  expect(stateChanges.count).toBe(changes);
 });
