@@ -8,7 +8,6 @@ from mlflow.tracking import MlflowClient
 from litrl.common.mlflow import get_latest_path, get_load_path
 
 TAGS = {"model": "litrl.model.sac.model.Sac", "env": "CartPole-v1"}
-TRAINED_EPOCHS = 20
 
 
 @pytest.fixture()

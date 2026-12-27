@@ -42,18 +42,6 @@ def board_fork_23_p0() -> Board:
 
 
 @pytest.fixture()
-def board_fork_23_p1() -> Board:
-    return [
-        [0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0],
-        [1, 0, 0, 1, 0, 0, 0],
-        [1, 0, 2, 2, 0, 0, 0],
-    ]
-
-
-@pytest.fixture()
 def board_block_fork_23_p0() -> Board:
     """Column 4 is winning for player 2."""
     return [
