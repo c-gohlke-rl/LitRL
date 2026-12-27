@@ -156,15 +156,12 @@ class RunUploader:
         if self.run.mp4_dir is None:
             logger.error("mp4_dir is None")
             return
-        if not self.run.mp4_dir.exists():
-            logger.error(f"mp4_dir not found {self.run.mp4_dir}")
-            return
         best_metrics = Path(best_model_path).stem.split("__")  # ['val_reward=-51.24', 'epoch=1', 'step=3000']
         best_epoch = best_metrics[1].strip("epoch=")
         videos = sorted(self.run.mp4_dir.glob(f"*-epoch-{best_epoch}.mp4"))
         if len(videos) == 0:
-            logger.error(f"No video of epoch {best_epoch} in {self.run.mp4_dir}")
-            return
+            msg = f"No video of epoch {best_epoch} in {self.run.mp4_dir}"
+            raise FileNotFoundError(msg)
         # A validation that plays several pairings records one video each; the first by name stands for the run.
         video = videos[0]
         gif = self.staging_dir.joinpath(RUN_GIF)

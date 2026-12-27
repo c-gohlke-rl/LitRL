@@ -6,7 +6,7 @@ from huggingface_hub import HfApi
 from lightning.pytorch import Trainer
 
 from litrl.common import hub_upload
-from litrl.common.hub_upload import DATASET_REPO_TYPE, MODEL_REPO_TYPE
+from litrl.common.hub_upload import DATASET_REPO_TYPE, MODEL_REPO_TYPE, RunUploader
 from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.logger import LitRLLogger
 from litrl.schema.callback import Metric
@@ -96,3 +96,48 @@ def test_failed_upload_at_the_end_of_a_fit_keeps_the_local_run(tmp_path: Path, m
     assert Path(callback.best_model_path).is_file()
     run = mlflow_logger.experiment.get_run(mlflow_logger.run_id)
     assert run.data.metrics[Metric.VAL_REWARD.value] == 1.0
+    assert run.info.status == "FAILED"
+    assert callback.uploader.hf_api.create_commit.call_count == 1  # type: ignore[attr-defined]
+
+
+class FailingInSecondEpoch(BoringValRewardLoggingActor):
+    def on_train_epoch_start(self) -> None:
+        if self.current_epoch == 1:
+            raise InterruptedTrainingError
+
+
+class InterruptedTrainingError(Exception):
+    pass
+
+
+def test_run_failing_in_training_uploads_its_best_checkpoint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    upload = MagicMock()
+    monkeypatch.setattr(RunUploader, "upload", upload)
+    callback = HuggingfaceCallback(upload_model=False, upload_dataset=False)
+    trainer = Trainer(
+        callbacks=[callback], logger=LitRLLogger(save_dir=str(tmp_path)), max_epochs=2, enable_progress_bar=False
+    )
+
+    with pytest.raises(InterruptedTrainingError):
+        trainer.fit(FailingInSecondEpoch())
+
+    upload.assert_called_once_with(callback.best_model_path, 0.0)
+    assert Path(callback.best_model_path).name == "val_reward=0.00__epoch=0__step=64.ckpt"
+
+
+@pytest.mark.parametrize("video_folder", ["other_epoch_only", "missing"])
+def test_run_without_a_video_of_its_best_epoch_is_not_published(
+    post_training_huggingface_callback: HuggingfaceCallback,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    video_folder: str,
+) -> None:
+    uploader = post_training_huggingface_callback.uploader
+    mp4_dir = tmp_path.joinpath(video_folder)
+    if video_folder == "other_epoch_only":
+        mp4_dir.mkdir()
+        mp4_dir.joinpath("rl_video-epoch-0.mp4").touch()
+    monkeypatch.setattr(uploader.run, "mp4_dir", mp4_dir)
+
+    with pytest.raises(FileNotFoundError, match="No video of epoch 1"):
+        uploader.add_video("val_reward=1.00__epoch=1__step=128.ckpt")

@@ -56,6 +56,7 @@ class HuggingfaceCallback(ModelCheckpoint):
         self.upload_space = upload_space
         self.local_path = local_path
         self.uploader: RunUploader
+        self.fit_ended = False
 
     @staticmethod
     def _repo_is_configured(env_var: str) -> bool:
@@ -131,11 +132,13 @@ class HuggingfaceCallback(ModelCheckpoint):
         pl_module: LitRLModule[Any],
         exception: BaseException,
     ) -> None:
-        if not self._upload_own_best():
+        # A fit that has ended did its upload; an exception from then on is not a reason for another one.
+        if self.fit_ended or not self._upload_own_best():
             return None
         return super().on_exception(trainer, pl_module, exception)
 
     def on_fit_end(self, trainer: Trainer, pl_module: LitRLModule[Any]) -> None:  # type: ignore[override]
+        self.fit_ended = True
         if not self._upload_own_best():
             return
         super().on_fit_end(trainer, pl_module)
