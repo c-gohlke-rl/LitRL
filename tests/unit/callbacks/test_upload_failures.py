@@ -74,7 +74,7 @@ def test_missing_log_dir_fails_the_logs_upload(
 ) -> None:
     uploader = post_training_huggingface_callback.uploader
     # The real client checks the folder before it connects; its endpoint is one that nothing listens on.
-    monkeypatch.setattr(uploader, "hf_api", HfApi(endpoint="http://127.0.0.1:9", token="none"))
+    monkeypatch.setattr(uploader, "hf_api", HfApi(endpoint="http://127.0.0.1:9", token=False))
     monkeypatch.setattr(uploader.run, "log_dir", tmp_path.joinpath("missing"))
 
     with pytest.raises(ValueError, match="is not a directory"):
