@@ -7,13 +7,23 @@ from typing import TYPE_CHECKING, Any, SupportsFloat
 
 import gymnasium as gym
 import imageio.v3 as iio
+import numpy as np
 from dateutil import tz
 
 from litrl.env.typing import ActType, MultiAgentEnv, ObsType
 
 if TYPE_CHECKING:
-    import numpy as np
+    import numpy.typing as npt
     from gymnasium.spaces import Space
+
+
+def pad_to_even_size(frame: npt.NDArray[np.uint8]) -> npt.NDArray[np.uint8]:
+    """Repeat the last row and the last column of a frame whose height or width is odd.
+
+    The video encoder scales the whole picture when a side is odd, which blurs it.
+    """
+    height, width = frame.shape[:2]
+    return np.pad(frame, ((0, height % 2), (0, width % 2), (0, 0)), mode="edge")
 
 
 class Env(gym.Env[ObsType, ActType]):
@@ -124,7 +134,7 @@ class Env(gym.Env[ObsType, ActType]):
         # H.264 in yuv420p plays in browsers; it needs an even width and height, hence the block size of 2.
         iio.imwrite(
             self.video_folder.joinpath(f"{self._video_name}.mp4"),
-            self._frames,
+            [pad_to_even_size(frame) for frame in self._frames],
             plugin="FFMPEG",
             fps=self.metadata.get("render_fps", 30),
             codec="libx264",
