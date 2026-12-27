@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import numpy as np
+
 from litrl.env.unit_commitment import (
     HORIZON,
     LOST_LOAD_COST,
@@ -16,7 +18,6 @@ from litrl.env.unit_commitment import (
 )
 
 if TYPE_CHECKING:
-    import numpy as np
     import numpy.typing as npt
     from typing_extensions import Self
 
@@ -28,8 +29,8 @@ if TYPE_CHECKING:
 class Network:
     """The buses the generators and the demand sit at, and how much power the lines carry between them.
 
-    Each bus has one generator, in the order of the generators. A bus that only demands or passes power on has a
-    generator whose maximum output is zero.
+    Each bus has one generator, in the order of the generators. A bus that only demands or passes power on has nan
+    as the maximum output of its generator.
     """
 
     demand_share: npt.NDArray[np.float64]  # one entry per bus, the part of the demand at the bus
@@ -47,7 +48,7 @@ class UnitCommitmentInput:
     demand: npt.NDArray[np.float64]  # MW, one entry per hour
     hours_since_switch: npt.NDArray[np.int64]  # before the first hour: positive while on, negative while off
     min_output: npt.NDArray[np.float64]  # MW
-    max_output: npt.NDArray[np.float64]  # MW
+    max_output: npt.NDArray[np.float64]  # MW, nan where there is no generator: it stays off
     marginal_cost: npt.NDArray[np.float64]  # $/MWh
     no_load_cost: npt.NDArray[np.float64]  # $ per hour on
     startup_cost: npt.NDArray[np.float64]  # $
@@ -63,6 +64,10 @@ class UnitCommitmentInput:
     @property
     def n_generators(self) -> int:
         return len(self.min_output)
+
+    @property
+    def has_generator(self) -> npt.NDArray[np.bool_]:
+        return ~np.isnan(self.max_output)
 
     @property
     def n_buses(self) -> int:

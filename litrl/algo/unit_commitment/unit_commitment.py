@@ -28,10 +28,15 @@ class UnitCommitmentMILP:
 
     @staticmethod
     def _output_range(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> list[cp.Constraint]:
+        max_output = np.nan_to_num(unit_commitment_input.max_output)
         return [
             variables.output >= cp.multiply(variables.commitment, unit_commitment_input.min_output[np.newaxis, :]),
-            variables.output <= cp.multiply(variables.commitment, unit_commitment_input.max_output[np.newaxis, :]),
+            variables.output <= cp.multiply(variables.commitment, max_output[np.newaxis, :]),
         ]
+
+    @staticmethod
+    def _no_generator(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> cp.Constraint:
+        return cp.multiply(variables.commitment, ~unit_commitment_input.has_generator[np.newaxis, :]) == 0
 
     @staticmethod
     def _lost_load(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> cp.Constraint:
@@ -98,6 +103,7 @@ class UnitCommitmentMILP:
         constraints: dict[str, cp.Constraint] = {
             "minimum_output": minimum_output,
             "maximum_output": maximum_output,
+            "no_generator": cls._no_generator(variables, unit_commitment_input),
             "initial_transition": initial_transition,
             "transition_function": transition_function,
             "initial_state": cls._initial_state(variables, unit_commitment_input),

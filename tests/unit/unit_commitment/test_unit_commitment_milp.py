@@ -18,13 +18,13 @@ def two_generators(
 ) -> UnitCommitmentInput:
     """Build a cheap generator that is slow to switch and an expensive one that switches every hour.
 
-    Each bus without a generator comes after them, with a generator that produces nothing.
+    Each bus without a generator comes after them.
     """
     return UnitCommitmentInput(
         demand=np.array(demand),
         hours_since_switch=np.array(hours_since_switch + [-1] * buses_without_generator),
         min_output=np.array([50.0, 10.0] + [0.0] * buses_without_generator),
-        max_output=np.array([100.0, 50.0] + [0.0] * buses_without_generator),
+        max_output=np.array([100.0, 50.0] + [np.nan] * buses_without_generator),
         marginal_cost=np.array([10.0, 50.0] + [0.0] * buses_without_generator),
         no_load_cost=np.array([100.0, 20.0] + [0.0] * buses_without_generator),
         startup_cost=np.array([1000.0, 30.0] + [0.0] * buses_without_generator),
@@ -111,6 +111,7 @@ def test_power_takes_every_path_to_the_demand() -> None:
     )
 
     assert results.output == pytest.approx(np.array([[70, 20, 0]]))
+    assert results.commitment.tolist() == [[True, True, False]]
     assert results.line_flow == pytest.approx(np.array([[[0, 40, 30], [-40, 0, -30], [-30, 30, 0]]]))
 
 
