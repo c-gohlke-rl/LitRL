@@ -12,6 +12,7 @@ from litrl.env.connect_four import ConnectFour
 if TYPE_CHECKING:
     from litrl.algo.mcts.mcts_config import MCTSConfig
     from litrl.algo.mcts.node import Root
+    from litrl.env.connect_four import FlatBoard
 
 
 class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
@@ -26,6 +27,7 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
         self._prompt_action = prompt_action
         self.mcts: MCTS | None = None
         self.game_root: Root | None = None
+        self._root_board: FlatBoard = []  # the position the tree's root stands for
 
     def get_action(self, env: MultiAgentMctsEnv) -> int:
         logger.debug("MCTS get action called")
@@ -34,6 +36,8 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
         # TODO make this cleaner
         if not isinstance(env, ConnectFour):
             raise NotImplementedError
+        if self.mcts is not None and (env.board != self._root_board or env is not self.mcts.root.env):
+            self.mcts = None  # the tree is not at the position to search
 
         # TODO check if the environment state is the same!
         if self.mcts is None or env.episode_steps != self.mcts.root.depth:
@@ -47,6 +51,7 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
             # keep the original root in memory in case the environment is reset. Enables reuse the computations.
             if self.mcts.root.depth == 0:
                 self.game_root = self.mcts.root
+        self._root_board = env.board.copy()
 
         action = self.mcts.get_action()
         if self._prompt_action:
@@ -67,7 +72,12 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
         logger.debug(f"informed of action {action}")
         if self.mcts is None:
             return
-        if env.episode_steps != self.mcts.root.depth + 1 or action not in self.mcts.root.edges:
+        if (
+            not isinstance(env, ConnectFour)
+            or env.episode_steps != self.mcts.root.depth + 1
+            or action not in self.mcts.root.edges
+            or sum(before != after for before, after in zip(self._root_board, env.board)) != 1
+        ):
             self.mcts = None  # the tree is not at the position the action was played from
             return
         logger.debug(f"root depth {self.mcts.root.depth}, visits {self.mcts.root.visits}")
@@ -76,12 +86,14 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
         if len(self.mcts.root.edges) == 0:
             # was not expanded, probably small simulation count.
             self.mcts.cfg.expansion_strategy.expand(self.mcts.root.env, self.mcts.root)
+        self._root_board = env.board.copy()
 
     def reset(self, env: MultiAgentMctsEnv) -> None:
         """Reset the environment and go back to the tree of the first position, keeping its search."""
         env.reset()
-        if self.mcts is not None and self.game_root is not None:
+        if self.mcts is not None and self.game_root is not None and isinstance(env, ConnectFour):
             self.mcts.root = self.game_root
+            self._root_board = env.board.copy()
 
     def on_reset(self, env: MultiAgentMctsEnv) -> None:
         """Start the new game with an empty tree, so that every game is played at the same strength."""
