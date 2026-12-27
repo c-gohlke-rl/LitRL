@@ -17,6 +17,7 @@ from pydantic import RootModel
 
 from litrl._version import __version__
 from litrl.common.mlflow import EXPERIMENT_ID
+from litrl.model.base_module import EPISODE
 
 if TYPE_CHECKING:
     from litrl.schema.env import EnvSchema
@@ -192,6 +193,7 @@ class RunUploader:
         checkpoint = torch.load(best_model_path, map_location="cpu", weights_only=False)  # nosec B614
         # The training loop's state holds the whole replay buffer, which goes to the dataset repository.
         del checkpoint["loops"]
+        checkpoint.pop(EPISODE, None)  # the training env, which only a resumed run continues
         published_path = self.run.tempdir.joinpath("model.pt")
         torch.save(checkpoint, published_path)
         self.model_operations.append(

@@ -10,7 +10,6 @@ from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.logger import LitRLLogger
 from litrl.model.base_module import LitRLModule
 from litrl.model.make import make_model
-from litrl.model.sac.model import Sac
 
 STEPS_PER_EPOCH = 20
 SAC_OVERRIDES = [
@@ -67,9 +66,6 @@ def test_resumed_run_ends_with_the_weights_of_an_uninterrupted_run(
     first = make_model(cfg)
     checkpoint = fit(first, tmp_path.joinpath("first"), max_epochs=1)
     resumed = make_model(cfg)
-    if isinstance(first, Sac) and isinstance(resumed, Sac):
-        # A checkpoint does not hold the training episode in progress: the test hands it over.
-        resumed.env, resumed.obs, resumed.mask = first.env, first.obs, first.mask
     fit(resumed, tmp_path.joinpath("resumed"), max_epochs=2, ckpt_path=checkpoint)
 
     weights = uninterrupted.state_dict()
@@ -77,6 +73,11 @@ def test_resumed_run_ends_with_the_weights_of_an_uninterrupted_run(
     for name, value in resumed.state_dict().items():
         assert torch.equal(value, weights[name]), name
     assert resumed.trainer.callback_metrics == uninterrupted.trainer.callback_metrics
+    experience = uninterrupted.buffer[: len(uninterrupted.buffer)]
+    resumed_experience = resumed.buffer[: len(resumed.buffer)]
+    assert resumed_experience.keys() == experience.keys()
+    for key in experience.keys():  # noqa: SIM118  # a tensordict iterates over its batch, not its keys
+        assert torch.equal(resumed_experience[key], experience[key]), key
 
 
 @pytest.mark.parametrize(("config_id", "overrides"), RUNS)

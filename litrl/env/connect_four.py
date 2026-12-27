@@ -40,6 +40,13 @@ class ConnectFour(ConnectFourRaw, MultiAgentEnv[ConnectFourMaskedObs, ConnectFou
         """Wrappers override this function to return the underlying raw environment."""
         return self
 
+    def __getstate__(self) -> dict[str, Any]:
+        """Pickle and deep-copy the game at its position; PettingZoo's `EzPickle` gives a new game."""
+        return self.__dict__
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        self.__dict__.update(state)
+
     def observe(self, agent: ConnectFourAgentID) -> MaskedObs[ConnectFourObsShape, ConnectFourMaskShape]:
         return super().observe(agent)
 
