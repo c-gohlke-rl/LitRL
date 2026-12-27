@@ -96,7 +96,7 @@ class Node(Generic[EdgeType], ABC):
 class Root(Node[None]):
     def __init__(self, env: MultiAgentMctsEnv) -> None:
         super().__init__(parent_edge=None, depth=env.episode_steps)
-        self.env = env
+        self.env = env.copy()  # the position the tree stands for, whatever happens to the caller's env
 
     @property
     def parent(self) -> None:

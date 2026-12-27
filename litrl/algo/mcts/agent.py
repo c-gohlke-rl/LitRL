@@ -15,6 +15,20 @@ if TYPE_CHECKING:
     from litrl.env.connect_four import FlatBoard
 
 
+def _board(env: MultiAgentMctsEnv) -> FlatBoard:
+    if not isinstance(env, ConnectFour):
+        raise NotImplementedError
+    return env.board
+
+
+def _after(env: MultiAgentMctsEnv, action: int) -> MultiAgentMctsEnv:
+    """Return the position `action` leads to, leaving `env` where it is."""
+    env = env.copy()
+    env.render_mode = None
+    env.step(action)
+    return env
+
+
 class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
     def __init__(
         self,
@@ -27,30 +41,19 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
         self._prompt_action = prompt_action
         self.mcts: MCTS | None = None
         self.game_root: Root | None = None
-        self._root_board: FlatBoard = []  # the position the tree's root stands for
 
     def get_action(self, env: MultiAgentMctsEnv) -> int:
-        # the env can be updated externally, which in turn updates the root's env.
-        # them being equal does not guarantee consistency.
-        # TODO make this cleaner
-        if not isinstance(env, ConnectFour):
-            raise NotImplementedError
-        if self.mcts is not None and (env.board != self._root_board or env is not self.mcts.root.env):
-            self.mcts = None  # the tree is not at the position to search
-
-        # TODO check if the environment state is the same!
-        if self.mcts is None or env.episode_steps != self.mcts.root.depth:
+        if self.mcts is None or _board(env) != _board(self.mcts.root.env):
             if self.mcts is not None:
                 logger.warning(
-                    f"The search tree is at move {self.mcts.root.depth} and the environment at move "
-                    f"{env.episode_steps}: searching from an empty tree",
+                    f"The search tree is at another position than the environment (move {self.mcts.root.depth} "
+                    f"and move {env.episode_steps}): searching from an empty tree",
                 )
             self.mcts = MCTS(env, self._cfg)
 
             # keep the original root in memory in case the environment is reset. Enables reuse the computations.
             if self.mcts.root.depth == 0:
                 self.game_root = self.mcts.root
-        self._root_board = env.board.copy()
 
         action = self.mcts.get_action()
         if self._prompt_action:
@@ -69,26 +72,19 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
         """Move the root to the position after `action`, keeping the search done below it."""
         if self.mcts is None:
             return
-        if (
-            not isinstance(env, ConnectFour)
-            or env.episode_steps != self.mcts.root.depth + 1
-            or action not in self.mcts.root.edges
-            or sum(before != after for before, after in zip(self._root_board, env.board)) != 1
-        ):
-            self.mcts = None  # the tree is not at the position the action was played from
+        if action not in self.mcts.root.edges or _board(env) != _board(_after(self.mcts.root.env, action)):
+            self.mcts = None  # the action was not played from the tree's position
             return
         self.mcts.root = self.mcts.root.new_root(action, env)
         if len(self.mcts.root.edges) == 0:
             # was not expanded, probably small simulation count.
             self.mcts.cfg.expansion_strategy.expand(self.mcts.root.env, self.mcts.root)
-        self._root_board = env.board.copy()
 
     def reset(self, env: MultiAgentMctsEnv) -> None:
         """Reset the environment and go back to the tree of the first position, keeping its search."""
         env.reset()
-        if self.mcts is not None and self.game_root is not None and isinstance(env, ConnectFour):
+        if self.mcts is not None and self.game_root is not None:
             self.mcts.root = self.game_root
-            self._root_board = env.board.copy()
 
     def on_reset(self, env: MultiAgentMctsEnv) -> None:
         """Start the new game with an empty tree, so that every game is played at the same strength."""

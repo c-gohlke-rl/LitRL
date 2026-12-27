@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 import numpy as np
 import pytest
 
@@ -10,9 +8,7 @@ from litrl.algo.mcts.agent import MCTSAgent
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.rollout import VanillaRollout
 from litrl.common.agent import RandomMultiAgent
-
-if TYPE_CHECKING:
-    from litrl.env.connect_four import ConnectFour
+from litrl.env.connect_four import ConnectFour
 
 SIMULATIONS = 50
 SEED = 123
@@ -41,7 +37,9 @@ def legal_moves(env: ConnectFour) -> set[int]:
 def assert_searches_the_position_of(agent: MCTSAgent, env: ConnectFour) -> None:
     action = agent.get_action(env)
     assert agent.mcts is not None
-    assert agent.mcts.root.env is env
+    root_env = agent.mcts.root.env
+    assert isinstance(root_env, ConnectFour)
+    assert root_env.board == env.board
     assert set(agent.mcts.root.edges) == legal_moves(env)
     assert action in legal_moves(env)
 
