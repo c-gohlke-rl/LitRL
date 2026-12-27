@@ -79,7 +79,7 @@ uv pip install LitRL
 ## Run demo locally
 
 ```bash
-uv run --extra demo python demo/backend/run.py
+HF_MODEL_REPO=c-gohlke/LitRL uv run --extra demo python demo/backend/run.py
 ```
 
 In a separate terminal
@@ -105,6 +105,5 @@ The code structure was influenced by implementations in:
 
 Specific algorithms were also influenced by:
 
-- SAC: [Haarnooja SAC](https://github.com/haarnoja/sac)
-- Online Decision Transformer: [ODT](https://github.com/facebookresearch/online-dt)
-- AlphaGo/Zero/MuZero: [Muzero](https://github.com/werner-duvaud/muzero-general)
+- SAC: [Haarnoja SAC](https://github.com/haarnoja/sac)
+- AlphaGo: [MuZero General](https://github.com/werner-duvaud/muzero-general)

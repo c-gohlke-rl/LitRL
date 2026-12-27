@@ -36,8 +36,8 @@ models/<environment>/<algorithm>/results.yaml      best score of each run
 models/<environment>/<algorithm>/<run id>/         one training run
 ```
 
-A run folder holds the checkpoint (`model.pt`), the configuration it was trained with and, for most runs, a recording of
-the agent (`demo.gif`, `demo.mp4`) and the MLflow logs (`mlruns/`).
+A run folder holds the checkpoint (`model.pt`), the configuration it was trained with (`model_config.yaml`,
+`env_config.yaml`), a recording of the agent (`video.gif`, `video.mp4`) and the MLflow logs (`mlruns/`).
 
 ## Usage
 

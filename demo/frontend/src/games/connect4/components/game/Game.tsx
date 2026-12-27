@@ -38,7 +38,7 @@ const human_player = 1;
 const PROGRESS_POLL_MS = 100;
 const BUSY_RETRY_MS = 500;
 const HTTP_CONFLICT = 409;
-const apiUrl = import.meta.env.VITE_API_URL; // "https://c-gohlke-litrl-api.hf.space" or "http://0.0.0.0:7860"
+const apiUrl = import.meta.env.VITE_API_URL; // "https://c-gohlke-litrl-inference.hf.space" or "http://0.0.0.0:7860"
 const GAME_ID_KEY = "litrl-connect-four-game-id";
 const CPU_CONFIG_KEY = "litrl-connect-four-cpu-config";
 
