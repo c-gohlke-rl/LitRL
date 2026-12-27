@@ -4,10 +4,11 @@ from functools import cache
 from threading import Lock
 from typing import TYPE_CHECKING, Any
 
-import numpy as np
 from loguru import logger
 
 if TYPE_CHECKING:
+    import numpy as np
+
     from litrl.env.connect_four import ConnectFour, ConnectFourAgentID
 
 from litrl import make_multiagent
@@ -22,7 +23,6 @@ from litrl.model.typing import ModelId
 from src.typing import AgentType, CpuConfig, GridResponseType, Player, RolloutPolicy
 
 DEFAULT_SIMULATIONS = 50
-ROLLOUT_SEED = 123  # every MCTS bot draws its random rollouts from the same stream
 
 
 @cache
@@ -39,7 +39,8 @@ class AppState:
     cpu_config: CpuConfig
     agent: Agent[Any, int] | Agent[Any, np.int64] | None = None
 
-    def __init__(self) -> None:
+    def __init__(self, np_random: np.random.Generator) -> None:
+        self.np_random = np_random  # the bot's random rollouts and random moves draw from it
         self.env = make_multiagent(render_mode="rgb_array")
         self.env.reset(seed=123)
         self.lock = Lock()  # held while a move or a restart changes the game
@@ -59,7 +60,7 @@ class AppState:
     def create_rollout(self, rollout_policy: RolloutPolicy | None) -> Agent[Any, Any]:
         if rollout_policy == RolloutPolicy.SAC:
             return best_sac_agent()
-        return RandomMultiAgent(np.random.default_rng(seed=ROLLOUT_SEED))
+        return RandomMultiAgent(self.np_random)
 
     def can_reuse_mcts_computations(self, cpu_config: CpuConfig) -> bool:
         return (
@@ -85,7 +86,7 @@ class AppState:
                 # same rollout policy: keep the search tree, only the budget changes
                 self.agent.mcts.cfg.simulations = cpu_config.simulations or DEFAULT_SIMULATIONS
         elif cpu_config.agent_type == AgentType.RANDOM:
-            self.agent = RandomMultiAgent(np.random.default_rng())
+            self.agent = RandomMultiAgent(self.np_random)
         elif cpu_config.agent_type == AgentType.SAC:
             self.agent = best_sac_agent()
         else:

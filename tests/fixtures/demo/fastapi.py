@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Generator
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from src.app import create_app
@@ -49,6 +50,6 @@ def data(board: Board, cpu_config: CpuConfig) -> dict[str, Any]:
 
 @pytest.fixture()
 def app_state() -> Generator[AppState, None, None]:
-    app_state = AppState()
+    app_state = AppState(np.random.default_rng(seed=123))
     yield app_state
     app_state.env.reset()
