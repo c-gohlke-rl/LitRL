@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import numpy as np
+
 from litrl.env.unit_commitment import (
     HORIZON,
     LOST_LOAD_COST,
@@ -16,12 +18,40 @@ from litrl.env.unit_commitment import (
 )
 
 if TYPE_CHECKING:
-    import numpy as np
     import numpy.typing as npt
     from typing_extensions import Self
 
     from litrl.algo.unit_commitment.objective import Costs
     from litrl.env.unit_commitment import UnitCommitment
+
+
+@dataclass(frozen=True)
+class Network:
+    """The buses the generators and the demand sit at, and the lines between them.
+
+    A line carries its susceptance times the difference between the voltage angles of its two buses.
+    """
+
+    generator_bus: npt.NDArray[np.int64]  # one entry per generator
+    demand_share: npt.NDArray[np.float64]  # one entry per bus, the part of the demand at the bus
+    line_from: npt.NDArray[np.int64]  # one entry per line, the bus a positive flow leaves
+    line_to: npt.NDArray[np.int64]  # one entry per line, the bus a positive flow enters
+    susceptance: npt.NDArray[np.float64]  # MW per radian, one entry per line
+    capacity: npt.NDArray[np.float64]  # MW in either direction, one entry per line
+
+    @property
+    def n_buses(self) -> int:
+        return len(self.demand_share)
+
+    @property
+    def generator_at_bus(self) -> npt.NDArray[np.float64]:
+        """(generators, buses), 1 where the generator sits at the bus."""
+        return np.eye(self.n_buses)[self.generator_bus]
+
+    @property
+    def incidence(self) -> npt.NDArray[np.float64]:
+        """(lines, buses), 1 at the bus a positive flow leaves and -1 at the bus it enters."""
+        return np.eye(self.n_buses)[self.line_from] - np.eye(self.n_buses)[self.line_to]
 
 
 @dataclass(frozen=True)
@@ -38,6 +68,7 @@ class UnitCommitmentInput:
     min_up: npt.NDArray[np.int64]  # hours
     min_down: npt.NDArray[np.int64]  # hours
     lost_load_cost: float  # $/MWh
+    network: Network | None = None  # without one, every generator serves the demand directly
 
     @property
     def horizon(self) -> int:
@@ -46,6 +77,10 @@ class UnitCommitmentInput:
     @property
     def n_generators(self) -> int:
         return len(self.min_output)
+
+    @property
+    def n_buses(self) -> int:
+        return 1 if self.network is None else self.network.n_buses
 
     @property
     def running(self) -> npt.NDArray[np.bool_]:
@@ -73,6 +108,7 @@ class UnitCommitmentInput:
 class Results:
     commitment: npt.NDArray[np.bool_]  # (hours, generators), whether the generator is on
     output: npt.NDArray[np.float64]  # (hours, generators), MW
-    lost_load: npt.NDArray[np.float64]  # (hours,), MW
+    lost_load: npt.NDArray[np.float64]  # MW: (hours,), or (hours, buses) with a network
+    line_flow: npt.NDArray[np.float64] | None  # (hours, lines), MW; None without a network
     costs: Costs
     objective_value: float  # $

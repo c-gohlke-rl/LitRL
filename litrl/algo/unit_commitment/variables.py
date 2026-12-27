@@ -17,15 +17,22 @@ class Variables:
     startup: cp.Variable  # whether the generator switches on at the start of the hour
     shutdown: cp.Variable  # whether the generator switches off at the start of the hour
     output: cp.Variable  # MW
-    lost_load: cp.Variable  # MW
+    lost_load: cp.Variable  # MW, per bus with a network
+    angle: cp.Variable  # radians, the voltage angle of each bus; only a network constrains it
 
     @classmethod
     def from_unit_commitment_input(cls: type[Self], unit_commitment_input: UnitCommitmentInput) -> Self:
         shape = (unit_commitment_input.horizon, unit_commitment_input.n_generators)
+        bus_shape = (unit_commitment_input.horizon, unit_commitment_input.n_buses)
         return cls(
             commitment=cp.Variable(shape, boolean=True, name="commitment"),
             startup=cp.Variable(shape, boolean=True, name="startup"),
             shutdown=cp.Variable(shape, boolean=True, name="shutdown"),
             output=cp.Variable(shape, nonneg=True, name="output"),
-            lost_load=cp.Variable(unit_commitment_input.horizon, nonneg=True, name="lost_load"),
+            lost_load=cp.Variable(
+                unit_commitment_input.horizon if unit_commitment_input.network is None else bus_shape,
+                nonneg=True,
+                name="lost_load",
+            ),
+            angle=cp.Variable(bus_shape, name="angle"),
         )

@@ -2,14 +2,18 @@ import numpy as np
 import pytest
 
 from litrl.algo.unit_commitment.agent import MILPAgent
-from litrl.algo.unit_commitment.interface import UnitCommitmentInput
+from litrl.algo.unit_commitment.interface import Network, UnitCommitmentInput
 from litrl.algo.unit_commitment.unit_commitment import UnitCommitmentMILP
 from litrl.env.make import make
 from litrl.env.typing import GymId
 from litrl.env.unit_commitment import HORIZON
 
 
-def two_generators(demand: list[float], hours_since_switch: list[int]) -> UnitCommitmentInput:
+def two_generators(
+    demand: list[float],
+    hours_since_switch: list[int],
+    network: Network | None = None,
+) -> UnitCommitmentInput:
     """Build a cheap generator that is slow to switch and an expensive one that switches every hour."""
     return UnitCommitmentInput(
         demand=np.array(demand),
@@ -22,6 +26,7 @@ def two_generators(demand: list[float], hours_since_switch: list[int]) -> UnitCo
         min_up=np.array([3, 1]),
         min_down=np.array([2, 1]),
         lost_load_cost=1000.0,
+        network=network,
     )
 
 
@@ -71,6 +76,57 @@ def test_minimum_times_hold_within_the_plan() -> None:
     results = UnitCommitmentMILP.optimize(two_generators(demand=[100, 0, 100], hours_since_switch=[3, -1]))
 
     assert results.commitment[:, 0].tolist() == [True, True, True]
+
+
+def test_line_at_capacity_moves_production_behind_it() -> None:
+    # The cheap generator at bus 0, the expensive one and the demand at bus 1, one line of 60 MW between them.
+    network = Network(
+        generator_bus=np.array([0, 1]),
+        demand_share=np.array([0.0, 1.0]),
+        line_from=np.array([0]),
+        line_to=np.array([1]),
+        susceptance=np.array([1.0]),
+        capacity=np.array([60.0]),
+    )
+    results = UnitCommitmentMILP.optimize(two_generators(demand=[100], hours_since_switch=[-2, -1], network=network))
+
+    assert results.output == pytest.approx(np.array([[60, 40]]))
+    assert results.line_flow == pytest.approx(np.array([[60]]))
+    assert results.lost_load == pytest.approx(np.zeros((1, 2)))
+    assert results.objective_value == pytest.approx((1000 + 100 + 60 * 10) + (30 + 20 + 40 * 50))
+
+
+def test_flow_splits_over_parallel_paths() -> None:
+    # A triangle of equal lines, the cheap generator at bus 0, the expensive one and the demand at bus 2. A third of
+    # what bus 0 sends takes the detour over bus 1, so the 40 MW of the direct line let 60 MW through.
+    network = Network(
+        generator_bus=np.array([0, 2]),
+        demand_share=np.array([0.0, 0.0, 1.0]),
+        line_from=np.array([0, 1, 0]),
+        line_to=np.array([1, 2, 2]),
+        susceptance=np.array([1.0, 1.0, 1.0]),
+        capacity=np.array([100.0, 100.0, 40.0]),
+    )
+    results = UnitCommitmentMILP.optimize(two_generators(demand=[90], hours_since_switch=[-2, -1], network=network))
+
+    assert results.output == pytest.approx(np.array([[60, 30]]))
+    assert results.line_flow == pytest.approx(np.array([[20, 20, 40]]))
+
+
+def test_load_behind_a_full_line_is_lost() -> None:
+    # Both generators at bus 0 and the demand at bus 1: the line serves 60 MW of the 100 MW.
+    network = Network(
+        generator_bus=np.array([0, 0]),
+        demand_share=np.array([0.0, 1.0]),
+        line_from=np.array([0]),
+        line_to=np.array([1]),
+        susceptance=np.array([1.0]),
+        capacity=np.array([60.0]),
+    )
+    results = UnitCommitmentMILP.optimize(two_generators(demand=[100], hours_since_switch=[-2, -1], network=network))
+
+    assert results.lost_load == pytest.approx(np.array([[0, 40]]))
+    assert results.costs.lost_load.value == pytest.approx(np.array([[0, 40_000]]))
 
 
 def test_agent_plays_the_day_at_the_cost_of_its_first_plan() -> None:

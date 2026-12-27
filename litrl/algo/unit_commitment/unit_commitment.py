@@ -13,6 +13,8 @@ if TYPE_CHECKING:
     import numpy.typing as npt
     from typing_extensions import Self
 
+    from litrl.algo.unit_commitment.interface import Network
+
 
 def _trailing_window(horizon: int, length: int) -> npt.NDArray[np.float64]:
     """Matrix that sums, for each hour, the `length` hours that end with it."""
@@ -34,6 +36,29 @@ class UnitCommitmentMILP:
     @staticmethod
     def _lost_load(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> cp.Constraint:
         return variables.lost_load >= unit_commitment_input.demand - cp.sum(variables.output, axis=1)
+
+    @staticmethod
+    def _line_flow(variables: Variables, network: Network) -> cp.Expression:
+        """(hours, lines), MW."""
+        return cp.multiply(variables.angle @ network.incidence.T, network.susceptance[np.newaxis, :])
+
+    @classmethod
+    def _network(
+        cls: type[Self],
+        variables: Variables,
+        unit_commitment_input: UnitCommitmentInput,
+        network: Network,
+    ) -> dict[str, cp.Constraint]:
+        """Serve the demand of each bus with what is produced there and what the lines bring."""
+        demand = unit_commitment_input.demand[:, np.newaxis] * network.demand_share[np.newaxis, :]
+        line_flow = cls._line_flow(variables, network)
+        leaving = line_flow @ network.incidence
+        return {
+            "lost_load": variables.lost_load >= demand - variables.output @ network.generator_at_bus + leaving,
+            "lost_load_within_demand": variables.lost_load <= demand,
+            "line_capacity_forward": line_flow <= network.capacity[np.newaxis, :],
+            "line_capacity_backward": line_flow >= -network.capacity[np.newaxis, :],
+        }
 
     @staticmethod
     def _transition_function(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> list[cp.Constraint]:
@@ -81,11 +106,14 @@ class UnitCommitmentMILP:
         constraints: dict[str, cp.Constraint] = {
             "minimum_output": minimum_output,
             "maximum_output": maximum_output,
-            "lost_load": cls._lost_load(variables, unit_commitment_input),
             "initial_transition": initial_transition,
             "transition_function": transition_function,
             "initial_state": cls._initial_state(variables, unit_commitment_input),
         }
+        if unit_commitment_input.network is None:
+            constraints["lost_load"] = cls._lost_load(variables, unit_commitment_input)
+        else:
+            constraints.update(cls._network(variables, unit_commitment_input, unit_commitment_input.network))
         for generator, constraint in enumerate(cls._minimum_up_time(variables, unit_commitment_input)):
             constraints[f"minimum_up_time_{generator}"] = constraint
         for generator, constraint in enumerate(cls._minimum_down_time(variables, unit_commitment_input)):
@@ -99,10 +127,12 @@ class UnitCommitmentMILP:
         costs = Costs.from_variables(variables, unit_commitment_input)
         problem = cp.Problem(costs.minimize(), constraints=list(constraints.values()))
         objective_value = problem.solve(solver=cp.HIGHS)
+        network = unit_commitment_input.network
         return Results(
             commitment=variables.commitment.value > 0.5,  # noqa: PLR2004  # the solver returns 0 or 1 up to a tolerance
             output=variables.output.value,
             lost_load=variables.lost_load.value,
+            line_flow=None if network is None else cls._line_flow(variables, network).value,
             costs=costs,
             objective_value=objective_value,
         )
