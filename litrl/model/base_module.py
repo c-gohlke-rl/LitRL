@@ -1,17 +1,20 @@
 from abc import ABC
 from typing import TYPE_CHECKING, Any, Generic
 
+import torch
 from lightning import LightningModule
 from lightning.pytorch.loggers import MLFlowLogger
 
 from litrl.schema.model import ModelConfigSchemaType
 
 if TYPE_CHECKING:
-    import torch
+    import numpy as np
     from torchrl.data.replay_buffers.replay_buffers import TensorDictReplayBuffer
 
     from litrl.env.env import Env
     from litrl.schema.env import EnvSchema
+
+GENERATORS = "generators"  # checkpoint key of the states of the run's random streams
 
 
 class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
@@ -23,14 +26,34 @@ class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
         self.obs: "torch.Tensor"
         self.cfg: "ModelConfigSchemaType"
         self.env_cfg: "EnvSchema"
+        self.opponent_generators: "list[np.random.Generator]"  # streams of the opponents built from the config
+
+    def _generators(self) -> "list[np.random.Generator]":
+        """Return the numpy random streams of the run, in the order a checkpoint keeps their states."""
+        envs: "tuple[Env[Any, Any], Env[Any, Any]]" = (self.env, self.val_env)  # type: ignore[assignment]  # each model builds its own
+        return [generator for env in envs for generator in env.generators()] + self.opponent_generators
+
+    def on_save_checkpoint(self, checkpoint: dict[str, Any]) -> None:
+        """Save where the run's random streams are, so that a resumed run continues them."""
+        super().on_save_checkpoint(checkpoint)
+        checkpoint[GENERATORS] = {
+            "torch": torch.get_rng_state(),
+            "numpy": [generator.bit_generator.state for generator in self._generators()],
+        }
 
     def on_load_checkpoint(self, checkpoint: dict[str, Any]) -> None:
-        """Take the replay buffer back from the training loop's state; a published checkpoint has none."""
+        """Take the replay buffer and the random streams back from a training checkpoint.
+
+        A published checkpoint has no training loop's state: it only gives the weights.
+        """
         super().on_load_checkpoint(checkpoint)
         if "loops" in checkpoint:
             # Lightning saves the buffer as the train dataloader, and only restores it into a run stopped mid-epoch.
             (buffer_state,) = checkpoint["loops"]["fit_loop"]["state_dict"]["combined_loader"]
             self.buffer.load_state_dict(buffer_state)
+            torch.set_rng_state(checkpoint[GENERATORS]["torch"])
+            for generator, state in zip(self._generators(), checkpoint[GENERATORS]["numpy"], strict=True):
+                generator.bit_generator.state = state
 
     def on_validation_epoch_end(self) -> None:
         """Log the epoch's validation videos to the MLflow run."""
