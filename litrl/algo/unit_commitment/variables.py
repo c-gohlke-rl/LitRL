@@ -1,0 +1,31 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+import cvxpy as cp
+
+if TYPE_CHECKING:
+    from typing_extensions import Self
+
+    from litrl.algo.unit_commitment.interface import UnitCommitmentInput
+
+
+@dataclass
+class Variables:
+    commitment: cp.Variable  # whether the generator is on
+    startup: cp.Variable  # whether the generator switches on at the start of the hour
+    shutdown: cp.Variable  # whether the generator switches off at the start of the hour
+    output: cp.Variable  # MW
+    lost_load: cp.Variable  # MW
+
+    @classmethod
+    def from_unit_commitment_input(cls: type[Self], unit_commitment_input: UnitCommitmentInput) -> Self:
+        shape = (unit_commitment_input.horizon, unit_commitment_input.n_generators)
+        return cls(
+            commitment=cp.Variable(shape, boolean=True, name="commitment"),
+            startup=cp.Variable(shape, boolean=True, name="startup"),
+            shutdown=cp.Variable(shape, boolean=True, name="shutdown"),
+            output=cp.Variable(shape, nonneg=True, name="output"),
+            lost_load=cp.Variable(unit_commitment_input.horizon, nonneg=True, name="lost_load"),
+        )

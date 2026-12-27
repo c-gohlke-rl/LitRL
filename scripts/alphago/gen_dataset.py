@@ -1,4 +1,5 @@
 """Generate MCTS datasets for AlphaGo and upload them when a dataset repository is configured."""
+
 import sys
 
 from loguru import logger
