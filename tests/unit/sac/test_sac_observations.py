@@ -74,12 +74,20 @@ def test_sac_on_connect_four_flattens_the_board(name: Any) -> None:
     model.teardown("fit")
 
 
-def test_cnn_scales_pixels() -> None:
+def test_cnn_keeps_pixels_as_bytes() -> None:
     model = make_model(get_config(ConfigId.SAC_CARTPOLE))
     assert isinstance(model, Sac)
     # The config is frozen; only process_obs is exercised here.
     object.__setattr__(model.cfg, "network", NetworkType.CNN)
     obs = model.process_obs(np.full(FRAMES_SHAPE, MAX_PIXEL, dtype=np.uint8))
     assert obs.shape == (1, *FRAMES_SHAPE)
-    assert obs.max() == 1
+    assert obs.dtype == torch.uint8
+    assert obs.max() == MAX_PIXEL
     model.teardown("fit")
+
+
+def test_cnn_scales_pixels() -> None:
+    net = init_module(FRAMES_SHAPE, hidden_size=8, n_actions=N_ACTIONS, n_hidden_layers=0, network=NetworkType.CNN)
+    white = torch.full((1, *FRAMES_SHAPE), MAX_PIXEL, dtype=torch.uint8)
+    assert torch.equal(net[0](white), torch.ones(1, *FRAMES_SHAPE))
+    assert torch.equal(net(white), net[1:](torch.ones(1, *FRAMES_SHAPE)))
