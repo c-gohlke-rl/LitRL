@@ -1,0 +1,111 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import cvxpy as cp
+import numpy as np
+
+from litrl.algo.unit_commitment.interface import Results, UnitCommitmentInput
+from litrl.algo.unit_commitment.objective import Objectives
+from litrl.algo.unit_commitment.variables import Variables
+
+if TYPE_CHECKING:
+    import numpy.typing as npt
+    from typing_extensions import Self
+
+
+def _trailing_window(horizon: int, length: int) -> npt.NDArray[np.float64]:
+    """Matrix that sums, for each hour, the `length` hours that end with it."""
+    hours = np.arange(horizon)
+    hours_before = hours[:, np.newaxis] - hours[np.newaxis, :]
+    return ((hours_before >= 0) & (hours_before < length)).astype(np.float64)
+
+
+class UnitCommitmentMILP:
+    """Plan which generators run and how much they produce, as a mixed-integer linear program."""
+
+    @staticmethod
+    def _output_range(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> list[cp.Constraint]:
+        return [
+            variables.output >= cp.multiply(variables.commitment, unit_commitment_input.min_output[np.newaxis, :]),
+            variables.output <= cp.multiply(variables.commitment, unit_commitment_input.max_output[np.newaxis, :]),
+        ]
+
+    @staticmethod
+    def _lost_load(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> cp.Constraint:
+        return variables.lost_load >= unit_commitment_input.demand - cp.sum(variables.output, axis=1)
+
+    @staticmethod
+    def _transition_function(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> list[cp.Constraint]:
+        return [
+            variables.commitment[0] - unit_commitment_input.running == variables.startup[0] - variables.shutdown[0],
+            variables.commitment[1:] - variables.commitment[:-1] == variables.startup[1:] - variables.shutdown[1:],
+        ]
+
+    @staticmethod
+    def _initial_state(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> cp.Constraint:
+        """Keep a generator that switched before the first hour as it is until its minimum time has passed."""
+        minimum_hours = np.where(
+            unit_commitment_input.running,
+            unit_commitment_input.min_up,
+            unit_commitment_input.min_down,
+        )
+        hours_left = minimum_hours - np.abs(unit_commitment_input.hours_since_switch)
+        held = np.arange(unit_commitment_input.horizon)[:, np.newaxis] < hours_left[np.newaxis, :]
+        return cp.multiply(variables.commitment, held) == held * unit_commitment_input.running[np.newaxis, :]
+
+    @staticmethod
+    def _minimum_up_time(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> list[cp.Constraint]:
+        return [
+            _trailing_window(unit_commitment_input.horizon, min_up) @ variables.startup[:, generator]
+            <= variables.commitment[:, generator]
+            for generator, min_up in enumerate(unit_commitment_input.min_up)
+        ]
+
+    @staticmethod
+    def _minimum_down_time(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> list[cp.Constraint]:
+        return [
+            _trailing_window(unit_commitment_input.horizon, min_down) @ variables.shutdown[:, generator]
+            <= 1 - variables.commitment[:, generator]
+            for generator, min_down in enumerate(unit_commitment_input.min_down)
+        ]
+
+    @classmethod
+    def _get_constraints(
+        cls: type[Self],
+        variables: Variables,
+        unit_commitment_input: UnitCommitmentInput,
+    ) -> dict[str, cp.Constraint]:
+        minimum_output, maximum_output = cls._output_range(variables, unit_commitment_input)
+        initial_transition, transition_function = cls._transition_function(variables, unit_commitment_input)
+        constraints: dict[str, cp.Constraint] = {
+            "minimum_output": minimum_output,
+            "maximum_output": maximum_output,
+            "lost_load": cls._lost_load(variables, unit_commitment_input),
+            "initial_transition": initial_transition,
+            "transition_function": transition_function,
+            "initial_state": cls._initial_state(variables, unit_commitment_input),
+        }
+        for generator, constraint in enumerate(cls._minimum_up_time(variables, unit_commitment_input)):
+            constraints[f"minimum_up_time_{generator}"] = constraint
+        for generator, constraint in enumerate(cls._minimum_down_time(variables, unit_commitment_input)):
+            constraints[f"minimum_down_time_{generator}"] = constraint
+        return constraints
+
+    @classmethod
+    def optimize(cls: type[Self], unit_commitment_input: UnitCommitmentInput) -> Results:
+        variables = Variables.from_unit_commitment_input(unit_commitment_input)
+        constraints = cls._get_constraints(variables, unit_commitment_input)
+        objective = Objectives()
+        problem = cp.Problem(
+            objective.minimize(variables, unit_commitment_input),
+            constraints=list(constraints.values()),
+        )
+        objective_value = problem.solve(solver=cp.HIGHS)
+        return Results(
+            commitment=variables.commitment.value > 0.5,  # noqa: PLR2004  # the solver returns 0 or 1 up to a tolerance
+            output=variables.output.value,
+            lost_load=variables.lost_load.value,
+            objectives=objective.evaluate(variables, unit_commitment_input),
+            objective_value=objective_value,
+        )
