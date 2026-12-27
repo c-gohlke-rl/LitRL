@@ -22,7 +22,7 @@ interface AppPage {
 }
 
 function getEnvironments(): string[] {
-  return ["CartPole-v1", "LunarLander-v2", "ConnectFour"];
+  return ["CartPole-v1", "LunarLander-v3", "ConnectFour"];
 }
 
 function getAppPages(environments: string[]): AppPage[] {

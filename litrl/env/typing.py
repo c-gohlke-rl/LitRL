@@ -32,7 +32,7 @@ class GymId(StrEnum):
 
     CARTPOLE = "CartPole-v1"
     BREAKOUT = "BreakoutNoFrameskip-v4"
-    LUNAR_LANDER = "LunarLander-v2"
+    LUNAR_LANDER = "LunarLander-v3"
     UNIT_COMMITMENT = "UnitCommitment-v0"
 
 

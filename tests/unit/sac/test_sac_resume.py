@@ -126,5 +126,5 @@ def test_resumed_run_says_when_its_checkpoint_has_no_episode_in_progress(tmp_pat
 
     logger.remove(sink)
     assert [warning.strip() for warning in warnings] == [
-        "The checkpoint does not hold the episode in progress on LunarLander-v2: training resumes on a new episode",
+        "The checkpoint does not hold the episode in progress on LunarLander-v3: training resumes on a new episode",
     ]

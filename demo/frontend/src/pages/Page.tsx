@@ -57,7 +57,7 @@ const PageContainer: React.FC<PageContainerProps> = ({ name, Container }) => {
 
 const Page: React.FC = () => {
   const { name } = useParams<{ name: string }>();
-  if (["CartPole-v1", "LunarLander-v2"].includes(name)) {
+  if (["CartPole-v1", "LunarLander-v3"].includes(name)) {
     return <PageContainer name={name} Container={EnvContainer} />;
   } else if (name == "ConnectFour") {
     return <PageContainer name={name} Container={ConnectFour} />;
