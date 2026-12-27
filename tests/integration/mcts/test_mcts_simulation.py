@@ -4,10 +4,10 @@ import pytest
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.algo.mcts.mcts import MCTS
 from litrl.algo.mcts.mcts_config import MCTSConfig
-from litrl.algo.mcts.rollout import HardcodedRolloutAgent, VanillaRollout
-from litrl.algo.mcts.select import HardcodedSelectionStrategy
+from litrl.algo.mcts.rollout import VanillaRollout
 from litrl.common.agent import RandomMultiAgent
 from litrl.env.connect_four import ConnectFour
+from tests.fixtures.algo.hardcoded import HardcodedRolloutAgent, HardcodedSelectionStrategy
 
 SEED = 123
 

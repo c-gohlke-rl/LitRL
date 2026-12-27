@@ -12,6 +12,7 @@ from litrl.model.alphago.model import AlphaGo
 from litrl.model.make import make_model
 
 N_STEPS = 4
+SIMULATIONS = 5
 DATASET = "mcts_experience/some-id/experience.pt"
 
 
@@ -29,7 +30,7 @@ def _no_dataset_repo(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.usefixtures("_no_dataset_repo")
 def test_dataset_is_generated_without_a_dataset_repo() -> None:
-    experience = gen_dataset(buffer_size=N_STEPS, seed=0)
+    experience = gen_dataset(buffer_size=N_STEPS, simulations=SIMULATIONS, seed=0)
     assert len(experience.to_tensordict()) == N_STEPS  # type: ignore[attr-defined]
 
 
@@ -41,10 +42,29 @@ def test_training_data_is_generated_without_a_dataset_repo() -> None:
     assert len(model.train_dataloader()) == N_STEPS
 
 
+def test_generated_dataset_searches_with_the_configured_simulations(monkeypatch: pytest.MonkeyPatch) -> None:
+    searched: list[int] = []
+
+    def generate(buffer_size: int, *, simulations: int, seed: int) -> Any:
+        searched.append(simulations)
+        return gen_dataset(buffer_size=buffer_size, simulations=1, seed=seed)
+
+    monkeypatch.delenv("HF_DATASET_REPO", raising=False)
+    monkeypatch.setattr(alphago_model, "gen_dataset", generate)
+    overrides = [
+        f"model.cfg.warm_start_steps={N_STEPS}",
+        f"model.cfg.buffer.batch_size={N_STEPS}",
+        f"model.cfg.dataset_simulations={SIMULATIONS}",
+    ]
+    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
+    model.train_dataloader()
+    assert searched == [SIMULATIONS]
+
+
 def test_training_data_is_read_from_the_configured_dataset(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("HF_DATASET_REPO", raising=False)
     dataset_file = tmp_path.joinpath("experience.pt")
-    torch.save(gen_dataset(buffer_size=N_STEPS + 1, seed=0), dataset_file)
+    torch.save(gen_dataset(buffer_size=N_STEPS + 1, simulations=SIMULATIONS, seed=0), dataset_file)
     monkeypatch.setenv("HF_DATASET_REPO", "someone/datasets")
     requested: list[tuple[str, str]] = []
 

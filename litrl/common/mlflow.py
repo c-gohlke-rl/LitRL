@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -75,11 +76,12 @@ def copy_run_to_store(run_path: Path, store_path: Path, run_id: str) -> None:
 
     experiment_meta_path = experiment_path.joinpath("meta.yaml")
     if not experiment_meta_path.exists():
-        experiment_metadata = {  # TODO less hardcoded
+        now_ms = int(time.time() * 1000)
+        experiment_metadata = {
             "artifact_location": experiment_path.absolute().as_uri(),
-            "creation_time": 1707040606940,
+            "creation_time": now_ms,
             "experiment_id": EXPERIMENT_ID,
-            "last_update_time": 1707040606940,
+            "last_update_time": now_ms,
             "lifecycle_stage": "active",
             "name": "Default",
         }

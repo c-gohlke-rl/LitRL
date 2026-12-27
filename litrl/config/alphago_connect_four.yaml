@@ -5,8 +5,7 @@ tags: {} # MLflow tags of the run, next to its model and env
 
 env:
   id: ConnectFour-v3
-  opponent:
-    agent: random
+  opponent: null # trains on an MCTS dataset, without stepping an env
   val_opponent: null # validation plays model.cfg.val_opponents
   render_each_n_episodes: 1
 
@@ -17,6 +16,7 @@ model:
     network: mlp # dense layers on the flattened observation
     lr: 1.0e-4
     warm_start_steps: 10000 # steps of the generated MCTS dataset
+    dataset_simulations: 50 # MCTS simulations per step of the generated dataset
     hidden_size: 64
     n_hidden_layers: 1 # hidden-to-hidden layers, as in SAC
     dataset: null # path of an MCTS dataset in the HF_DATASET_REPO repository; null generates one

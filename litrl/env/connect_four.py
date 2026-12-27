@@ -24,10 +24,6 @@ ConnectFourMaskedObs: TypeAlias = MaskedObs[ConnectFourObsShape, ConnectFourMask
 ConnectFourAgentID: TypeAlias = Literal["player_0", "player_1"]
 
 
-def flatten_board(board: Board) -> FlatBoard:
-    return [item for row in board for item in row]
-
-
 class ConnectFour(ConnectFourRaw, MultiAgentEnv[ConnectFourMaskedObs, ConnectFourActType, ConnectFourAgentID]):  # type: ignore[misc]
     """PettingZoo ConnectFour has multiple issues (reproducibility, typing) that we fix here."""
 

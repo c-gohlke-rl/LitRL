@@ -46,7 +46,7 @@ class AppState:
         self.human: ConnectFourAgentID = "player_0"  # the visitor opens every game, the bot replies
 
         self.cpu_config: CpuConfig = CpuConfig(agent_type=AgentType.MCTS, simulations=500)
-        self.set_agent(self.cpu_config)  # TODO in properties setter.
+        self.set_agent(self.cpu_config)
 
     def set_config(self, cpu_config: CpuConfig) -> None:
         logger.info(f"new cpu_config: {cpu_config}")
@@ -120,9 +120,7 @@ class AppState:
 
     def observe(self) -> GridResponseType:
         obs = self.env.observe("player_1")
-        done = bool(
-            self.env.terminations[self.env.agent_selection] or self.env.truncations[self.env.agent_selection],
-        )  # TODO why needed?
+        done = self.env.terminations[self.env.agent_selection] or self.env.truncations[self.env.agent_selection]
         return GridResponseType(
             grid=obs["observation"].tolist(),
             outcome=float(self.env.rewards[self.human]) if done else None,

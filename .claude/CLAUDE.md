@@ -43,7 +43,7 @@ Python 3.13, `uv` only.
 | Task | Command |
 |------|---------|
 | Install | `uv sync --locked --extra test --extra lint` |
-| All tests | `HF_MODEL_REPO=c-gohlke/LitRL HF_DATASET_REPO=c-gohlke/LitRL uv run python -m scripts.test.test_pipeline` |
+| All tests | `HF_MODEL_REPO=c-gohlke/LitRL uv run python -m scripts.test.test_pipeline` |
 | One linter | `uv run python -m scripts.lint.<ruff\|black\|mypy\|pylint\|bandit> --pipeline` |
 | Train | `uv run python -m litrl --config=<model>_<env>` |
 | Frontend checks | `npm ci && npm run lint && npx tsc --noEmit && npm test && npm run build` in `demo/frontend` |
@@ -61,7 +61,7 @@ follow-ups) goes below in foldable `<details>` sections, one per topic, each wit
 <details>
 <summary>Verification</summary>
 
-- Ran: `uv run pytest tests/unit/test_replay_buffer.py`
+- Ran: `uv run pytest tests/unit/sac/test_sac_resume.py`
 - Not run: the integration suite
 
 </details>
