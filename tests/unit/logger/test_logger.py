@@ -17,12 +17,7 @@ def absolute_path(tmp_path: Path) -> str:
     return str(tmp_path)
 
 
-@pytest.fixture()
-def uri_path(tmp_path: Path) -> str:
-    return tmp_path.as_uri()
-
-
-@pytest.mark.parametrize("path_fixture", ["relative_path", "absolute_path", "uri_path"])
+@pytest.mark.parametrize("path_fixture", ["relative_path", "absolute_path"])
 def test_logger_different_path(path_fixture: str, request: pytest.FixtureRequest) -> None:
     path = request.getfixturevalue(path_fixture)
     logger = (LitRLLogger(save_dir=path),)

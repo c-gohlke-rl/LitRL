@@ -13,7 +13,7 @@ TAGS = {"model": "litrl.model.sac.model.Sac", "env": "CartPole-v1"}
 @pytest.fixture()
 def tracking_dir(tmp_path: Path) -> Generator[Path, None, None]:
     previous_uri = mlflow.get_tracking_uri()
-    mlflow.set_tracking_uri(tmp_path.as_uri())
+    mlflow.set_tracking_uri(str(tmp_path))
     yield tmp_path
     mlflow.set_tracking_uri(previous_uri)
 
