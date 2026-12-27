@@ -7,26 +7,16 @@ from lightning.pytorch.demos.boring_classes import BoringModel
 from litrl.common.logger import LitRLLogger
 
 
-@pytest.fixture()
-def relative_path() -> str:
-    return str(Path().joinpath("mlruns"))
+def test_a_relative_save_dir_is_a_store_in_the_working_directory() -> None:
+    logger = LitRLLogger(save_dir="mlruns")
+    trainer = Trainer(logger=logger, max_epochs=1, enable_progress_bar=False)
 
+    trainer.fit(BoringModel())
 
-@pytest.fixture()
-def absolute_path(tmp_path: Path) -> str:
-    return str(tmp_path)
-
-
-@pytest.mark.parametrize("path_fixture", ["relative_path", "absolute_path"])
-def test_logger_different_path(path_fixture: str, request: pytest.FixtureRequest) -> None:
-    path = request.getfixturevalue(path_fixture)
-    logger = (LitRLLogger(save_dir=path),)
-    trainer = Trainer(
-        logger=logger,
-        max_epochs=2,
-    )
-    model = BoringModel()
-    trainer.fit(model)
+    run_dir = Path.cwd().joinpath("mlruns", str(logger.experiment_id), str(logger.run_id))
+    assert run_dir.joinpath("meta.yaml").is_file()
+    assert list(run_dir.joinpath("checkpoints").glob("*.ckpt")) != []
+    assert [path.name for path in Path.cwd().iterdir()] == ["mlruns"]
 
 
 def test_a_store_uri_is_rejected(tmp_path: Path) -> None:

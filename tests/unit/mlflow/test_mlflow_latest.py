@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import Generator
 
 import mlflow
 import pytest
@@ -11,11 +10,9 @@ TAGS = {"model": "litrl.model.sac.model.Sac", "env": "CartPole-v1"}
 
 
 @pytest.fixture()
-def tracking_dir(tmp_path: Path) -> Generator[Path, None, None]:
-    previous_uri = mlflow.get_tracking_uri()
+def tracking_dir(tmp_path: Path) -> Path:
     mlflow.set_tracking_uri(str(tmp_path))
-    yield tmp_path
-    mlflow.set_tracking_uri(previous_uri)
+    return tmp_path
 
 
 def finished_run(
