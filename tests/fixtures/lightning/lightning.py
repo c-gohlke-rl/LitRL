@@ -17,7 +17,8 @@ from tests.fixtures.lightning.boring import BoringValRewardLoggingActor
 
 @pytest.fixture(scope="class")
 def local_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return tmp_path_factory.mktemp("lightning")
+    path: Path = tmp_path_factory.mktemp("lightning")
+    return path
 
 
 @pytest.fixture(scope="class")
