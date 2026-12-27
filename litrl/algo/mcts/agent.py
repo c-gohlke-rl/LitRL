@@ -28,7 +28,6 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
         self.game_root: Root | None = None
 
     def get_action(self, env: MultiAgentMctsEnv) -> int:
-        logger.debug("MCTS get action called")
         # the env can be updated externally, which in turn updates the root's env.
         # them being equal does not guarantee consistency.
         # TODO make this cleaner
@@ -37,11 +36,11 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
 
         # TODO check if the environment state is the same!
         if self.mcts is None or env.episode_steps != self.mcts.root.depth:
-            logger.warning("MCTS is being reset")
-            if self.mcts is None:
-                logger.warning("self.mcts is None")
-            else:
-                logger.warning(f"{env != self.mcts.root.env} {self.mcts.root.depth} {env.episode_steps}")
+            if self.mcts is not None:
+                logger.warning(
+                    f"The search tree is at move {self.mcts.root.depth} and the environment at move "
+                    f"{env.episode_steps}: searching from an empty tree",
+                )
             self.mcts = MCTS(env, self._cfg)
 
             # keep the original root in memory in case the environment is reset. Enables reuse the computations.
@@ -51,7 +50,6 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
         action = self.mcts.get_action()
         if self._prompt_action:
             input("Opponent's turn, press enter to continue")
-        logger.debug(f"action is: {action}")
         return action
 
     def __str__(self) -> str:
@@ -64,15 +62,12 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
 
     def on_step(self, env: MultiAgentMctsEnv, action: int) -> None:
         """Move the root to the position after `action`, keeping the search done below it."""
-        logger.debug(f"informed of action {action}")
         if self.mcts is None:
             return
         if env.episode_steps != self.mcts.root.depth + 1 or action not in self.mcts.root.edges:
             self.mcts = None  # the tree is not at the position the action was played from
             return
-        logger.debug(f"root depth {self.mcts.root.depth}, visits {self.mcts.root.visits}")
         self.mcts.root = self.mcts.root.new_root(action, env)
-        logger.debug(f"new root depth {self.mcts.root.depth}, new visits {self.mcts.root.visits}")
         if len(self.mcts.root.edges) == 0:
             # was not expanded, probably small simulation count.
             self.mcts.cfg.expansion_strategy.expand(self.mcts.root.env, self.mcts.root)

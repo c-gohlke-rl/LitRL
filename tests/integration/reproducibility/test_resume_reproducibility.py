@@ -1,0 +1,101 @@
+from pathlib import Path
+from typing import Any
+
+import pytest
+import torch
+from lightning import Trainer
+
+from litrl.common.config import ConfigId, get_config
+from litrl.common.huggingface import HuggingfaceCallback
+from litrl.common.logger import LitRLLogger
+from litrl.model.base_module import LitRLModule
+from litrl.model.make import make_model
+from litrl.model.sac.model import Sac
+
+STEPS_PER_EPOCH = 20
+SAC_OVERRIDES = [
+    "model.cfg.warm_start_steps=50",
+    "model.cfg.buffer.batch_size=16",
+    "model.cfg.buffer.max_size=1000",
+    "model.cfg.val_episodes=2",
+    "model.cfg.epsilon=0.5",
+]
+RUNS = [
+    pytest.param(ConfigId.SAC_CARTPOLE, SAC_OVERRIDES, id="sac"),
+    pytest.param(ConfigId.MASAC_CONNECT_FOUR, [*SAC_OVERRIDES, "env.val_opponent.simulations=10"], id="masac"),
+    pytest.param(
+        ConfigId.ALPHAGO_CONNECT_FOUR,
+        [
+            "model.cfg.warm_start_steps=20",
+            "model.cfg.buffer.batch_size=4",
+            "model.cfg.buffer.max_size=100",
+            "model.cfg.val_episodes=2",
+        ],
+        id="alphago",
+    ),
+]
+
+
+def fit(model: LitRLModule[Any], tmp_path: Path, max_epochs: int, ckpt_path: str | None = None) -> str:
+    """Train up to `max_epochs`, from the checkpoint if there is one, and return the path of the best checkpoint."""
+    callback = HuggingfaceCallback(upload_model=False, upload_dataset=False, local_path=tmp_path)
+    trainer = Trainer(
+        callbacks=[callback],
+        logger=LitRLLogger(save_dir=str(tmp_path.joinpath("mlruns"))),
+        accelerator="cpu",
+        max_epochs=max_epochs,
+        limit_train_batches=STEPS_PER_EPOCH,
+        num_sanity_val_steps=0,
+        enable_progress_bar=False,
+    )
+    trainer.fit(model, ckpt_path=ckpt_path, weights_only=False)
+    return callback.best_model_path
+
+
+@pytest.mark.parametrize(("config_id", "overrides"), RUNS)
+def test_resumed_run_ends_with_the_weights_of_an_uninterrupted_run(
+    config_id: ConfigId,
+    overrides: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("HF_DATASET_REPO", raising=False)
+    cfg = get_config(config_id, overrides=overrides)
+    uninterrupted = make_model(cfg)
+    fit(uninterrupted, tmp_path.joinpath("uninterrupted"), max_epochs=2)
+
+    first = make_model(cfg)
+    checkpoint = fit(first, tmp_path.joinpath("first"), max_epochs=1)
+    resumed = make_model(cfg)
+    if isinstance(first, Sac) and isinstance(resumed, Sac):
+        # A checkpoint does not hold the training episode in progress: the test hands it over.
+        resumed.env, resumed.obs, resumed.mask = first.env, first.obs, first.mask
+    fit(resumed, tmp_path.joinpath("resumed"), max_epochs=2, ckpt_path=checkpoint)
+
+    weights = uninterrupted.state_dict()
+    assert resumed.state_dict().keys() == weights.keys()
+    for name, value in resumed.state_dict().items():
+        assert torch.equal(value, weights[name]), name
+    assert resumed.trainer.callback_metrics == uninterrupted.trainer.callback_metrics
+
+
+@pytest.mark.parametrize(("config_id", "overrides"), RUNS)
+def test_resumed_run_continues_its_random_streams(
+    config_id: ConfigId,
+    overrides: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("HF_DATASET_REPO", raising=False)
+    cfg = get_config(config_id, overrides=overrides)
+    first = make_model(cfg)
+    checkpoint = torch.load(fit(first, tmp_path, max_epochs=1), weights_only=False)
+    # Nothing draws between the checkpoint of the last epoch and the end of the run.
+    expected_draws = [generator.random() for generator in first._generators()]
+    expected_torch_draw = torch.rand(4)
+
+    resumed = make_model(cfg)
+    resumed.on_load_checkpoint(checkpoint)
+
+    assert [generator.random() for generator in resumed._generators()] == expected_draws
+    assert torch.equal(torch.rand(4), expected_torch_draw)

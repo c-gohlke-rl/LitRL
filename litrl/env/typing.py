@@ -51,10 +51,6 @@ class MaskedObs(TypedDict, Generic[ObsType, MaskType]):
     action_mask: MaskType  # NDArray[Shape[MaskShape], Int64]
 
 
-class MaskedInfo(TypedDict, Generic[MaskType]):
-    action_mask: MaskType  # NDArray[MaskShape, Int64]
-
-
 @runtime_checkable
 class SingleAgentEnv(Protocol, Generic[ObsType_co, ActType]):
     """Gym environments interface.

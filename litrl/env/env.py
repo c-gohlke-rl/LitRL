@@ -12,6 +12,7 @@ from dateutil import tz
 from litrl.env.typing import ActType, MultiAgentEnv, ObsType
 
 if TYPE_CHECKING:
+    import numpy as np
     from gymnasium.spaces import Space
 
 
@@ -102,6 +103,10 @@ class Env(gym.Env[ObsType, ActType]):
     def render(self) -> Any:
         return self.env.render()
 
+    def generators(self) -> list[np.random.Generator]:
+        """Return the random streams the env draws from, in a fixed order."""
+        return [self.np_random, self.action_space.np_random]
+
     def close(self) -> None:
         if self.recording:
             self.stop_recording()
@@ -143,3 +148,6 @@ class GymEnv(Env[ObsType, ActType]):
 
     def _step(self, action: ActType) -> tuple[ObsType, SupportsFloat, bool, bool, dict[str, Any]]:
         return self.env.step(action)
+
+    def generators(self) -> list[np.random.Generator]:
+        return [*super().generators(), self.env.np_random]

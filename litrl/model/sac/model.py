@@ -172,8 +172,9 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         self.env_cfg = env_cfg
         self.save_hyperparameters()
         # The opponents draw from their own streams, apart from the two that `seed_all` gives the envs.
-        self.env = make_env(env_cfg, val=False, opponent_seed=cfg.seed + 2)
-        self.val_env = make_env(env_cfg, val=True, opponent_seed=cfg.seed + 3)
+        self.opponent_generators = [np.random.default_rng(cfg.seed + 2), np.random.default_rng(cfg.seed + 3)]
+        self.env = make_env(env_cfg, val=False, opponent_np_random=self.opponent_generators[0])
+        self.val_env = make_env(env_cfg, val=True, opponent_np_random=self.opponent_generators[1])
         if not isinstance(self.env.action_space, Discrete):
             raise TypeError
         # A discrete policy's entropy lies in [0, log(n_actions)]: aim for a fraction of that maximum.
@@ -219,6 +220,9 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
             for name, value in checkpoint[TRAIN_REWARD]["states"].items():
                 setattr(self.train_reward_metric, name, value)
             self.train_reward_metric._num_vals_seen = checkpoint[TRAIN_REWARD]["num_vals_seen"]  # noqa: SLF001
+
+    def _generators(self) -> list[np.random.Generator]:
+        return [self.np_random, *super()._generators()]
 
     def seed_all(self) -> None:
         self.np_random = np.random.default_rng(self.cfg.seed)

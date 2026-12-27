@@ -3,7 +3,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, cast
 
 import gymnasium as gym
-import numpy as np
 from gymnasium.wrappers import FrameStackObservation, GrayscaleObservation, ResizeObservation
 from loguru import logger
 
@@ -19,6 +18,8 @@ from litrl.env.unit_commitment import UnitCommitment
 from litrl.schema.agent import OpponentAgent
 
 if TYPE_CHECKING:
+    import numpy as np
+
     from litrl.schema.agent import OpponentSchema
     from litrl.schema.env import EnvSchema
 
@@ -70,26 +71,27 @@ def make(
     return GymEnv(env, video_each_n_episodes)
 
 
-def make_opponent(cfg: OpponentSchema, seed: int) -> Agent[Any, Any]:
+def make_opponent(cfg: OpponentSchema, np_random: np.random.Generator) -> Agent[Any, Any]:
+    """Build the opponent of the config; its moves or its rollouts draw from `np_random`."""
     match cfg.agent:
         case OpponentAgent.RANDOM:
-            return RandomMultiAgent(np.random.default_rng(seed))
+            return RandomMultiAgent(np_random)
         case OpponentAgent.MCTS:
             return MCTSAgent(
                 MCTSConfig(
                     simulations=cfg.simulations,
-                    evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(seed))),
+                    evaluation_strategy=VanillaRollout(RandomMultiAgent(np_random)),
                 ),
             )
 
 
-def make_env(cfg: EnvSchema, *, val: bool, opponent_seed: int) -> SingleAgentEnv[Any, Any]:
+def make_env(cfg: EnvSchema, *, val: bool, opponent_np_random: np.random.Generator) -> SingleAgentEnv[Any, Any]:
     """Create the env to train on, or the one to validate on."""
     opponent = cfg.val_opponent if val else cfg.opponent
     env = make(
         cfg.id,
         val=val,
-        opponent=None if opponent is None else make_opponent(opponent, opponent_seed),
+        opponent=None if opponent is None else make_opponent(opponent, opponent_np_random),
         render_each_n_episodes=cfg.render_each_n_episodes,
     )
     return cast(SingleAgentEnv[Any, Any], env)
