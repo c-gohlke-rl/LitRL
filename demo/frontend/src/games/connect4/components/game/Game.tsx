@@ -323,7 +323,7 @@ const Game = () => {
 
   useEffect(() => {
     observe().then((state) => {
-      if (state !== null && !unmounted.current) {
+      if (state !== null) {
         applyState(state);
       }
     });
