@@ -23,6 +23,9 @@ if TYPE_CHECKING:
     from litrl.schema.agent import OpponentSchema
     from litrl.schema.env import EnvSchema
 
+ATARI_CONSOLE_FPS = 60
+ATARI_FRAME_SKIP = 4  # console frames played per step, of which the last is rendered
+
 
 def make_multiagent(**kwargs: Any) -> ConnectFour:
     return ConnectFour(**kwargs)
@@ -55,7 +58,7 @@ def make(
 
             env = gym.make(env_id.value, render_mode=render_mode, **kwargs)
             env = atari_wrappers.NoopResetEnv(env, noop_max=30)
-            env = atari_wrappers.MaxAndSkipEnv(env, skip=4)
+            env = atari_wrappers.MaxAndSkipEnv(env, skip=ATARI_FRAME_SKIP)
             env = atari_wrappers.EpisodicLifeEnv(env)
             if "FIRE" in env.unwrapped.get_action_meanings():  # type: ignore[attr-defined]
                 env = atari_wrappers.FireResetEnv(env)
@@ -63,8 +66,7 @@ def make(
             env = ResizeObservation(env, (84, 84))
             env = GrayscaleObservation(env)
             env = FrameStackObservation(env, stack_size=4)
-            # The console draws 60 frames a second and a step plays 4 of them, of which the last is rendered.
-            env.metadata = {**env.metadata, "render_fps": 15}
+            env.metadata = {**env.metadata, "render_fps": ATARI_CONSOLE_FPS // ATARI_FRAME_SKIP}
         case GymId.LUNAR_LANDER:
             # Gymnasium 1.x only ships v3; "LunarLander-v2" stays as the LitRL id (configs, model repo paths).
             env = gym.make(id="LunarLander-v3", render_mode=render_mode, **kwargs)
