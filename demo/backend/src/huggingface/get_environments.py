@@ -6,12 +6,13 @@ if TYPE_CHECKING:
     from huggingface_hub import HfApi
 import os
 
+from litrl.common.huggingface import DEFAULT_MODEL_REPO
 from src.constants import ENV_RESULTS_FILE_DEPTH, MODEL_REPO_TYPE
 
 
 def get_environments(hf_api: HfApi) -> list[str]:
     environments: list[str] = []
-    files = hf_api.list_repo_files(os.environ["HF_MODEL_REPO"], repo_type=MODEL_REPO_TYPE)
+    files = hf_api.list_repo_files(os.environ.get("HF_MODEL_REPO", DEFAULT_MODEL_REPO), repo_type=MODEL_REPO_TYPE)
     for file in files:
         vals = file.split("/")
         # e.g. ['models', 'CartPole-v1', 'results.yaml']
