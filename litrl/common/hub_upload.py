@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -39,7 +40,6 @@ class TrainingRun:
     run_id: str
     model_identifier: str
     log_dir: Path
-    tempdir: Path
     mp4_dir: Path | None
     buffer: Any
 
@@ -54,6 +54,7 @@ class RunUploader:
         self.model_operations: list[CommitOperationAdd] = []
         self.dataset_operations: list[CommitOperationAdd] = []
         self.hf_api = HfApi(token=os.environ.get("HUGGINGFACE_TOKEN"))
+        self.staging_dir: Path  # where the files to commit are written, for the time of an upload
         env_identifier = run.env_cfg.id.value
         self.hf_env_dir = f"models/{env_identifier}"
         self.hf_model_dir = f"{self.hf_env_dir}/{run.model_identifier}"
@@ -68,6 +69,11 @@ class RunUploader:
             self.hf_api.create_repo(repo_id, repo_type=repo_type)
 
     def upload(self, best_model_path: str, best_model_score: float) -> None:
+        with tempfile.TemporaryDirectory() as staging_dir:
+            self.staging_dir = Path(staging_dir)
+            self._upload(best_model_path, best_model_score)
+
+    def _upload(self, best_model_path: str, best_model_score: float) -> None:
         if self.upload_model:
             # The results files below are read from the repository, so it has to exist first.
             self.ensure_repo(os.environ["HF_MODEL_REPO"], MODEL_REPO_TYPE)
@@ -126,7 +132,7 @@ class RunUploader:
             return yaml.safe_load(file)  # type: ignore[no-any-return]
 
     def _add_results(self, results: dict[str, float], hf_results_path: str, local_name: str) -> None:
-        local_path = self.run.tempdir.joinpath(local_name)
+        local_path = self.staging_dir.joinpath(local_name)
         with local_path.open("w") as file:
             # Runs stay in upload order: on equal scores the one listed last is the best.
             yaml.dump(results, file, sort_keys=False)
@@ -171,7 +177,7 @@ class RunUploader:
             return
         # A validation that plays several pairings records one video each; the first by name stands for the run.
         video = videos[0]
-        gif = self.run.tempdir.joinpath(RUN_GIF)
+        gif = self.staging_dir.joinpath(RUN_GIF)
         fps = iio.immeta(video, plugin="FFMPEG")["fps"]
         iio.imwrite(gif, iio.imread(video, plugin="FFMPEG"), plugin="pillow", duration=1000 / fps, loop=0)
         self.model_operations += [
@@ -187,7 +193,7 @@ class RunUploader:
             return
         # The checkpoint is this run's own; it holds the pickled config next to the weights.
         checkpoint = torch.load(best_model_path, map_location="cpu", weights_only=False)  # nosec B614
-        published_path = self.run.tempdir.joinpath("model.pt")
+        published_path = self.staging_dir.joinpath("model.pt")
         torch.save({key: checkpoint[key] for key in PUBLISHED_KEYS}, published_path)
         self.model_operations.append(
             CommitOperationAdd(
@@ -198,7 +204,7 @@ class RunUploader:
 
     def add_config(self) -> None:
         hf_config_path = f"{self.hf_model_run_dir}/model_config.yaml"
-        temp_config_path = self.run.tempdir.joinpath("model_config.yaml")
+        temp_config_path = self.staging_dir.joinpath("model_config.yaml")
 
         with temp_config_path.open(mode="w", encoding="utf-8") as file:
             # Plain data, so that reading it back needs no Python objects from the yaml loader.
@@ -212,7 +218,7 @@ class RunUploader:
         )
 
     def add_env_config(self) -> None:
-        temp_config_path = self.run.tempdir.joinpath("env_config.yaml")
+        temp_config_path = self.staging_dir.joinpath("env_config.yaml")
         with temp_config_path.open(mode="w", encoding="utf-8") as file:
             yaml.safe_dump(RootModel(self.run.env_cfg).model_dump(mode="json"), file)
         self.model_operations.append(
@@ -224,7 +230,7 @@ class RunUploader:
 
     def add_readme(self) -> None:
         hf_readme_path = f"{self.hf_model_run_dir}/README.md"
-        temp_readme_path = self.run.tempdir.joinpath("README.md")
+        temp_readme_path = self.staging_dir.joinpath("README.md")
 
         self.write_readme_metadata(readme_path=temp_readme_path)
         self.model_operations.append(
@@ -266,7 +272,7 @@ class RunUploader:
     def add_dataset(self) -> None:
         if self.run.buffer is None:
             return
-        dataset_path = self.run.tempdir.joinpath("buffer.pt")
+        dataset_path = self.staging_dir.joinpath("buffer.pt")
         torch.save(obj=self.run.buffer.state_dict(), f=dataset_path)
         hf_dataset_path = f"{self.hf_data_dir}/buffer.pt"
         logger.info(f"uploading dataset to huggingface at {hf_dataset_path}")

@@ -92,6 +92,10 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         val_env = cast("Env[Any, Any]", self.val_env)
         return [*val_env.generators(), *self.opponent_generators]
 
+    def teardown(self, stage: str) -> None:
+        self.val_env.close()
+        super().teardown(stage)
+
     def configure_optimizers(self) -> OptimizerLRScheduler:
         return (
             torch.optim.Adam(self.actor.parameters(), lr=self.cfg.lr),

@@ -63,6 +63,7 @@ def test_published_masac_run_loads_with_its_checkpoint_weights(tmp_path: Path, m
         enable_progress_bar=False,
     )
     trainer.fit(masac())
+    callback.uploader.staging_dir = tmp_path
     callback.uploader.add_checkpoint(callback.best_model_path)
     callback.uploader.add_config()
     callback.uploader.add_env_config()

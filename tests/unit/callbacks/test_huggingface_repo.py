@@ -32,7 +32,6 @@ def uploader(*, upload: bool = True) -> RunUploader:
         run_id="some-run",
         model_identifier="SomeModel",
         log_dir=Path("mlruns"),
-        tempdir=Path("temp"),
         mp4_dir=None,
         buffer=None,
     )
@@ -109,7 +108,7 @@ def test_model_repo_exists_before_results_are_read(monkeypatch: pytest.MonkeyPat
 def test_best_epoch_video_is_published_under_the_fixed_name(tmp_path: Path) -> None:
     run_uploader = uploader()
     run_uploader.run.mp4_dir = tmp_path
-    run_uploader.run.tempdir = tmp_path
+    run_uploader.staging_dir = tmp_path
     # Each frame has its own shade: a gif merges consecutive frames that are identical.
     shades = np.arange(VIDEO_FRAMES, dtype=np.uint8) * 50
     frames = np.broadcast_to(shades[:, None, None, None], (VIDEO_FRAMES, 32, 48, 3))
