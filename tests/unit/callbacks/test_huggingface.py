@@ -83,7 +83,10 @@ class TestHuggingfaceCallback:
         self,
         post_training_huggingface_callback: HuggingfaceCallback,
         tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        pytestconfig: pytest.Config,
     ) -> None:
+        monkeypatch.chdir(pytestconfig.rootpath)  # the model card carries the commit of the working directory
         readme_path = tmp_path.joinpath("README.md")
         post_training_huggingface_callback.uploader.write_readme_metadata(readme_path)
         run_info = litrl_run_info(readme_path)

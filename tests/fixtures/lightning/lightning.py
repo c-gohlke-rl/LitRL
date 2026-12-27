@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-import uuid
 from typing import TYPE_CHECKING, Generator
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-import pyrootutils
 import pytest
 from lightning.pytorch import Trainer
 from lightning.pytorch.loggers import CSVLogger
@@ -18,9 +16,8 @@ from tests.fixtures.lightning.boring import BoringValRewardLoggingActor
 
 
 @pytest.fixture(scope="class")
-def local_path() -> Path:
-    root = pyrootutils.find_root()
-    return root.joinpath("temp", "tests", str(uuid.uuid4()))  # type: ignore[no-any-return]
+def local_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return tmp_path_factory.mktemp("lightning")
 
 
 @pytest.fixture(scope="class")
