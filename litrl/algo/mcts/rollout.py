@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, Iterator
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from litrl.algo.mcts.typing import MctsActionType
+    from litrl.common.agent import Agent
     from litrl.env.typing import MultiAgentEnv
-from litrl.common.agent import Agent
 
 
 class EvaluationStrategy(ABC):
@@ -33,13 +33,3 @@ class VanillaRollout(EvaluationStrategy):
         if env.unwrapped.agent_selection != as_player:
             reward = -reward
         return reward
-
-
-class HardcodedRolloutAgent(Agent[Any, Any]):
-    def __init__(self, actions: Iterator[int]) -> None:
-        super().__init__()
-        self.actions = actions
-
-    def get_action(self, env: MultiAgentEnv[Any, Any, Any]) -> int:
-        del env
-        return next(self.actions)
