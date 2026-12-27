@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from pydantic import ValidationError
 
 from litrl.algo.unit_commitment.agent import MILPAgent
 from litrl.algo.unit_commitment.figure import network_figure
@@ -84,6 +85,11 @@ def test_minimum_times_hold_within_the_plan() -> None:
     results = UnitCommitmentMILP.optimize(two_generators(demand=[100, 0, 100], hours_since_switch=[3, -1]))
 
     assert results.commitment[:, 0].tolist() == [True, True, True]
+
+
+def test_network_rejects_a_capacity_that_does_not_match_the_buses() -> None:
+    with pytest.raises(ValidationError, match="one row and one column per entry of 'demand_share'"):
+        Network(demand_share=np.array([0.0, 1.0, 0.0]), capacity=np.array([[0.0, 60.0], [60.0, 0.0]]))
 
 
 def test_line_at_capacity_moves_production_behind_it() -> None:

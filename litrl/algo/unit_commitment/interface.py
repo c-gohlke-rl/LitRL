@@ -4,6 +4,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
+import numpy.typing as npt
+from pydantic import ConfigDict, model_validator
+from pydantic.dataclasses import dataclass as pydantic_dataclass
 
 from litrl.env.unit_commitment import (
     HORIZON,
@@ -18,14 +21,13 @@ from litrl.env.unit_commitment import (
 )
 
 if TYPE_CHECKING:
-    import numpy.typing as npt
     from typing_extensions import Self
 
     from litrl.algo.unit_commitment.objective import Costs
     from litrl.env.unit_commitment import UnitCommitment
 
 
-@dataclass(frozen=True)
+@pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid", arbitrary_types_allowed=True))
 class Network:
     """The buses the generators and the demand sit at, and how much power the lines carry between them.
 
@@ -35,6 +37,16 @@ class Network:
 
     demand_share: npt.NDArray[np.float64]  # one entry per bus, the part of the demand at the bus
     capacity: npt.NDArray[np.float64]  # (buses, buses), MW the row bus can send to the column bus
+
+    @model_validator(mode="after")
+    def validate_shapes(self) -> Self:
+        if self.demand_share.ndim != 1 or self.capacity.shape != (self.n_buses, self.n_buses):
+            msg = (
+                f"'capacity' needs one row and one column per entry of 'demand_share', "
+                f"got shapes {self.capacity.shape} and {self.demand_share.shape}"
+            )
+            raise ValueError(msg)
+        return self
 
     @property
     def n_buses(self) -> int:
