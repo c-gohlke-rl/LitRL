@@ -27,3 +27,8 @@ def test_logger_different_path(path_fixture: str, request: pytest.FixtureRequest
     )
     model = BoringModel()
     trainer.fit(model)
+
+
+def test_a_store_uri_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="not a URI"):
+        LitRLLogger(save_dir=tmp_path.as_uri())
