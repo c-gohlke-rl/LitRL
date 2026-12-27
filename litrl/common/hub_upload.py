@@ -72,6 +72,8 @@ class RunUploader:
     def upload(self, best_model_path: str, best_model_score: float) -> None:
         with tempfile.TemporaryDirectory() as staging_dir:
             self.staging_dir = Path(staging_dir)
+            self.model_operations = []
+            self.dataset_operations = []
             self._upload(best_model_path, best_model_score)
 
     def _upload(self, best_model_path: str, best_model_score: float) -> None:
@@ -85,13 +87,14 @@ class RunUploader:
             self.add_config()
             self.add_env_config()
             self.add_video(best_model_path)
-            self.add_logs()
             self.hf_api.create_commit(
                 repo_id=os.environ["HF_MODEL_REPO"],
                 repo_type=MODEL_REPO_TYPE,
                 operations=self.model_operations,
                 commit_message="Upload new model run",
             )
+            # The logs are a commit of their own, made once the model they belong to is on the Hub.
+            self.add_logs()
 
         if self.upload_dataset:
             self.ensure_repo(os.environ["HF_DATASET_REPO"], DATASET_REPO_TYPE)
