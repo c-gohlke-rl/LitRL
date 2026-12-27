@@ -92,3 +92,23 @@ def test_resumed_masac_run_keeps_its_running_training_reward(tmp_path: Path) -> 
 
     assert resumed.train_reward_metric._num_vals_seen == episodes_seen
     assert resumed.train_reward_metric.compute() == first.train_reward_metric.compute()
+
+
+def test_resumed_masac_run_continues_its_opponents_random_stream() -> None:
+    cfg = get_config(ConfigId.MASAC_CONNECT_FOUR, overrides=OVERRIDES)
+    first = make_model(cfg)
+    assert isinstance(first, MaSac)
+    first.update_actor(first.env)
+    opponent = first.get_opponent(first.env)
+    board = first.env.env
+    for _ in range(3):
+        opponent.get_action(board)
+    checkpoint: dict[str, Any] = {}
+    first.on_save_checkpoint(checkpoint)
+
+    resumed = make_model(cfg)
+    assert isinstance(resumed, MaSac)
+    resumed.on_load_checkpoint(checkpoint)
+
+    resumed_opponent = resumed.get_opponent(resumed.env)
+    assert [resumed_opponent.get_action(board) for _ in range(20)] == [opponent.get_action(board) for _ in range(20)]
