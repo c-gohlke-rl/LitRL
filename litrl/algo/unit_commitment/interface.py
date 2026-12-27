@@ -100,5 +100,8 @@ class Results:
     lost_load: npt.NDArray[np.float64]  # MW: (hours,), or (hours, buses) with a network
     # (hours, buses, buses), MW the row bus sends to the column bus, net of what comes back; None without a network
     line_flow: npt.NDArray[np.float64] | None
+    # $/MWh, what one more MW demanded costs while the generators stay on or off as planned: (hours,), or
+    # (hours, buses) with a network
+    marginal_cost: npt.NDArray[np.float64]
     costs: Costs
     objective_value: float  # $

@@ -4,13 +4,13 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import plotly.graph_objects as go
+from plotly.colors import sample_colorscale
 
 if TYPE_CHECKING:
     from litrl.algo.unit_commitment.interface import Results, UnitCommitmentInput
 
-BUS_COLOR = "#257de0"
-LINE_COLOR = "#9c9c9c"
-FULL_LINE_COLOR = "#dc3c3d"
+BUS_COLOR = "#191919"
+LOADING_COLORS = [[0.0, "#b6d5f8"], [0.5, "#338ced"], [1.0, "#0e3d7e"]]  # from an empty line to a full one
 TEXT_COLOR = "#191919"
 FIGURE_WIDTH = 640
 FIGURE_HEIGHT = 520
@@ -18,7 +18,11 @@ LABEL_DISTANCE = 1.45  # of a bus label from the centre, where the buses sit at 
 
 
 def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results, hour: int) -> go.Figure:
-    """Draw the network in one hour of the plan: what each bus produces, demands and loses, and what the lines carry."""
+    """Draw the network in one hour of the plan.
+
+    Each bus shows what it produces, demands and loses and what one more MW costs there. Each line shows what it
+    carries, coloured by how full it is.
+    """
     network = unit_commitment_input.network
     if network is None or results.line_flow is None:
         msg = "The plan has no network to draw"
@@ -36,7 +40,7 @@ def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results,
             continue
         flow = results.line_flow[hour, sender, receiver]
         full = bool(np.isclose(flow, capacity))
-        color = FULL_LINE_COLOR if full else LINE_COLOR
+        color = sample_colorscale(LOADING_COLORS, [float(np.clip(flow / capacity, 0, 1))])[0]
         figure.add_scatter(
             x=x[[sender, receiver]],
             y=y[[sender, receiver]],
@@ -65,7 +69,7 @@ def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results,
         figure.add_annotation(
             x=(x[sender] + x[receiver]) / 2,
             y=(y[sender] + y[receiver]) / 2,
-            text=f"{flow:.0f} / {capacity:.0f} MW" + (" (full)" if full else ""),
+            text=f"{flow:.0f} / {capacity:.0f} MW",
             showarrow=False,
             bgcolor="white",
             font={"color": TEXT_COLOR},
@@ -77,10 +81,26 @@ def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results,
         marker={"color": BUS_COLOR, "size": 22, "line": {"color": "white", "width": 2}},
         hoverinfo="skip",
     )
+    # A trace without points, for the colour bar of the lines.
+    figure.add_scatter(
+        x=[None],
+        y=[None],
+        mode="markers",
+        marker={
+            "color": [0, 1],
+            "cmin": 0,
+            "cmax": 1,
+            "colorscale": LOADING_COLORS,
+            "showscale": True,
+            "colorbar": {"title": {"text": "Line loading"}, "tickformat": ".0%", "thickness": 14, "len": 0.6},
+        },
+        hoverinfo="skip",
+    )
     for bus in range(network.n_buses):
         lines = [f"<b>Bus {bus}</b>", f"produces {produced[bus]:.0f} MW", f"demands {demand[bus]:.0f} MW"]
         if not np.isclose(lost_load[bus], 0):
             lines.append(f"loses {lost_load[bus]:.0f} MW")
+        lines.append(f"marginal cost {results.marginal_cost[hour, bus]:.0f} $/MWh")
         figure.add_annotation(
             x=LABEL_DISTANCE * x[bus],
             y=LABEL_DISTANCE * y[bus],

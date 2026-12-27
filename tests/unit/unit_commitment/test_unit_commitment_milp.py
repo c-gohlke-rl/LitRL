@@ -42,6 +42,9 @@ def test_plan_serves_the_demand_at_the_lowest_cost() -> None:
     assert results.costs.fuel.value == pytest.approx(np.array([[1100, 0], [1100, 1020], [600, 0]]))
     assert results.costs.startup.value == pytest.approx(np.array([[1000, 0], [0, 30], [0, 0]]))
     assert results.costs.lost_load.value == pytest.approx(np.zeros(3))
+    # In the second hour one more MW comes from the expensive generator; in the third the cheap one already
+    # produces more than is demanded.
+    assert results.marginal_cost[1:] == pytest.approx(np.array([50, 0]))
     assert results.objective_value == pytest.approx(4850)
 
 
@@ -91,6 +94,8 @@ def test_line_at_capacity_moves_production_behind_it() -> None:
     assert results.output == pytest.approx(np.array([[60, 40]]))
     assert results.line_flow == pytest.approx(np.array([[[0, 60], [-60, 0]]]))
     assert results.lost_load == pytest.approx(np.zeros((1, 2)))
+    # Behind the full line, one more MW comes from the expensive generator.
+    assert results.marginal_cost == pytest.approx(np.array([[10, 50]]))
     assert results.objective_value == pytest.approx((1000 + 100 + 60 * 10) + (30 + 20 + 40 * 50))
 
 
@@ -119,9 +124,10 @@ def test_load_behind_a_full_line_is_lost() -> None:
 
     assert results.lost_load == pytest.approx(np.array([[0, 40]]))
     assert results.costs.lost_load.value == pytest.approx(np.array([[0, 40_000]]))
+    assert results.marginal_cost == pytest.approx(np.array([[10, 1000]]))
 
 
-def test_network_figure_labels_the_buses_and_the_full_line() -> None:
+def test_network_figure_labels_the_buses_and_the_line() -> None:
     network = Network(
         generator_bus=np.array([0, 0]),
         demand_share=np.array([0.0, 1.0]),
@@ -134,9 +140,9 @@ def test_network_figure_labels_the_buses_and_the_full_line() -> None:
 
     texts = [annotation.text for annotation in figure.layout.annotations if annotation.text]
     assert texts == [
-        "60 / 60 MW (full)",
-        "<b>Bus 0</b><br>produces 60 MW<br>demands 0 MW",
-        "<b>Bus 1</b><br>produces 0 MW<br>demands 100 MW<br>loses 40 MW",
+        "60 / 60 MW",
+        "<b>Bus 0</b><br>produces 60 MW<br>demands 0 MW<br>marginal cost 10 $/MWh",
+        "<b>Bus 1</b><br>produces 0 MW<br>demands 100 MW<br>loses 40 MW<br>marginal cost 1000 $/MWh",
     ]
     assert figure.layout.title.text == "Hour 0"
 

@@ -113,8 +113,30 @@ class UnitCommitmentMILP:
         return constraints
 
     @classmethod
+    def _marginal_cost(
+        cls: type[Self],
+        plan: Variables,
+        unit_commitment_input: UnitCommitmentInput,
+    ) -> npt.NDArray[np.float64]:
+        """Price the demand in the linear program that is left once the generators are on or off as in `plan`."""
+        variables = Variables.from_unit_commitment_input(unit_commitment_input, boolean=False)
+        constraints = cls._get_constraints(variables, unit_commitment_input)
+        as_planned = [
+            variables.commitment == np.round(plan.commitment.value),
+            variables.startup == np.round(plan.startup.value),
+            variables.shutdown == np.round(plan.shutdown.value),
+        ]
+        costs = Costs.from_variables(variables, unit_commitment_input)
+        cp.Problem(costs.minimize(), constraints=[*constraints.values(), *as_planned]).solve(solver=cp.HIGHS)
+        marginal_cost: npt.NDArray[np.float64] = constraints["lost_load"].dual_value
+        if "lost_load_within_demand" in constraints:
+            # One more MW demanded can also be lost, which the limit on the lost load prices separately.
+            marginal_cost = marginal_cost - constraints["lost_load_within_demand"].dual_value
+        return marginal_cost
+
+    @classmethod
     def optimize(cls: type[Self], unit_commitment_input: UnitCommitmentInput) -> Results:
-        variables = Variables.from_unit_commitment_input(unit_commitment_input)
+        variables = Variables.from_unit_commitment_input(unit_commitment_input, boolean=True)
         constraints = cls._get_constraints(variables, unit_commitment_input)
         costs = Costs.from_variables(variables, unit_commitment_input)
         problem = cp.Problem(costs.minimize(), constraints=list(constraints.values()))
@@ -125,6 +147,7 @@ class UnitCommitmentMILP:
             output=variables.output.value,
             lost_load=variables.lost_load.value,
             line_flow=None if unit_commitment_input.network is None else line_flow - line_flow.transpose(0, 2, 1),
+            marginal_cost=cls._marginal_cost(variables, unit_commitment_input),
             costs=costs,
             objective_value=objective_value,
         )

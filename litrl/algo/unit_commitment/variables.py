@@ -21,13 +21,19 @@ class Variables:
     line_flow: cp.Variable  # MW the row bus sends to the column bus; only a network constrains it
 
     @classmethod
-    def from_unit_commitment_input(cls: type[Self], unit_commitment_input: UnitCommitmentInput) -> Self:
+    def from_unit_commitment_input(
+        cls: type[Self],
+        unit_commitment_input: UnitCommitmentInput,
+        *,
+        boolean: bool,
+    ) -> Self:
+        """Make the variables of the plan. With `boolean` off, the on/off variables take any value."""
         shape = (unit_commitment_input.horizon, unit_commitment_input.n_generators)
         bus_shape = (unit_commitment_input.horizon, unit_commitment_input.n_buses)
         return cls(
-            commitment=cp.Variable(shape, boolean=True, name="commitment"),
-            startup=cp.Variable(shape, boolean=True, name="startup"),
-            shutdown=cp.Variable(shape, boolean=True, name="shutdown"),
+            commitment=cp.Variable(shape, boolean=boolean, name="commitment"),
+            startup=cp.Variable(shape, boolean=boolean, name="startup"),
+            shutdown=cp.Variable(shape, boolean=boolean, name="shutdown"),
             output=cp.Variable(shape, nonneg=True, name="output"),
             lost_load=cp.Variable(
                 unit_commitment_input.horizon if unit_commitment_input.network is None else bus_shape,
