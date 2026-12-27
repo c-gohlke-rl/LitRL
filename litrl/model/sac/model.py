@@ -50,6 +50,14 @@ COPYABLE_ENVS = (GymId.CARTPOLE, PettingZooId.CONNECT_FOUR)
 
 
 ModelSchemaType = TypeVar("ModelSchemaType", bound=SacConfigSchema[EnvType])
+MAX_PIXEL = 255
+
+
+class PixelScale(nn.Module):
+    """Turn frames of byte pixels into floats in [0, 1]."""
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return x.float() / MAX_PIXEL
 
 
 def init_module(
@@ -78,6 +86,7 @@ def init_module(
         with torch.inference_mode():
             output_dim = conv(torch.zeros(1, *observation_shape)).shape[1]
         layers = [
+            PixelScale(),
             conv,
             nn.ReLU(),
             nn.Linear(output_dim, hidden_size),
@@ -429,7 +438,8 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
 
     def process_obs(self, obs: ObsType) -> ProcessedObsType:
         if self.cfg.network is NetworkType.CNN:  # stacked frames of pixel values, e.g. breakout
-            return torch.tensor(obs, dtype=torch.float32).unsqueeze(0) / 255
+            # Kept as bytes for the replay buffer, a quarter of their size as floats; the network scales them.
+            return torch.tensor(obs, dtype=torch.uint8).unsqueeze(0)
         return process_obs(obs)
 
     def polyak_update(
