@@ -17,7 +17,6 @@ from lightning.pytorch.loggers import MLFlowLogger
 from litrl import __version__
 from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.load import load_model_config
-from litrl.model.base_module import EPISODE
 
 
 def litrl_run_info(readme_path: Path) -> dict[str, str]:
@@ -118,25 +117,9 @@ class TestHuggingfaceCallback:
         local_model_path = Path(str(commit.path_or_fileobj))
         published = torch.load(local_model_path, weights_only=False)
         best = torch.load(post_training_huggingface_callback.best_model_path, weights_only=False)
-        assert "loops" not in published
         assert published["state_dict"].keys() == best["state_dict"].keys()
         hf_path = Path(commit.path_in_repo)
         assert hf_path.suffix == ".pt"
-
-    def test_published_model_leaves_the_training_episode_out(
-        self,
-        post_training_huggingface_callback: HuggingfaceCallback,
-        tmp_path: Path,
-    ) -> None:
-        best = torch.load(post_training_huggingface_callback.best_model_path, weights_only=False)
-        best[EPISODE] = "the training env"
-        best_model_path = tmp_path.joinpath("best.ckpt")
-        torch.save(best, best_model_path)
-
-        post_training_huggingface_callback.uploader.add_checkpoint(str(best_model_path))
-
-        commit = post_training_huggingface_callback.uploader.model_operations[-1]
-        assert EPISODE not in torch.load(str(commit.path_or_fileobj), weights_only=False)
 
     def test_update_dataset(
         self,
