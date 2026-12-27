@@ -15,8 +15,7 @@ def ucb_select_and_step(env: MultiAgentMctsEnv, node: AnyNode) -> AnyNode:
 
 
 def _opponent_select_and_step(env: MultiAgentMctsEnv, node: AnyNode) -> AnyNode:
-    _, _, terminated, truncated, _ = env.last()
-    if terminated or truncated or node.visits == 0:
+    if env.terminations[env.agent_selection] or env.truncations[env.agent_selection] or node.visits == 0:
         return node
     return ucb_select_and_step(env, node)
 
@@ -27,9 +26,8 @@ def select_and_step(env: MultiAgentMctsEnv, node: AnyNode) -> AnyNode:
 
 
 def _select_and_step(env: MultiAgentMctsEnv, node: AnyNode, root_depth: int) -> AnyNode:
-    _, _, terminated, truncated, _ = env.last()
     # stop the recursion
-    if terminated or truncated or node.n_children == 0:
+    if env.terminations[env.agent_selection] or env.truncations[env.agent_selection] or node.n_children == 0:
         return node
 
     child = ucb_select_and_step(env, node)

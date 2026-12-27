@@ -24,12 +24,11 @@ class VanillaRollout(EvaluationStrategy):
         self.rollout_agent = rollout_agent
 
     def evaluate(self, env: MultiAgentEnv[Any, Any, Any], as_player: str) -> float:
-        _, reward, terminated, truncated, _ = env.last()
-        while not (terminated or truncated):
+        while not (env.terminations[env.agent_selection] or env.truncations[env.agent_selection]):
             action = self.rollout_agent.get_action(env)
             env.step(action)
-            _, reward, terminated, truncated, _ = env.last()
 
+        reward = env._cumulative_rewards[env.agent_selection]  # noqa: SLF001
         if env.unwrapped.agent_selection != as_player:
             reward = -reward
         return reward
