@@ -1,27 +1,40 @@
+from collections.abc import Sequence
+
 import numpy as np
 import pytest
+from pydantic import ValidationError
 
 from litrl.algo.unit_commitment.agent import MILPAgent
-from litrl.algo.unit_commitment.interface import UnitCommitmentInput
+from litrl.algo.unit_commitment.figure import network_figure
+from litrl.algo.unit_commitment.interface import Network, UnitCommitmentInput
 from litrl.algo.unit_commitment.unit_commitment import UnitCommitmentMILP
 from litrl.env.make import make
 from litrl.env.typing import GymId
 from litrl.env.unit_commitment import HORIZON
 
 
-def two_generators(demand: list[float], hours_since_switch: list[int]) -> UnitCommitmentInput:
-    """Build a cheap generator that is slow to switch and an expensive one that switches every hour."""
+def two_generators(
+    demand: Sequence[float] | Sequence[Sequence[float]],
+    hours_since_switch: list[int],
+    network: Network | None = None,
+    buses_without_generator: int = 0,
+) -> UnitCommitmentInput:
+    """Build a cheap generator that is slow to switch and an expensive one that switches every hour.
+
+    Each bus without a generator comes after them.
+    """
     return UnitCommitmentInput(
         demand=np.array(demand),
-        hours_since_switch=np.array(hours_since_switch),
-        min_output=np.array([50.0, 10.0]),
-        max_output=np.array([100.0, 50.0]),
-        marginal_cost=np.array([10.0, 50.0]),
-        no_load_cost=np.array([100.0, 20.0]),
-        startup_cost=np.array([1000.0, 30.0]),
-        min_up=np.array([3, 1]),
-        min_down=np.array([2, 1]),
+        hours_since_switch=np.array(hours_since_switch + [-1] * buses_without_generator),
+        min_output=np.array([50.0, 10.0] + [0.0] * buses_without_generator),
+        max_output=np.array([100.0, 50.0] + [np.nan] * buses_without_generator),
+        marginal_cost=np.array([10.0, 50.0] + [0.0] * buses_without_generator),
+        no_load_cost=np.array([100.0, 20.0] + [0.0] * buses_without_generator),
+        startup_cost=np.array([1000.0, 30.0] + [0.0] * buses_without_generator),
+        min_up=np.array([3, 1] + [1] * buses_without_generator),
+        min_down=np.array([2, 1] + [1] * buses_without_generator),
         lost_load_cost=1000.0,
+        network=network,
     )
 
 
@@ -36,6 +49,9 @@ def test_plan_serves_the_demand_at_the_lowest_cost() -> None:
     assert results.costs.fuel.value == pytest.approx(np.array([[1100, 0], [1100, 1020], [600, 0]]))
     assert results.costs.startup.value == pytest.approx(np.array([[1000, 0], [0, 30], [0, 0]]))
     assert results.costs.lost_load.value == pytest.approx(np.zeros(3))
+    # In the second hour one more MW comes from the expensive generator; in the third the cheap one already
+    # produces more than is demanded.
+    assert results.marginal_cost[1:] == pytest.approx(np.array([50, 0]))
     assert results.objective_value == pytest.approx(4850)
 
 
@@ -71,6 +87,68 @@ def test_minimum_times_hold_within_the_plan() -> None:
     results = UnitCommitmentMILP.optimize(two_generators(demand=[100, 0, 100], hours_since_switch=[3, -1]))
 
     assert results.commitment[:, 0].tolist() == [True, True, True]
+
+
+def test_network_rejects_a_capacity_that_is_not_square() -> None:
+    with pytest.raises(ValidationError, match="one row and one column per bus"):
+        Network(capacity=np.array([[0.0, 60.0, 0.0], [60.0, 0.0, 0.0]]))
+
+
+def test_line_at_capacity_moves_production_behind_it() -> None:
+    # The cheap generator at bus 0, the expensive one and the demand at bus 1, one line of 60 MW between them.
+    network = Network(capacity=np.array([[0.0, 60.0], [60.0, 0.0]]))
+    results = UnitCommitmentMILP.optimize(
+        two_generators(demand=[[0, 100]], hours_since_switch=[-2, -1], network=network)
+    )
+
+    assert results.output == pytest.approx(np.array([[60, 40]]))
+    assert results.line_flow == pytest.approx(np.array([[[0, 60], [-60, 0]]]))
+    assert results.lost_load == pytest.approx(np.zeros((1, 2)))
+    # Behind the full line, one more MW comes from the expensive generator.
+    assert results.marginal_cost == pytest.approx(np.array([[10, 50]]))
+    assert results.objective_value == pytest.approx((1000 + 100 + 60 * 10) + (30 + 20 + 40 * 50))
+
+
+def test_power_takes_every_path_to_the_demand() -> None:
+    # The cheap generator at bus 0, the expensive one and the demand at bus 1, nothing at bus 2. The direct line
+    # carries 40 MW and the detour over bus 2 another 30 MW.
+    network = Network(capacity=np.array([[0.0, 40.0, 30.0], [40.0, 0.0, 30.0], [30.0, 30.0, 0.0]]))
+    results = UnitCommitmentMILP.optimize(
+        two_generators(demand=[[0, 90, 0]], hours_since_switch=[-2, -1], network=network, buses_without_generator=1),
+    )
+
+    assert results.output == pytest.approx(np.array([[70, 20, 0]]))
+    assert results.commitment.tolist() == [[True, True, False]]
+    assert results.line_flow == pytest.approx(np.array([[[0, 40, 30], [-40, 0, -30], [-30, 30, 0]]]))
+
+
+def test_load_behind_a_full_line_is_lost() -> None:
+    # Of the 120 MW demanded at bus 1, the line brings 60 MW and the generator there produces its 50 MW.
+    network = Network(capacity=np.array([[0.0, 60.0], [60.0, 0.0]]))
+    results = UnitCommitmentMILP.optimize(
+        two_generators(demand=[[0, 120]], hours_since_switch=[-2, -1], network=network)
+    )
+
+    assert results.lost_load == pytest.approx(np.array([[0, 10]]))
+    assert results.costs.lost_load.value == pytest.approx(np.array([[0, 10_000]]))
+    assert results.marginal_cost == pytest.approx(np.array([[10, 1000]]))
+
+
+def test_network_figure_labels_the_buses_and_the_line() -> None:
+    network = Network(capacity=np.array([[0.0, 60.0], [60.0, 0.0]]))
+    unit_commitment_input = two_generators(demand=[[0, 120]], hours_since_switch=[-2, -1], network=network)
+    results = UnitCommitmentMILP.optimize(unit_commitment_input)
+
+    figure = network_figure(unit_commitment_input, results, hour=0)
+
+    texts = [annotation.text for annotation in figure.layout.annotations if annotation.text]
+    assert texts == [
+        "60 / 60 MW",
+        "<b>Bus 0</b><br>produces 60 MW<br>demands 0 MW",
+        "<b>Bus 1</b><br>produces 50 MW<br>demands 120 MW<br>loses 10 MW",
+    ]
+    assert [list(trace.text) for trace in figure.data if trace.mode == "markers+text"] == [["10", "1000"]]
+    assert figure.layout.title.text == "Hour 0"
 
 
 def test_agent_plays_the_day_at_the_cost_of_its_first_plan() -> None:
