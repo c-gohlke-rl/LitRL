@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     import numpy.typing as npt
     from typing_extensions import Self
 
+    from litrl.algo.unit_commitment.objective import Costs
     from litrl.env.unit_commitment import UnitCommitment
 
 
@@ -73,4 +74,5 @@ class Results:
     commitment: npt.NDArray[np.bool_]  # (hours, generators), whether the generator is on
     output: npt.NDArray[np.float64]  # (hours, generators), MW
     lost_load: npt.NDArray[np.float64]  # (hours,), MW
+    costs: Costs
     objective_value: float  # $

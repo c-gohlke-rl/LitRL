@@ -1,32 +1,34 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import cvxpy as cp
+import numpy as np
 
 if TYPE_CHECKING:
+    from typing_extensions import Self
+
     from litrl.algo.unit_commitment.interface import UnitCommitmentInput
     from litrl.algo.unit_commitment.variables import Variables
 
 
-def _fuel_cost(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> cp.Expression:
-    """Cost of running the generators: a fixed part per hour on and a part per MWh produced."""
-    return variables.commitment @ unit_commitment_input.no_load_cost + (
-        variables.output @ unit_commitment_input.marginal_cost
-    )
+@dataclass
+class Costs:
+    """The cost of the plan in $, by component. Once the plan is solved, `value` of a component is what it costs."""
 
+    fuel: cp.Expression  # (hours, generators), a fixed part per hour on and a part per MWh produced
+    startup: cp.Expression  # (hours, generators)
+    lost_load: cp.Expression  # (hours,)
 
-def _startup_cost(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> cp.Expression:
-    return variables.startup @ unit_commitment_input.startup_cost
+    @classmethod
+    def from_variables(cls: type[Self], variables: Variables, unit_commitment_input: UnitCommitmentInput) -> Self:
+        return cls(
+            fuel=cp.multiply(variables.commitment, unit_commitment_input.no_load_cost[np.newaxis, :])
+            + cp.multiply(variables.output, unit_commitment_input.marginal_cost[np.newaxis, :]),
+            startup=cp.multiply(variables.startup, unit_commitment_input.startup_cost[np.newaxis, :]),
+            lost_load=unit_commitment_input.lost_load_cost * variables.lost_load,
+        )
 
-
-def _lost_load_cost(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> cp.Expression:
-    return unit_commitment_input.lost_load_cost * variables.lost_load
-
-
-def minimize(variables: Variables, unit_commitment_input: UnitCommitmentInput) -> cp.Minimize:
-    return cp.Minimize(
-        cp.sum(_fuel_cost(variables, unit_commitment_input))
-        + cp.sum(_startup_cost(variables, unit_commitment_input))
-        + cp.sum(_lost_load_cost(variables, unit_commitment_input)),
-    )
+    def minimize(self) -> cp.Minimize:
+        return cp.Minimize(cp.sum(self.fuel) + cp.sum(self.startup) + cp.sum(self.lost_load))

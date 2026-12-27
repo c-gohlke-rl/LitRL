@@ -33,7 +33,9 @@ def test_plan_serves_the_demand_at_the_lowest_cost() -> None:
     assert results.commitment.tolist() == [[True, False], [True, True], [True, False]]
     assert results.output == pytest.approx(np.array([[100, 0], [100, 20], [50, 0]]))
     assert results.lost_load == pytest.approx(np.zeros(3))
-    # Fuel: 3 * 100 + 10 * 250 for the cheap generator, 20 + 50 * 20 for the other. Start-ups: 1000 + 30.
+    assert results.costs.fuel.value == pytest.approx(np.array([[1100, 0], [1100, 1020], [600, 0]]))
+    assert results.costs.startup.value == pytest.approx(np.array([[1000, 0], [0, 30], [0, 0]]))
+    assert results.costs.lost_load.value == pytest.approx(np.zeros(3))
     assert results.objective_value == pytest.approx(4850)
 
 
