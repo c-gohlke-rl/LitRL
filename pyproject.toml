@@ -59,6 +59,7 @@ dependencies = [
   "typing-extensions==4.16.0",
   "GitPython==3.1.46",
   "pydantic-settings==2.16.4",
+  "cvxpy==1.10.0",
 ]
 
 [project.optional-dependencies]
@@ -122,6 +123,11 @@ exclude = ["build", ".venv", "node_modules"]
 disallow_untyped_calls = false
 disallow_untyped_decorators = false
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# cvxpy's annotations reject its own API: `cp.sum` is not exported and comparisons do not return constraints.
+module = "cvxpy.*"
+follow_imports = "skip"
 
 
 ## RUFF
