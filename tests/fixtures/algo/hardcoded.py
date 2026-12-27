@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Iterator
 
-from litrl.algo.mcts.expansion import VanillaExpansion
+from litrl.algo.mcts.expansion import expand
 from litrl.algo.mcts.select import SelectionStrategy
 from litrl.common.agent import Agent
 
@@ -24,7 +24,6 @@ class HardcodedRolloutAgent(Agent[Any, Any]):
 class HardcodedSelectionStrategy(SelectionStrategy):
     def __init__(self, actions: Iterator[int]) -> None:
         self.actions = actions
-        self.expansion = VanillaExpansion()
 
     def select_and_step(self, env: MultiAgentMctsEnv, node: AnyNode) -> AnyNode:
         try:
@@ -33,7 +32,7 @@ class HardcodedSelectionStrategy(SelectionStrategy):
                 env.step(action)
                 node = node.children[action]
                 if len(node.children) == 0:
-                    self.expansion.expand(env, node)
+                    expand(env, node)
         except StopIteration:
             pass
         return node

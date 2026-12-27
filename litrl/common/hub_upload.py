@@ -18,7 +18,6 @@ from pydantic import RootModel
 
 from litrl._version import __version__
 from litrl.common.mlflow import EXPERIMENT_ID
-from litrl.model.base_module import EPISODE
 
 if TYPE_CHECKING:
     from litrl.schema.env import EnvSchema
@@ -29,6 +28,8 @@ MODEL_REPO_TYPE = "model"
 DATASET_REPO_TYPE = "dataset"
 RUN_VIDEO = "video.mp4"
 RUN_GIF = "video.gif"
+# What loading a model for inference reads of a checkpoint; the rest is the state of the training run.
+PUBLISHED_KEYS = ("state_dict", "pytorch-lightning_version")
 
 
 @dataclass
@@ -197,11 +198,8 @@ class RunUploader:
             return
         # The checkpoint is this run's own; it holds the pickled config next to the weights.
         checkpoint = torch.load(best_model_path, map_location="cpu", weights_only=False)  # nosec B614
-        # The training loop's state holds the whole replay buffer, which goes to the dataset repository.
-        del checkpoint["loops"]
-        checkpoint.pop(EPISODE, None)  # the training env, which only a resumed run continues
         published_path = self.staging_dir.joinpath("model.pt")
-        torch.save(checkpoint, published_path)
+        torch.save({key: checkpoint[key] for key in PUBLISHED_KEYS}, published_path)
         self.model_operations.append(
             CommitOperationAdd(
                 path_in_repo=hf_checkpoint_path,

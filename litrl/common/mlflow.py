@@ -23,13 +23,12 @@ def get_load_path(tags: dict[str, str], load: str | None) -> Path | None:
     return get_latest_path(tags)
 
 
-def get_latest_path(tags: dict[str, str]) -> Path | None:
+def get_latest_path(tags: dict[str, str]) -> Path:
     """Find the checkpoint of the run that ended last among earlier runs with the same tags and a checkpoint."""
-    conditions = [f"tags.{key} = '{value}'" for key, value in tags.items()]
-    conditions.append("metrics.epoch > 10")
+    filter_string = " AND ".join(f"tags.{key} = '{value}'" for key, value in tags.items())
     runs: pd.DataFrame = mlflow.search_runs(
         search_all_experiments=True,
-        filter_string=" AND ".join(conditions),
+        filter_string=filter_string,
         order_by=["attributes.end_time DESC"],
     )
     tracking_dir = Path(mlflow.get_tracking_uri().replace("file://", ""))
@@ -37,8 +36,13 @@ def get_latest_path(tags: dict[str, str]) -> Path | None:
         # A resumed run that did not beat the score it started from has saved no checkpoint.
         load_path = get_load_path_from_dir(tracking_dir.joinpath(run["experiment_id"], run["run_id"], "checkpoints"))
         if load_path is not None:
+            logger.info(f"Resuming from run {run['run_id']}, checkpoint {load_path}")
             return load_path
-    return None
+    msg = (
+        f"load_path=latest found no run to resume in {tracking_dir}: "
+        f"{len(runs)} runs match `{filter_string}` and none of them has a checkpoint"
+    )
+    raise FileNotFoundError(msg)
 
 
 def get_load_path_from_dir(checkpoint_dir: Path) -> Path | None:
