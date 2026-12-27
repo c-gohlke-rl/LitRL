@@ -119,6 +119,8 @@ class RunUploader:
             repo_type=MODEL_REPO_TYPE,
             path_in_repo=hf_log_path,
             folder_path=self.run.log_dir,
+            # The checkpoints hold the state of the training run; the model is published by `add_checkpoint`.
+            ignore_patterns="checkpoints/*",
             commit_message="Upload mlruns",
         )
 
