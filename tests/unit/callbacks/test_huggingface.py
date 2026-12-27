@@ -164,7 +164,7 @@ class TestHuggingfaceCallback:
         self,
         mlflow_post_training_trainer: Trainer,
     ) -> None:
-        callbacks = cast(List[Callback], mlflow_post_training_trainer.callbacks)  # type:ignore[attr-defined]
+        callbacks = cast(List[Callback], mlflow_post_training_trainer.callbacks)  # type: ignore[attr-defined]
         assert len(callbacks) == 2
         hf_callback = None
         for callback in callbacks:

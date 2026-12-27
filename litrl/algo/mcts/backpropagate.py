@@ -6,8 +6,7 @@ from litrl.algo.mcts.typing import AnyNode
 
 class BackpropagateStrategy(ABC):
     @abstractmethod
-    def backpropagate(self, node: AnyNode, reward: float, root_depth: int) -> None:
-        ...
+    def backpropagate(self, node: AnyNode, reward: float, root_depth: int) -> None: ...
 
 
 N_PLAYERS = 2

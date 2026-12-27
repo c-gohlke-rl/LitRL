@@ -18,8 +18,7 @@ def outcome_to_value(outcome: float) -> float:
 
 class ValueStrategy(ABC):
     @abstractmethod
-    def value(self, edge: Edge) -> float | None:
-        ...
+    def value(self, edge: Edge) -> float | None: ...
 
 
 class Winrate(ValueStrategy):

@@ -7,8 +7,7 @@ from litrl.algo.mcts.typing import AnyNode, MultiAgentMctsEnv
 
 class ExpansionStrategy(ABC):
     @abstractmethod
-    def expand(self, env: MultiAgentMctsEnv, node: AnyNode) -> None:
-        ...
+    def expand(self, env: MultiAgentMctsEnv, node: AnyNode) -> None: ...
 
 
 class VanillaExpansion(ExpansionStrategy):
