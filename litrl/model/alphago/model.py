@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from torch.utils.data import DataLoader
 
     from litrl.common.agent import Agent
+    from litrl.env.env import Env
     from litrl.schema.env import EnvSchema
 
 ObsType = npt.NDArray[np.float64]
@@ -57,14 +58,8 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         val_opponent_generators = [
             np.random.default_rng(self.cfg.seed + 5 + index) for index in range(len(self.cfg.val_opponents))
         ]
-        self.opponent_generators = [
-            np.random.default_rng(self.cfg.seed + 1),
-            np.random.default_rng(self.cfg.seed + 2),
-            *val_opponent_generators,
-        ]
-        self.env = make_env(env_cfg, val=False, opponent_np_random=self.opponent_generators[0])
-        self.env.reset(seed=self.cfg.seed)
-        self.val_env = make_env(env_cfg, val=True, opponent_np_random=self.opponent_generators[1])
+        self.opponent_generators = [np.random.default_rng(self.cfg.seed + 2), *val_opponent_generators]
+        self.val_env = make_env(env_cfg, val=True, opponent_np_random=self.opponent_generators[0])
 
         self.actor_criterion = torch.nn.CrossEntropyLoss()
         self.critic_criterion = torch.nn.MSELoss()
@@ -92,6 +87,10 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
             storage=LazyMemmapStorage(max_size=self.cfg.buffer.max_size),
             batch_size=self.cfg.buffer.batch_size,
         )
+
+    def _generators(self) -> list[np.random.Generator]:
+        val_env = cast("Env[Any, Any]", self.val_env)
+        return [*val_env.generators(), *self.opponent_generators]
 
     def configure_optimizers(self) -> OptimizerLRScheduler:
         return (
@@ -128,7 +127,11 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         # A resumed run already holds the dataset of its checkpoint.
         if len(self.buffer) == 0:
             if self.cfg.dataset is None:
-                experience = gen_dataset(buffer_size=self.cfg.warm_start_steps, seed=self.cfg.seed + 3)
+                experience = gen_dataset(
+                    buffer_size=self.cfg.warm_start_steps,
+                    simulations=self.cfg.dataset_simulations,
+                    seed=self.cfg.seed + 3,
+                )
             else:
                 experience = self._published_experience(self.cfg.dataset)
             self.buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]

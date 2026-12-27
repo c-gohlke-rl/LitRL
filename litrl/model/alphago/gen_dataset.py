@@ -48,10 +48,16 @@ def upload_to_huggingface(experience: Experience) -> None:
     )
 
 
-def gen_dataset(buffer_size: int, *, seed: int) -> Experience:
-    """Play `buffer_size` random moves and record the MCTS statistics of each position; `seed` fixes the dataset."""
+def gen_dataset(buffer_size: int, *, simulations: int, seed: int) -> Experience:
+    """Play `buffer_size` random moves and record the statistics of an MCTS of `simulations` on each position.
+
+    `seed` fixes the dataset.
+    """
     mcts_agent = MCTSAgent(
-        MCTSConfig(simulations=50, evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(seed)))),
+        MCTSConfig(
+            simulations=simulations,
+            evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(seed))),
+        ),
     )
     random_agent = RandomMultiAgent[Any, Any, Any, Any](np.random.default_rng(seed + 1))
     env = make_multiagent()
