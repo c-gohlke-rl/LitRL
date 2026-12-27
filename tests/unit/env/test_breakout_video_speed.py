@@ -11,8 +11,6 @@ STEPS = 30
 
 
 def test_breakout_video_plays_in_real_time() -> None:
-    pytest.importorskip("ale_py")  # the import registers the Atari environments
-    pytest.importorskip("cv2")
     env = make(GymId.BREAKOUT, val=True)
     env.reset(seed=0)
     ale = env.unwrapped.ale

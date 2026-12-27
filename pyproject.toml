@@ -40,6 +40,8 @@ dependencies = [
   "Pillow==13.0.0",
   "lightning==2.6.6",
   "gymnasium[box2d]==1.4.0",
+  "ale-py==0.12.1",
+  "opencv-python-headless==5.1.0.95",
   "loguru==0.8.0",
   "pettingzoo==1.28.0",
   "pygame==2.6.1",
