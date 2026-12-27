@@ -40,7 +40,7 @@ class UnitCommitmentMILP:
     @staticmethod
     def _line_flow(variables: Variables, network: Network) -> cp.Expression:
         """(hours, lines), MW."""
-        return cp.multiply(variables.angle @ network.incidence.T, network.susceptance[np.newaxis, :])
+        return cp.multiply(variables.angle @ network.adjacency_matrix.T, network.susceptance[np.newaxis, :])
 
     @classmethod
     def _network(
@@ -52,7 +52,7 @@ class UnitCommitmentMILP:
         """Serve the demand of each bus with what is produced there and what the lines bring."""
         demand = unit_commitment_input.demand[:, np.newaxis] * network.demand_share[np.newaxis, :]
         line_flow = cls._line_flow(variables, network)
-        leaving = line_flow @ network.incidence
+        leaving = line_flow @ network.adjacency_matrix
         return {
             "lost_load": variables.lost_load >= demand - variables.output @ network.generator_at_bus + leaving,
             "lost_load_within_demand": variables.lost_load <= demand,

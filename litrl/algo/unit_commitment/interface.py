@@ -49,7 +49,7 @@ class Network:
         return np.eye(self.n_buses)[self.generator_bus]
 
     @property
-    def incidence(self) -> npt.NDArray[np.float64]:
+    def adjacency_matrix(self) -> npt.NDArray[np.float64]:
         """(lines, buses), 1 at the bus a positive flow leaves and -1 at the bus it enters."""
         return np.eye(self.n_buses)[self.line_from] - np.eye(self.n_buses)[self.line_to]
 
