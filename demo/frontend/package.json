@@ -38,5 +38,9 @@
     "vite": "^6.4.6",
     "vitest": "^4.1.12"
   },
-  "description": "An Ionic project"
+  "description": "An Ionic project",
+  "allowScripts": {
+    "esbuild": false,
+    "fsevents": false
+  }
 }
