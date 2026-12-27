@@ -24,10 +24,11 @@ def test_validation_videos_are_named_after_their_epoch(monkeypatch: pytest.Monke
         epoch_holder["epoch"] = epoch
         for _ in range(episodes_between_videos):
             model.validation_step(batch=None)
-    video_folder = val_env.video_folder
+    video_folder = Path(val_env.video_folder)
+    videos = {path.name for path in video_folder.glob("*.mp4")}
     model.teardown("fit")
 
-    videos = {path.name for path in Path(video_folder).glob("*.mp4")}
+    assert not video_folder.exists()
     assert {f"rl_video-epoch-{epoch}.mp4" for epoch in EPOCHS} <= videos
 
 

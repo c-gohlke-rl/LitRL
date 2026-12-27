@@ -1,14 +1,13 @@
 from __future__ import annotations
 
+import tempfile
 from abc import abstractmethod
-from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, SupportsFloat
 
 import gymnasium as gym
 import imageio.v3 as iio
 import numpy as np
-from dateutil import tz
 
 from litrl.env.typing import ActType, MultiAgentEnv, ObsType
 
@@ -48,12 +47,7 @@ class Env(gym.Env[ObsType, ActType]):
         self.render_mode = env.render_mode
         self.metadata = env.metadata
         self.render_each_n_episodes = render_each_n_episodes
-        self.video_folder = Path(
-            "temp",
-            "videos",
-            type(env.unwrapped).__name__,
-            datetime.now(tz.UTC).strftime("%Y-%m-%d_%H-%M-%S-%Z"),
-        )
+        self._video_dir: tempfile.TemporaryDirectory[str] | None = None
         self.episode_id = -1
         self.recording = False
         self._video_name: str
@@ -68,6 +62,14 @@ class Env(gym.Env[ObsType, ActType]):
     @abstractmethod
     def _step(self, action: ActType) -> tuple[ObsType, SupportsFloat, bool, bool, dict[str, Any]]:
         """Play `action` on the held environment."""
+
+    @property
+    def video_folder(self) -> Path:
+        """Temporary directory of the recorded videos, which `close` removes."""
+        if self._video_dir is None:
+            # pylint: disable-next=consider-using-with  # `close` removes it
+            self._video_dir = tempfile.TemporaryDirectory(prefix="litrl-videos-")
+        return Path(self._video_dir.name)
 
     @property
     def unwrapped(self) -> Any:
@@ -120,6 +122,8 @@ class Env(gym.Env[ObsType, ActType]):
     def close(self) -> None:
         if self.recording:
             self.stop_recording()
+        if self._video_dir is not None:
+            self._video_dir.cleanup()
         self.env.close()
 
     def start_recording(self, video_name: str) -> None:
@@ -130,7 +134,6 @@ class Env(gym.Env[ObsType, ActType]):
 
     def stop_recording(self) -> None:
         """Write the recorded frames to the video."""
-        self.video_folder.mkdir(parents=True, exist_ok=True)
         # H.264 in yuv420p plays in browsers; it needs an even width and height, hence the block size of 2.
         iio.imwrite(
             self.video_folder.joinpath(f"{self._video_name}.mp4"),
