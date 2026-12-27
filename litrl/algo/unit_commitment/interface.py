@@ -29,35 +29,31 @@ if TYPE_CHECKING:
 
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid", arbitrary_types_allowed=True))
 class Network:
-    """The buses the generators and the demand sit at, and how much power the lines carry between them.
+    """How much power the lines carry between the buses.
 
-    Each bus has one generator, in the order of the generators. A bus that only demands or passes power on has nan
-    as the maximum output of its generator.
+    Each bus has one generator, in the order of the generators, and its own demand. A bus that only demands or
+    passes power on has nan as the maximum output of its generator.
     """
 
-    demand_share: npt.NDArray[np.float64]  # one entry per bus, the part of the demand at the bus
     capacity: npt.NDArray[np.float64]  # (buses, buses), MW the row bus can send to the column bus
 
     @model_validator(mode="after")
-    def validate_shapes(self) -> Self:
-        if self.demand_share.ndim != 1 or self.capacity.shape != (self.n_buses, self.n_buses):
-            msg = (
-                f"'capacity' needs one row and one column per entry of 'demand_share', "
-                f"got shapes {self.capacity.shape} and {self.demand_share.shape}"
-            )
+    def validate_shape(self) -> Self:
+        if self.capacity.shape != (self.n_buses, self.n_buses):
+            msg = f"'capacity' needs one row and one column per bus, got shape {self.capacity.shape}"
             raise ValueError(msg)
         return self
 
     @property
     def n_buses(self) -> int:
-        return len(self.demand_share)
+        return len(self.capacity)
 
 
 @dataclass(frozen=True)
 class UnitCommitmentInput:
     """The hours to plan and the generators to plan them with. Per-generator arrays have one entry per generator."""
 
-    demand: npt.NDArray[np.float64]  # MW, one entry per hour
+    demand: npt.NDArray[np.float64]  # MW, one entry per hour, or (hours, buses) with a network
     hours_since_switch: npt.NDArray[np.int64]  # before the first hour: positive while on, negative while off
     min_output: npt.NDArray[np.float64]  # MW
     max_output: npt.NDArray[np.float64]  # MW, nan where there is no generator: it stays off

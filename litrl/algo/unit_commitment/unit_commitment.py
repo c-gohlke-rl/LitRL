@@ -50,7 +50,7 @@ class UnitCommitmentMILP:
         network: Network,
     ) -> dict[str, cp.Constraint]:
         """Serve the demand of each bus with what is produced there and what the lines bring."""
-        demand = unit_commitment_input.demand[:, np.newaxis] * network.demand_share[np.newaxis, :]
+        demand = unit_commitment_input.demand
         leaving = cp.sum(line_flow, axis=2) - cp.sum(line_flow, axis=1)
         return {
             "lost_load": variables.lost_load >= demand - variables.output + leaving,

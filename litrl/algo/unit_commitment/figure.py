@@ -32,7 +32,7 @@ def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results,
     around_circle = np.pi / 2 - 2 * np.pi * np.arange(network.n_buses) / network.n_buses
     x, y = np.cos(around_circle), np.sin(around_circle)
     produced = results.output[hour]
-    demand = unit_commitment_input.demand[hour] * network.demand_share
+    demand = unit_commitment_input.demand[hour]
     lost_load = results.lost_load[hour]
 
     figure = go.Figure()
