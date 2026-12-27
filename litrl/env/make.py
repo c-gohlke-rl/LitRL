@@ -83,10 +83,7 @@ def make(
             env = atari_wrappers.MaxAndSkipEnv(env, skip=ATARI_FRAME_SKIP)
             # Training ends an episode at each lost life and clips the rewards to their sign;
             # validation plays whole games and scores them in the game's points.
-            if val:
-                env = FireOnLifeLossEnv(env)
-            else:
-                env = atari_wrappers.EpisodicLifeEnv(env)
+            env = FireOnLifeLossEnv(env) if val else atari_wrappers.EpisodicLifeEnv(env)
             if "FIRE" in env.unwrapped.get_action_meanings():  # type: ignore[union-attr]
                 env = atari_wrappers.FireResetEnv(env)
             if not val:
