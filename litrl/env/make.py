@@ -63,6 +63,8 @@ def make(
             env = ResizeObservation(env, (84, 84))
             env = GrayscaleObservation(env)
             env = FrameStackObservation(env, stack_size=4)
+            # The console draws 60 frames a second and a step plays 4 of them, of which the last is rendered.
+            env.metadata = {**env.metadata, "render_fps": 15}
         case GymId.LUNAR_LANDER:
             # Gymnasium 1.x only ships v3; "LunarLander-v2" stays as the LitRL id (configs, model repo paths).
             env = gym.make(id="LunarLander-v3", render_mode=render_mode, **kwargs)
