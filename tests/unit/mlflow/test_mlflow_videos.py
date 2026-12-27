@@ -12,7 +12,7 @@ MAX_EPOCHS = 2
 
 def test_validation_videos_are_logged_to_the_run(tmp_path: Path) -> None:
     model = make_model(get_config(ConfigId.SAC_CARTPOLE, overrides=["model.cfg.warm_start_steps=10"]))
-    mlflow_logger = LitRLLogger(save_dir=tmp_path.joinpath("mlruns").as_uri())
+    mlflow_logger = LitRLLogger(save_dir=str(tmp_path.joinpath("mlruns")))
     trainer = Trainer(
         max_epochs=MAX_EPOCHS,
         limit_train_batches=2,
@@ -35,7 +35,7 @@ def test_alphago_validation_videos_are_logged_to_the_run(tmp_path: Path, monkeyp
     monkeypatch.delenv("HF_DATASET_REPO", raising=False)  # generate a tiny dataset, download nothing
     overrides = ["model.cfg.warm_start_steps=4", "model.cfg.buffer.batch_size=4"]
     model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
-    mlflow_logger = LitRLLogger(save_dir=tmp_path.joinpath("mlruns").as_uri())
+    mlflow_logger = LitRLLogger(save_dir=str(tmp_path.joinpath("mlruns")))
     trainer = Trainer(
         max_epochs=1,
         limit_train_batches=1,

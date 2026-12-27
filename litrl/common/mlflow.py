@@ -36,7 +36,7 @@ def get_latest_path(tags: dict[str, str]) -> Path:
         filter_string=filter_string,
         order_by=["attributes.end_time DESC"],
     )
-    tracking_dir = Path(mlflow.get_tracking_uri().replace("file://", ""))
+    tracking_dir = Path(mlflow.get_tracking_uri())
     for _, run in runs.iterrows():
         # A resumed run that did not beat the score it started from has saved no checkpoint.
         load_path = get_load_path_from_dir(tracking_dir.joinpath(run["experiment_id"], run["run_id"], "checkpoints"))
