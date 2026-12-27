@@ -14,7 +14,6 @@ if TYPE_CHECKING:
 class LoggerSchema:
     """Settings of the `LitRLLogger`."""
 
-    log_model: bool
     save_dir: str
 
     @field_validator("save_dir")

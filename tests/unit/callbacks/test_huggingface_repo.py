@@ -6,6 +6,7 @@ import imageio.v3 as iio
 import numpy as np
 import pytest
 from huggingface_hub.errors import RepositoryNotFoundError
+from PIL import Image, ImageSequence
 
 from litrl.common.hub_upload import DATASET_REPO_TYPE, MODEL_REPO_TYPE, RunUploader, TrainingRun
 from litrl.common.huggingface import HuggingfaceCallback
@@ -32,7 +33,6 @@ def uploader(*, upload: bool = True) -> RunUploader:
         run_id="some-run",
         model_identifier="SomeModel",
         log_dir=Path("mlruns"),
-        tempdir=Path("temp"),
         mp4_dir=None,
         buffer=None,
     )
@@ -109,7 +109,7 @@ def test_model_repo_exists_before_results_are_read(monkeypatch: pytest.MonkeyPat
 def test_best_epoch_video_is_published_under_the_fixed_name(tmp_path: Path) -> None:
     run_uploader = uploader()
     run_uploader.run.mp4_dir = tmp_path
-    run_uploader.run.tempdir = tmp_path
+    run_uploader.staging_dir = tmp_path
     # Each frame has its own shade: a gif merges consecutive frames that are identical.
     shades = np.arange(VIDEO_FRAMES, dtype=np.uint8) * 50
     frames = np.broadcast_to(shades[:, None, None, None], (VIDEO_FRAMES, 32, 48, 3))
@@ -127,3 +127,21 @@ def test_best_epoch_video_is_published_under_the_fixed_name(tmp_path: Path) -> N
     gif = tmp_path.joinpath("video.gif")
     assert iio.imread(gif, plugin="pillow", mode="RGB").shape == frames.shape
     assert iio.immeta(gif, plugin="pillow")["duration"] == 1000 / VIDEO_FPS
+
+
+@pytest.mark.parametrize("fps", [15, 30, 50])
+def test_gif_plays_as_long_as_the_video(tmp_path: Path, fps: int) -> None:
+    run_uploader = uploader()
+    run_uploader.run.mp4_dir = tmp_path
+    run_uploader.staging_dir = tmp_path
+    n_frames = 2 * fps
+    shades = np.arange(n_frames, dtype=np.uint8) * 2
+    frames = np.broadcast_to(shades[:, None, None, None], (n_frames, 32, 48, 3))
+    iio.imwrite(tmp_path.joinpath("actor-epoch-0.mp4"), frames, plugin="FFMPEG", fps=fps)
+
+    run_uploader.add_video("val_reward=1.00__epoch=0__step=100.ckpt")
+
+    with Image.open(tmp_path.joinpath("video.gif")) as gif:
+        durations = [frame.info["duration"] for frame in ImageSequence.Iterator(gif)]
+    assert len(durations) == n_frames
+    assert sum(durations) == 1000 * n_frames / fps

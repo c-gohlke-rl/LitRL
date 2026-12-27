@@ -11,6 +11,7 @@ class TestMLFlow:
         self,
         mlflow_trainer: Trainer,
         boring_model: BoringValRewardLoggingActor,
+        local_path: Path,
     ) -> None:
         """Test that MLFlow logs to the correct directory."""
         assert mlflow_trainer.logger is not None
@@ -20,4 +21,4 @@ class TestMLFlow:
 
         for path in mlflow_trainer.logger._logged_model_time:
             assert Path(path).exists()
-            assert "temp/tests" in Path(path).as_posix()
+            assert Path(path).is_relative_to(local_path)

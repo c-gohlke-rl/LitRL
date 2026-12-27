@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from litrl.schema.env import EnvSchema
 
 GENERATORS = "generators"  # checkpoint key of the states of the run's random streams
+EPISODE = "episode"  # checkpoint key of the training env and its episode in progress
 
 
 class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):

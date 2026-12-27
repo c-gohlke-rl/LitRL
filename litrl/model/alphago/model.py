@@ -9,11 +9,11 @@ import numpy.typing as npt
 import torch
 from gymnasium.spaces import Box, Discrete
 from huggingface_hub import hf_hub_download
-from torchrl.data import LazyMemmapStorage
 from torchrl.data.replay_buffers.replay_buffers import TensorDictReplayBuffer
 
 from litrl.common.dummy_loader import DummyLoader
 from litrl.common.huggingface import DATASET_REPO_TYPE
+from litrl.common.replay_storage import FilledMemmapStorage
 from litrl.env.make import make_env, make_opponent
 from litrl.env.static_opponent import StaticOpponentEnv
 from litrl.env.typing import SingleAgentEnv
@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from torch.utils.data import DataLoader
 
     from litrl.common.agent import Agent
+    from litrl.env.env import Env
     from litrl.schema.env import EnvSchema
 
 ObsType = npt.NDArray[np.float64]
@@ -57,14 +58,8 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         val_opponent_generators = [
             np.random.default_rng(self.cfg.seed + 5 + index) for index in range(len(self.cfg.val_opponents))
         ]
-        self.opponent_generators = [
-            np.random.default_rng(self.cfg.seed + 1),
-            np.random.default_rng(self.cfg.seed + 2),
-            *val_opponent_generators,
-        ]
-        self.env = make_env(env_cfg, val=False, opponent_np_random=self.opponent_generators[0])
-        self.env.reset(seed=self.cfg.seed)
-        self.val_env = make_env(env_cfg, val=True, opponent_np_random=self.opponent_generators[1])
+        self.opponent_generators = [np.random.default_rng(self.cfg.seed + 2), *val_opponent_generators]
+        self.val_env = make_env(env_cfg, val=True, opponent_np_random=self.opponent_generators[0])
 
         self.actor_criterion = torch.nn.CrossEntropyLoss()
         self.critic_criterion = torch.nn.MSELoss()
@@ -89,9 +84,17 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         self.actor = Actor(obs_size, self.cfg.hidden_size, n_actions, self.cfg.n_hidden_layers)
         self.critic = Critic(obs_size, self.cfg.hidden_size, self.cfg.n_hidden_layers)
         self.buffer = TensorDictReplayBuffer(
-            storage=LazyMemmapStorage(max_size=self.cfg.buffer.max_size),
+            storage=FilledMemmapStorage(max_size=self.cfg.buffer.max_size),
             batch_size=self.cfg.buffer.batch_size,
         )
+
+    def _generators(self) -> list[np.random.Generator]:
+        val_env = cast("Env[Any, Any]", self.val_env)
+        return [*val_env.generators(), *self.opponent_generators]
+
+    def teardown(self, stage: str) -> None:
+        self.val_env.close()
+        super().teardown(stage)
 
     def configure_optimizers(self) -> OptimizerLRScheduler:
         return (
@@ -128,7 +131,11 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         # A resumed run already holds the dataset of its checkpoint.
         if len(self.buffer) == 0:
             if self.cfg.dataset is None:
-                experience = gen_dataset(buffer_size=self.cfg.warm_start_steps, seed=self.cfg.seed + 3)
+                experience = gen_dataset(
+                    buffer_size=self.cfg.warm_start_steps,
+                    simulations=self.cfg.dataset_simulations,
+                    seed=self.cfg.seed + 3,
+                )
             else:
                 experience = self._published_experience(self.cfg.dataset)
             self.buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]

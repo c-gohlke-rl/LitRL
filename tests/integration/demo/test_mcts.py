@@ -11,7 +11,7 @@ from litrl.env.connect_four import ConnectFour
 
 @pytest.fixture()
 def app_state() -> AppState:
-    return AppState()
+    return AppState(np.random.default_rng(seed=123))
 
 
 def override_dependency(env: ConnectFour, app_state: AppState) -> AppState:

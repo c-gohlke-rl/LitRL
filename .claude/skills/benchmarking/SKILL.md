@@ -12,12 +12,14 @@ There is no separate benchmark script: a run is `python -m litrl` with `key=valu
 ## How results are recorded
 
 - **Store**: a file-based MLflow store at `~/mlflow` (`trainer.logger.save_dir` in the config), shared by every checkout and worktree.
-- **Metrics**: `val_reward` (once per epoch), `episode_reward` and `epoch`. The x axis is the training step.
+- **Metrics**: `val_reward` (once per epoch) and `epoch` for every model. SAC and MASAC add `episode_reward`,
+  AlphaGo `actor_loss`, `critic_loss` and one reward per validation pairing. The x axis is the training step.
 - **Config as params**: the `model.cfg` block is logged as MLflow params named `cfg/<key>` and the `env` block as `env_cfg/<key>`,
   nested keys with slashes: `cfg/lr`, `cfg/seed`, `cfg/buffer/batch_size`, `env_cfg/id`.
 - **Config as tags**: `run_tags` (`litrl/train.py`) sets `tags.model` (`model.id`), `tags.env` (`env.id`),
   and `load_path: latest` searches on them (`litrl/common/mlflow.py`).
 - **Checkpoint**: the best one, in `~/mlflow/<experiment_id>/<run_id>/checkpoints/`, named `val_reward=…__epoch=…__step=….ckpt`.
+  The experiment id is `0` only when MLflow created the store directory itself; in a directory that already existed it is a long generated number.
 
 ## Run
 
@@ -57,6 +59,7 @@ runs = mlflow.search_runs(
 print(runs[["run_id", "params.cfg/seed", "metrics.val_reward", "metrics.epoch"]])
 
 # The learning curve and the best value of one run
+run_id = runs["run_id"][0]
 history = mlflow.MlflowClient().get_metric_history(run_id, "val_reward")
 best = max(m.value for m in history)
 ```
@@ -92,6 +95,6 @@ A difference counts only when it holds on converged curves and is larger than th
 6. **Killed and live runs look the same.** Both have status `RUNNING` and no end time. Filter on `attributes.status = 'FINISHED'`, or check that the process is alive before reading a `RUNNING` run as in progress.
 7. **`metrics.val_reward` in `search_runs` is the last value, not the best.** Use `get_metric_history` for the best value or the curve. The checkpoint file name carries the best value.
 8. **A seed does not pin a run.** Two runs with the same config and seed give different curves. Treat every run as an independent sample: more seeds add samples, but runs of two variants with the same seed are not a matched pair.
-9. **A run cannot be extended.** Only the best checkpoint is saved, and loading it restores neither the replay buffer nor the MASAC training opponent. For a longer budget, start again from scratch with a larger `trainer.max_epochs`.
+9. **A run resumes from its best checkpoint, not from its last epoch.** Only the best checkpoint is saved. `load_path=<checkpoint>` continues from it as a new MLflow run that saves a checkpoint only if it beats the score it started from. It keeps the replay buffer and the random streams. On CartPole and Connect Four a SAC or MASAC run also keeps the training episode in progress, MASAC training opponent included; on the other envs (LunarLander, Breakout, unit commitment) it logs a warning and starts a new episode. `trainer.max_epochs` counts the checkpoint's epochs too. `load_path=latest` picks the checkpoint itself: among the runs of the store with the same `tags.model`, `tags.env` and config `tags` that have a checkpoint, the one that ended last, however short; a run with no end time (killed, or still training) is taken only when none of them ended, the one started last first. It logs the run and the checkpoint it picked and fails when there is none.
 10. **Parallel runs share the CPU.** Six MASAC Connect Four runs side by side take about 3.4 minutes per epoch each on a laptop. Time the first epochs before giving an ETA.
 11. **A sleeping laptop pauses the runs.** They resume on wake, with nothing in the logs to show the gap. Keep the machine on power and start long runs under `caffeinate -i`.

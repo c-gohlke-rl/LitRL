@@ -43,10 +43,10 @@ Python 3.13, `uv` only.
 | Task | Command |
 |------|---------|
 | Install | `uv sync --locked --extra test --extra lint` |
-| All tests | `HF_MODEL_REPO=c-gohlke/LitRL HF_DATASET_REPO=c-gohlke/LitRL uv run python -m scripts.test.test_pipeline` |
+| All tests | `uv run python -m scripts.test.test_pipeline` |
 | One linter | `uv run python -m scripts.lint.<ruff\|black\|mypy\|pylint\|bandit> --pipeline` |
 | Train | `uv run python -m litrl --config=<model>_<env>` |
-| Frontend checks | `npm ci && npm run lint && npx tsc --noEmit && npm test && npm run build` in `demo/frontend` |
+| Frontend checks | `npm ci && npm run lint && npm run typecheck && npm test && npm run build` in `demo/frontend` |
 
 Iterate fast: while working, run only the tests and linters that cover the change. CI runs the full suite and all
 five linters on every push, so push early and let it do the full run. A PR is ready once CI is green.
@@ -61,7 +61,7 @@ follow-ups) goes below in foldable `<details>` sections, one per topic, each wit
 <details>
 <summary>Verification</summary>
 
-- Ran: `uv run pytest tests/unit/test_replay_buffer.py`
+- Ran: `uv run pytest tests/unit/sac/test_sac_resume.py`
 - Not run: the integration suite
 
 </details>

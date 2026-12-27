@@ -13,15 +13,15 @@ class LitRLLogger(MLFlowLogger):
         self,
         save_dir: str | Path,
         tags: dict[str, Any] | None = None,
-        *,
-        log_model: bool = True,
     ) -> None:
+        if "://" in str(save_dir):
+            msg = f"save_dir is the directory of the MLflow store, not a URI: {save_dir}"
+            raise ValueError(msg)
         super().__init__(
             experiment_name="Default",  # MLflow's own experiment, where runs and their artifacts share a folder
             tracking_uri=str(save_dir),
             save_dir=str(save_dir),
             tags=tags,
-            log_model=log_model,
         )
         self._save_dir = str(save_dir)
 

@@ -1,18 +1,17 @@
 import pytest
 
 from litrl.algo.mcts.edge import Edge
-from litrl.algo.mcts.expansion import VanillaExpansion
+from litrl.algo.mcts.expansion import expand
 from litrl.algo.mcts.node import ChildNode, Root
 from litrl.algo.mcts.typing import MultiAgentMctsEnv
 
 
 @pytest.fixture()
 def expanded_root(
-    vanilla_expansion: VanillaExpansion,
     connect_four: MultiAgentMctsEnv,
 ) -> Root:
     root = Root(connect_four)
-    vanilla_expansion.expand(env=root.env, node=root)
+    expand(env=root.env, node=root)
     return root
 
 
@@ -24,10 +23,9 @@ def child(expanded_root: Root) -> ChildNode:
 @pytest.fixture()
 def expanded_child(
     child: ChildNode,
-    vanilla_expansion: VanillaExpansion,
     connect_four: MultiAgentMctsEnv,
 ) -> ChildNode:
-    vanilla_expansion.expand(env=connect_four, node=child)
+    expand(env=connect_four, node=child)
     return child
 
 

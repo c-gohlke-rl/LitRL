@@ -1,6 +1,6 @@
 import pytest
 
-from litrl.algo.mcts.expansion import VanillaExpansion
+from litrl.algo.mcts.expansion import expand
 from litrl.algo.mcts.node import Root
 from litrl.algo.mcts.typing import MultiAgentMctsEnv
 
@@ -9,12 +9,11 @@ class TestMCTS:
     def test_expand(
         self,
         connect_four: MultiAgentMctsEnv,
-        vanilla_expansion: VanillaExpansion,
     ) -> None:
         root = Root(connect_four)
         assert root.n_children == 0
         assert root.depth == 0
-        vanilla_expansion.expand(env=connect_four, node=root)
+        expand(env=connect_four, node=root)
         assert root.n_children == 7
         for child in root.children.values():
             assert child.visits == 0
@@ -25,10 +24,9 @@ class TestMCTS:
     def test_expand_illegal(
         self,
         connect_four: MultiAgentMctsEnv,
-        vanilla_expansion: VanillaExpansion,
     ) -> None:
         root = Root(connect_four)
-        vanilla_expansion.expand(env=connect_four, node=root)
+        expand(env=connect_four, node=root)
         assert len(root.children) == 6
         assert 0 not in root.children
 

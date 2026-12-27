@@ -24,10 +24,6 @@ ConnectFourMaskedObs: TypeAlias = MaskedObs[ConnectFourObsShape, ConnectFourMask
 ConnectFourAgentID: TypeAlias = Literal["player_0", "player_1"]
 
 
-def flatten_board(board: Board) -> FlatBoard:
-    return [item for row in board for item in row]
-
-
 class ConnectFour(ConnectFourRaw, MultiAgentEnv[ConnectFourMaskedObs, ConnectFourActType, ConnectFourAgentID]):  # type: ignore[misc]
     """PettingZoo ConnectFour has multiple issues (reproducibility, typing) that we fix here."""
 
@@ -43,6 +39,13 @@ class ConnectFour(ConnectFourRaw, MultiAgentEnv[ConnectFourMaskedObs, ConnectFou
     def unwrapped(self) -> Self:  # type: ignore[override]
         """Wrappers override this function to return the underlying raw environment."""
         return self
+
+    def __getstate__(self) -> dict[str, Any]:
+        """Pickle and deep-copy the game at its position; PettingZoo's `EzPickle` gives a new game."""
+        return self.__dict__
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        self.__dict__.update(state)
 
     def observe(self, agent: ConnectFourAgentID) -> MaskedObs[ConnectFourObsShape, ConnectFourMaskShape]:
         return super().observe(agent)

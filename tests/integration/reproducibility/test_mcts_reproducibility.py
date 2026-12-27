@@ -10,7 +10,6 @@ from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.node import ChildNode, Node, Root
 from litrl.algo.mcts.rollout import VanillaRollout
 from litrl.algo.mcts.typing import MctsActionType
-from litrl.algo.mcts.value import Winrate
 from litrl.common.agent import RandomMultiAgent
 
 if TYPE_CHECKING:
@@ -32,7 +31,7 @@ def assert_equals(a: dict[str, Any], b: dict[str, Any]) -> None:
             continue
         if type(new_val) in [dict]:
             assert_equals(new_val, val)
-        elif type(new_val) in [Edge, Root, Node, ChildNode, Winrate]:
+        elif type(new_val) in [Edge, Root, Node, ChildNode]:
             # new_val == val may return False even if all vals are equal
             assert_equals(new_val.__dict__, val.__dict__)
         else:
@@ -69,6 +68,15 @@ class TestReproducibility:
         new_mcts.get_action()
 
         assert_equals(new_mcts.root.__dict__, mcts.root.__dict__)
+
+    def test_seeded_search(self, connect_four: ConnectFour, simulations: int = 500) -> None:
+        mcts_config = MCTSConfig(
+            simulations=simulations, evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
+        )
+        mcts = MCTS(env=connect_four, cfg=mcts_config)
+        assert mcts.get_action() == 3
+        assert [edge.visits for edge in mcts.root.edges.values()] == [30, 89, 39, 136, 132, 51, 23]
+        assert [edge.reward_sum for edge in mcts.root.edges.values()] == [-8, 12, -5, 34, 32, -1, -9]
 
     def test_node_selection(
         self,

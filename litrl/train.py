@@ -33,9 +33,9 @@ def run_tags(cfg: ConfigSchema[EnvType]) -> dict[str, str]:
 
 def train(cfg: ConfigSchema[EnvType]) -> None:
     tags = run_tags(cfg)
+    trainer = make_trainer(cfg.trainer, tags)
     mlflow.set_tracking_uri(cfg.trainer.logger.save_dir)  # where `load_path: latest` looks for earlier runs
     load_path: Path | None = get_load_path(tags=tags, load=cfg.load_path)
-    trainer = make_trainer(cfg.trainer, tags)
     trainer.fit(
         model=make_model(cfg),
         ckpt_path=str(load_path) if load_path is not None else None,

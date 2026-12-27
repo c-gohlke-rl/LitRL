@@ -37,7 +37,6 @@ def deploy_static(root: Path, api: HfApi) -> None:
 
 
 def deploy_server(root: Path, api: HfApi) -> None:
-    # # TODO tmpfile README.md
     operations: list[CommitOperationAdd] = [
         CommitOperationAdd(
             path_in_repo=file,

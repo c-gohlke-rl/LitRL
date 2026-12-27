@@ -1,7 +1,5 @@
-import uuid
 from pathlib import Path
 
-import pyrootutils
 import pytest
 from lightning import Trainer
 from lightning.pytorch.demos.boring_classes import BoringModel
@@ -15,19 +13,11 @@ def relative_path() -> str:
 
 
 @pytest.fixture()
-def absolute_path() -> str:
-    root = pyrootutils.find_root()
-    local_path = root.joinpath("temp", "tests", str(uuid.uuid4()))
-    return str(local_path)
+def absolute_path(tmp_path: Path) -> str:
+    return str(tmp_path)
 
 
-@pytest.fixture()
-def uri_path() -> str:
-    root = pyrootutils.find_root()
-    return root.joinpath("temp", "tests", str(uuid.uuid4())).as_uri()  # type: ignore[no-any-return]
-
-
-@pytest.mark.parametrize("path_fixture", ["relative_path", "absolute_path", "uri_path"])
+@pytest.mark.parametrize("path_fixture", ["relative_path", "absolute_path"])
 def test_logger_different_path(path_fixture: str, request: pytest.FixtureRequest) -> None:
     path = request.getfixturevalue(path_fixture)
     logger = (LitRLLogger(save_dir=path),)
@@ -37,3 +27,8 @@ def test_logger_different_path(path_fixture: str, request: pytest.FixtureRequest
     )
     model = BoringModel()
     trainer.fit(model)
+
+
+def test_a_store_uri_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="not a URI"):
+        LitRLLogger(save_dir=tmp_path.as_uri())

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Generator
 
+import numpy as np
 import pytest
 import torch
 from loguru import logger
@@ -23,6 +24,16 @@ EMPTY_ROW = [[0, 0]] * 7
 
 def game(game_id: str) -> dict[str, str]:
     return {"X-Game-Id": game_id}
+
+
+def mcts_replies(client: TestClient, game_id: str) -> list[int]:
+    """Return the MCTS bot's replies to the same three visitor moves."""
+    replies = []
+    for action in (3, 0, 6):
+        client.post("/connect_four/play", params={"action": action}, headers=game(game_id))
+        cpu_config = {"agent_type": "mcts", "simulations": 20}
+        replies.append(client.post("/connect_four/bot_play", json=cpu_config, headers=game(game_id)).json()["action"])
+    return replies
 
 
 class TestGames:
@@ -174,6 +185,14 @@ class TestGames:
                 assert agent.mcts is not None
                 still_open = {column for column, cell in enumerate(response.json()["grid"][0]) if cell == [0, 0]}
                 assert set(agent.mcts.root.edges) == still_open
+
+    def test_mcts_bot_differs_between_games(self, client: TestClient) -> None:
+        assert len({tuple(mcts_replies(client, f"visitor {i}")) for i in range(6)}) > 1
+
+    def test_mcts_bot_with_the_same_seed_plays_the_same_game(self, client: TestClient) -> None:
+        for game_id in ("alice", "bob"):
+            backend._games[game_id] = app_state.AppState(np.random.default_rng(seed=7))
+        assert mcts_replies(client, "alice") == mcts_replies(client, "bob")
 
     def test_human_opens_again_after_a_restart(self, client: TestClient) -> None:
         client.post("/connect_four/play", params={"action": 3}, headers=game("alice"))

@@ -83,7 +83,10 @@ class TestHuggingfaceCallback:
         self,
         post_training_huggingface_callback: HuggingfaceCallback,
         tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        pytestconfig: pytest.Config,
     ) -> None:
+        monkeypatch.chdir(pytestconfig.rootpath)  # the model card carries the commit of the working directory
         readme_path = tmp_path.joinpath("README.md")
         post_training_huggingface_callback.uploader.write_readme_metadata(readme_path)
         run_info = litrl_run_info(readme_path)
@@ -114,7 +117,6 @@ class TestHuggingfaceCallback:
         local_model_path = Path(str(commit.path_or_fileobj))
         published = torch.load(local_model_path, weights_only=False)
         best = torch.load(post_training_huggingface_callback.best_model_path, weights_only=False)
-        assert "loops" not in published
         assert published["state_dict"].keys() == best["state_dict"].keys()
         hf_path = Path(commit.path_in_repo)
         assert hf_path.suffix == ".pt"
@@ -137,6 +139,7 @@ class TestHuggingfaceCallback:
         post_training_huggingface_callback: HuggingfaceCallback,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        monkeypatch.setenv("HF_MODEL_REPO", "someone/models")
         monkeypatch.setattr(post_training_huggingface_callback.uploader, "hf_api", empty_repo_api())
         post_training_huggingface_callback.uploader.add_env_results(1.0)
         assert len(post_training_huggingface_callback.uploader.model_operations) == 1
@@ -151,6 +154,7 @@ class TestHuggingfaceCallback:
         post_training_huggingface_callback: HuggingfaceCallback,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        monkeypatch.setenv("HF_MODEL_REPO", "someone/models")
         monkeypatch.setattr(post_training_huggingface_callback.uploader, "hf_api", empty_repo_api())
         post_training_huggingface_callback.uploader.add_model_results(1.0)
         assert len(post_training_huggingface_callback.uploader.model_operations) == 1

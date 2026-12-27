@@ -70,7 +70,7 @@ LitRL is optimized for code readability and expandability. It also provides a st
 
 ## Get Started
 
-LitRL requires Python 3.13.
+LitRL requires Python 3.13 or 3.14 (tested on 3.13).
 
 ```bash
 uv pip install LitRL
@@ -105,6 +105,5 @@ The code structure was influenced by implementations in:
 
 Specific algorithms were also influenced by:
 
-- SAC: [Haarnooja SAC](https://github.com/haarnoja/sac)
-- Online Decision Transformer: [ODT](https://github.com/facebookresearch/online-dt)
-- AlphaGo/Zero/MuZero: [Muzero](https://github.com/werner-duvaud/muzero-general)
+- SAC: [Haarnoja SAC](https://github.com/haarnoja/sac)
+- AlphaGo: [MuZero General](https://github.com/werner-duvaud/muzero-general)
