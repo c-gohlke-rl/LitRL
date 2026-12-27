@@ -1,13 +1,18 @@
 from __future__ import annotations
 
-from typing import Any
+import io
+from typing import TYPE_CHECKING, Any
 
 import gymnasium as gym
+import kaleido
 import numpy as np
 import numpy.typing as npt
 from gymnasium.spaces import Box
-from matplotlib.backends.backend_agg import FigureCanvasAgg
-from matplotlib.figure import Figure
+from PIL import Image
+from plotly.subplots import make_subplots
+
+if TYPE_CHECKING:
+    import plotly.graph_objects as go
 
 # One entry per generator: baseload, mid-merit, peaker.
 MIN_OUTPUT = np.array([150.0, 80.0, 20.0])  # MW, the least a running generator produces
@@ -27,7 +32,9 @@ GENERATORS = ("Baseload", "Mid-merit", "Peaker")
 COST_COMPONENTS = ("Fuel", "Start-up", "Lost load")
 GENERATOR_COLORS = ("#257de0", "#f47230", "#00b894")
 COST_COLORS = ("#f2a600", "#ee7fac", "#008a17")
-AXIS_COLOR = "#666666"
+DEMAND_COLOR = "#191919"
+FRAME_WIDTH = 800
+FRAME_HEIGHT = 600
 
 
 class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
@@ -99,49 +106,62 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         demand = self.demand[self.hour] / MAX_OUTPUT.sum()
         return np.array([*state, demand, self.hour / HORIZON], dtype=np.float32)
 
-    def render(self) -> npt.NDArray[np.uint8]:
-        """Draw the played hours: the output of each generator under the demand, and the cost by component."""
-        figure = Figure(figsize=(8, 6), dpi=100, layout="constrained")
-        canvas = FigureCanvasAgg(figure)
-        generation, costs = figure.subplots(2, sharex=True)
+    def figure(self) -> go.Figure:
+        """Plot the played hours: the output of each generator under the demand, and the cost by component."""
+        figure = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.08)
         hours = np.arange(HORIZON)
         played = hours[: self.hour]
 
-        bottom = np.zeros(self.hour)
         for generator, name in enumerate(GENERATORS):
-            output = self.outputs[: self.hour, generator]
-            generation.bar(
-                played,
-                output,
-                bottom=bottom,
-                width=0.8,
-                color=GENERATOR_COLORS[generator],
-                edgecolor="white",
-                label=name,
+            figure.add_bar(
+                x=played,
+                y=self.outputs[: self.hour, generator],
+                name=name,
+                marker_color=GENERATOR_COLORS[generator],
+                legend="legend",
+                row=1,
+                col=1,
             )
-            bottom += output
-        generation.step(hours, self.demand[:HORIZON], where="mid", color="#191919", linewidth=2, label="Demand")
-        generation.set_ylim(0, 1.05 * MAX_OUTPUT.sum())
-        generation.set_ylabel("Output (MW)")
-
+        figure.add_scatter(
+            x=hours,
+            y=self.demand[:HORIZON],
+            name="Demand",
+            mode="lines",
+            line={"color": DEMAND_COLOR, "width": 2, "shape": "hvh"},
+            legend="legend",
+            row=1,
+            col=1,
+        )
         for component, name in enumerate(COST_COMPONENTS):
-            cost = self.costs[: self.hour, component]
-            costs.plot(played, cost, color=COST_COLORS[component], linewidth=2, marker="o", markersize=4, label=name)
-        costs.set_ylim(bottom=0)
-        costs.set_ylabel("Cost ($)")
-        costs.set_xlabel("Hour")
-        costs.set_xlim(-0.5, HORIZON - 0.5)
-        costs.set_xticks(hours[::2])
+            figure.add_scatter(
+                x=played,
+                y=self.costs[: self.hour, component],
+                name=name,
+                mode="lines+markers",
+                line={"color": COST_COLORS[component], "width": 2},
+                legend="legend2",
+                row=2,
+                col=1,
+            )
 
-        for axes in (generation, costs):
-            axes.grid(axis="y", color="#e6e6e6", linewidth=0.8)
-            axes.set_axisbelow(b=True)
-            axes.spines[["top", "right"]].set_visible(b=False)
-            axes.spines[["left", "bottom"]].set_color(AXIS_COLOR)
-            axes.tick_params(colors=AXIS_COLOR)
-            axes.xaxis.label.set_color(AXIS_COLOR)
-            axes.yaxis.label.set_color(AXIS_COLOR)
-            axes.legend(loc="lower left", bbox_to_anchor=(0, 1), ncols=4, frameon=False)
+        figure.update_yaxes(title_text="Output (MW)", range=[0, 1.05 * MAX_OUTPUT.sum()], row=1, col=1)
+        figure.update_yaxes(title_text="Cost ($)", rangemode="tozero", row=2, col=1)
+        figure.update_xaxes(range=[-0.5, HORIZON - 0.5], dtick=2)
+        figure.update_xaxes(title_text="Hour", row=2, col=1)
+        figure.update_layout(
+            barmode="stack",
+            template="plotly_white",
+            width=FRAME_WIDTH,
+            height=FRAME_HEIGHT,
+            margin={"l": 70, "r": 20, "t": 40, "b": 60},
+            legend={"orientation": "h", "x": 0, "y": 1.0, "yanchor": "bottom"},
+            legend2={"orientation": "h", "x": 0, "y": 0.46, "yanchor": "bottom"},
+        )
+        return figure
 
-        canvas.draw()
-        return np.asarray(canvas.buffer_rgba())[..., :3].copy()
+    def render(self) -> npt.NDArray[np.uint8]:
+        """Draw `figure` as an image."""
+        # One browser stays open between frames: starting one for each frame takes over a second.
+        kaleido.start_sync_server(silence_warnings=True)
+        png = kaleido.calc_fig_sync(self.figure(), opts={"format": "png"})
+        return np.asarray(Image.open(io.BytesIO(png)).convert("RGB"))
