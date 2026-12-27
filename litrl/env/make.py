@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, SupportsFloat, cast
 
 import ale_py
 import gymnasium as gym
@@ -26,6 +26,26 @@ if TYPE_CHECKING:
 
 ATARI_CONSOLE_FPS = 60
 ATARI_FRAME_SKIP = 4  # console frames played per step, of which the last is rendered
+ATARI_FIRE = 1
+
+
+class FireOnLifeLossEnv(gym.Wrapper[Any, Any, Any, Any]):
+    """Play FIRE as the step after each lost life: the game waits for it to serve the next ball."""
+
+    def __init__(self, env: gym.Env[Any, Any]) -> None:
+        super().__init__(env)
+        self._life_lost = False
+
+    def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None) -> tuple[Any, dict[str, Any]]:
+        self._life_lost = False
+        return self.env.reset(seed=seed, options=options)
+
+    def step(self, action: Any) -> tuple[Any, SupportsFloat, bool, bool, dict[str, Any]]:
+        ale = self.unwrapped.ale  # type: ignore[attr-defined]
+        lives = ale.lives()
+        step = self.env.step(ATARI_FIRE if self._life_lost else action)
+        self._life_lost = ale.lives() < lives
+        return step
 
 
 def make_multiagent(**kwargs: Any) -> ConnectFour:
@@ -61,10 +81,13 @@ def make(
             env = gym.make(env_id.value, render_mode=render_mode, **kwargs)
             env = atari_wrappers.NoopResetEnv(env, noop_max=30)
             env = atari_wrappers.MaxAndSkipEnv(env, skip=ATARI_FRAME_SKIP)
-            env = atari_wrappers.EpisodicLifeEnv(env)
-            if "FIRE" in env.unwrapped.get_action_meanings():  # type: ignore[attr-defined]
+            # Training ends an episode at each lost life and clips the rewards to their sign;
+            # validation plays whole games and scores them in the game's points.
+            env = FireOnLifeLossEnv(env) if val else atari_wrappers.EpisodicLifeEnv(env)
+            if "FIRE" in env.unwrapped.get_action_meanings():  # type: ignore[union-attr]
                 env = atari_wrappers.FireResetEnv(env)
-            env = atari_wrappers.ClipRewardEnv(env)
+            if not val:
+                env = atari_wrappers.ClipRewardEnv(env)
             env = ResizeObservation(env, (84, 84))
             env = GrayscaleObservation(env)
             env = FrameStackObservation(env, stack_size=4)
