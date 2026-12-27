@@ -18,7 +18,7 @@ class Variables:
     shutdown: cp.Variable  # whether the generator switches off at the start of the hour
     output: cp.Variable  # MW
     lost_load: cp.Variable  # MW, per bus with a network
-    angle: cp.Variable  # radians, the voltage angle of each bus; only a network constrains it
+    angle: cp.Variable  # MW, the voltage angle of each bus; only a network constrains it
 
     @classmethod
     def from_unit_commitment_input(cls: type[Self], unit_commitment_input: UnitCommitmentInput) -> Self:

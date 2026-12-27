@@ -85,7 +85,6 @@ def test_line_at_capacity_moves_production_behind_it() -> None:
         demand_share=np.array([0.0, 1.0]),
         line_from=np.array([0]),
         line_to=np.array([1]),
-        susceptance=np.array([1.0]),
         capacity=np.array([60.0]),
     )
     results = UnitCommitmentMILP.optimize(two_generators(demand=[100], hours_since_switch=[-2, -1], network=network))
@@ -104,7 +103,6 @@ def test_flow_splits_over_parallel_paths() -> None:
         demand_share=np.array([0.0, 0.0, 1.0]),
         line_from=np.array([0, 1, 0]),
         line_to=np.array([1, 2, 2]),
-        susceptance=np.array([1.0, 1.0, 1.0]),
         capacity=np.array([100.0, 100.0, 40.0]),
     )
     results = UnitCommitmentMILP.optimize(two_generators(demand=[90], hours_since_switch=[-2, -1], network=network))
@@ -120,7 +118,6 @@ def test_load_behind_a_full_line_is_lost() -> None:
         demand_share=np.array([0.0, 1.0]),
         line_from=np.array([0]),
         line_to=np.array([1]),
-        susceptance=np.array([1.0]),
         capacity=np.array([60.0]),
     )
     results = UnitCommitmentMILP.optimize(two_generators(demand=[100], hours_since_switch=[-2, -1], network=network))

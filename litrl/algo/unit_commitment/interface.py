@@ -29,14 +29,14 @@ if TYPE_CHECKING:
 class Network:
     """The buses the generators and the demand sit at, and the lines between them.
 
-    A line carries its susceptance times the difference between the voltage angles of its two buses.
+    A line carries the difference between the voltage angles of its two buses, in MW: all lines have the same
+    susceptance.
     """
 
     generator_bus: npt.NDArray[np.int64]  # one entry per generator
     demand_share: npt.NDArray[np.float64]  # one entry per bus, the part of the demand at the bus
     line_from: npt.NDArray[np.int64]  # one entry per line, the bus a positive flow leaves
     line_to: npt.NDArray[np.int64]  # one entry per line, the bus a positive flow enters
-    susceptance: npt.NDArray[np.float64]  # MW per radian, one entry per line
     capacity: npt.NDArray[np.float64]  # MW in either direction, one entry per line
 
     @property

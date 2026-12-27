@@ -40,7 +40,7 @@ class UnitCommitmentMILP:
     @staticmethod
     def _line_flow(variables: Variables, network: Network) -> cp.Expression:
         """(hours, lines), MW."""
-        return cp.multiply(variables.angle @ network.adjacency_matrix.T, network.susceptance[np.newaxis, :])
+        return variables.angle @ network.adjacency_matrix.T
 
     @classmethod
     def _network(
