@@ -85,6 +85,7 @@ def test_resumed_run_that_scores_higher_uploads_its_own_checkpoint_and_video(
 
     monkeypatch.setattr(hub_upload, "iio", MagicMock())
     resumed.uploader.run.mp4_dir = resumed_dir
+    resumed.uploader.staging_dir = resumed_dir
     for epoch in (0, 1):
         resumed_dir.joinpath(f"rl_video-epoch-{epoch}.mp4").touch()
     resumed_dir.joinpath("video.gif").touch()  # stands for the file the mocked conversion writes
