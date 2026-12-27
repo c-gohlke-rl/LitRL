@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Generic
-
-import numpy as np
+from typing import TYPE_CHECKING, Generic
 
 from litrl.env.typing import ActType, AgentID, EnvType, MaskedObs, MaskShape, MultiAgentEnv, ObsShape
+
+if TYPE_CHECKING:
+    import numpy as np
 
 
 class Agent(ABC, Generic[EnvType, ActType]):
@@ -34,6 +35,4 @@ class RandomMultiAgent(
         self,
         env: MultiAgentEnv[MaskedObs[ObsShape, MaskShape], ActType, AgentID],
     ) -> ActType:
-        obs = env.observe(env.unwrapped.agent_selection)
-        valid_actions = np.asarray(obs["action_mask"]) == 1
-        return self._np_random.choice(np.where(valid_actions)[0])  # type: ignore[return-value]
+        return self._np_random.choice(env.legal_actions())  # type: ignore[arg-type,return-value]

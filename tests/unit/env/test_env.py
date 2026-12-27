@@ -34,6 +34,13 @@ class TestEnv:
         connect_four.step(1)
         assert connect_four.episode_steps == steps + 1
 
+    def test_legal_actions_are_the_action_mask(self, connect_four: ConnectFour) -> None:
+        for action in [0, 1, 0, 1, 0, 1, 2, 0, 0, 0, 1, 1, 1]:  # fills columns 0 and 1
+            mask = connect_four.observe(connect_four.agent_selection)["action_mask"]
+            assert connect_four.legal_actions() == np.nonzero(mask)[0].tolist()
+            connect_four.step(action)
+        assert connect_four.legal_actions() == [2, 3, 4, 5, 6]
+
 
 def test_copy_is_an_independent_game_at_the_same_position() -> None:
     env = make_multiagent()

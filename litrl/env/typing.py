@@ -116,6 +116,10 @@ class MultiAgentEnv(ABC, Generic[ObsType_co, ActType, AgentID]):
         del agent
         raise NotImplementedError
 
+    def legal_actions(self) -> list[ActType]:
+        """Return the actions open to the player about to move."""
+        raise NotImplementedError
+
     def action_space(self, agent: AgentID) -> Space[ActType]:
         del agent
         raise NotImplementedError
