@@ -10,7 +10,6 @@ from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.node import ChildNode, Node, Root
 from litrl.algo.mcts.rollout import VanillaRollout
 from litrl.algo.mcts.typing import MctsActionType
-from litrl.algo.mcts.value import Winrate
 from litrl.common.agent import RandomMultiAgent
 
 if TYPE_CHECKING:
@@ -32,7 +31,7 @@ def assert_equals(a: dict[str, Any], b: dict[str, Any]) -> None:
             continue
         if type(new_val) in [dict]:
             assert_equals(new_val, val)
-        elif type(new_val) in [Edge, Root, Node, ChildNode, Winrate]:
+        elif type(new_val) in [Edge, Root, Node, ChildNode]:
             # new_val == val may return False even if all vals are equal
             assert_equals(new_val.__dict__, val.__dict__)
         else:
