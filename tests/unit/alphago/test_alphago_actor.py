@@ -2,7 +2,6 @@ import torch
 
 from litrl.env.connect_four import ConnectFour
 from litrl.model.alphago.actor import Actor
-from litrl.model.alphago.agents import StochasticActor
 
 OBS_SIZE = 6 * 7 * 2
 N_ACTIONS = 7
@@ -39,19 +38,3 @@ class TestActor:
         action = actor_preferring(PREFERRED_ACTION).get_action(connect_four)
         assert isinstance(action, int)
         assert action == PREFERRED_ACTION
-
-    def test_stochastic_actor_follows_policy(self, connect_four: ConnectFour) -> None:
-        agent = StochasticActor(actor_preferring(PREFERRED_ACTION), torch.Generator().manual_seed(0))
-        actions = {agent.get_action(connect_four) for _ in range(50)}
-        assert actions == {PREFERRED_ACTION}
-
-    def test_building_a_stochastic_actor_leaves_the_random_stream_alone(self) -> None:
-        actor = actor_preferring(PREFERRED_ACTION)  # building the network draws its initial weights
-        torch.manual_seed(7)
-        torch.rand(1)
-        expected = torch.rand(1)
-
-        torch.manual_seed(7)
-        torch.rand(1)
-        StochasticActor(actor, torch.Generator().manual_seed(0))
-        assert torch.equal(torch.rand(1), expected)

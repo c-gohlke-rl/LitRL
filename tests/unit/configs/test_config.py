@@ -1,6 +1,7 @@
 from typing import Any
 
 import mlflow
+import numpy as np
 import pytest
 
 from litrl.common.config import ConfigId, get_config
@@ -16,8 +17,8 @@ class TestConfig:
         return get_config(ConfigId.SAC_CARTPOLE)
 
     def test_make_env(self, config_schema: ConfigSchema[Any]) -> None:
-        env = make_env(config_schema.env, val=False, opponent_seed=0)
-        val_env = make_env(config_schema.env, val=True, opponent_seed=0)
+        env = make_env(config_schema.env, val=False, opponent_np_random=np.random.default_rng(0))
+        val_env = make_env(config_schema.env, val=True, opponent_np_random=np.random.default_rng(0))
         assert env.render_mode is None
         assert val_env.render_mode == "rgb_array"
 
