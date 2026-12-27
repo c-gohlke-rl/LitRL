@@ -61,6 +61,7 @@ def test_published_model_holds_only_what_inference_loads(
         enable_progress_bar=False,
     )
     trainer.fit(trained)
+    callback.uploader.staging_dir = tmp_path
     callback.uploader.add_checkpoint(callback.best_model_path)
     callback.uploader.add_config()
     callback.uploader.add_env_config()
