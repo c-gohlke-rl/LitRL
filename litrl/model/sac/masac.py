@@ -17,8 +17,6 @@ if TYPE_CHECKING:
     from litrl.schema.env import EnvSchema
 
 EnvType = SingleAgentEnv[Any, Any]
-OPPONENT_ACTOR = "opponent_actor"  # checkpoint key of the self-play opponent's weights
-OPPONENT_GENERATOR = "opponent_generator"  # checkpoint key of the state of the self-play opponent's random stream
 
 
 class MaSac(Sac[MultiagentConfigSchema[EnvType]]):
@@ -59,24 +57,6 @@ class MaSac(Sac[MultiagentConfigSchema[EnvType]]):
             )
             self.update_actor(self.env)
             self.train_reward_metric.reset()
-
-    def on_save_checkpoint(self, checkpoint: dict[str, Any]) -> None:
-        """Save the self-play opponent, which lives in the env and not in the module's weights."""
-        super().on_save_checkpoint(checkpoint)
-        opponent = self.get_opponent(self.env)
-        if isinstance(opponent, SacStochasticAgent):
-            checkpoint[OPPONENT_ACTOR] = opponent._actor.state_dict()  # noqa: SLF001
-            checkpoint[OPPONENT_GENERATOR] = opponent._generator.get_state()  # noqa: SLF001
-
-    def on_load_checkpoint(self, checkpoint: dict[str, Any]) -> None:
-        """Play against the opponent of the checkpoint; without one, the env keeps the opponent of its config."""
-        super().on_load_checkpoint(checkpoint)
-        if OPPONENT_ACTOR in checkpoint:
-            actor = deepcopy(self.actor)
-            actor.load_state_dict(checkpoint[OPPONENT_ACTOR])
-            generator = torch.Generator()
-            generator.set_state(checkpoint[OPPONENT_GENERATOR])
-            self.env.opponent = SacStochasticAgent(actor, generator)
 
     def on_train_epoch_end(self) -> None:
         self.update_train_opponent_if_good_training_performance()
