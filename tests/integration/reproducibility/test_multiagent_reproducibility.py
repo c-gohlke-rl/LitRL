@@ -25,7 +25,7 @@ def weights_and_metrics(
     """Train a model and return its weights together with the last logged metrics, validation rewards included."""
     model = make_model(get_config(config, overrides=overrides))
     trainer = Trainer(
-        logger=LitRLLogger(save_dir=str(save_dir), log_model=False),
+        logger=LitRLLogger(save_dir=str(save_dir)),
         accelerator="cpu",
         num_sanity_val_steps=0,
         enable_checkpointing=False,
