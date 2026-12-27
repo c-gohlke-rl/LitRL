@@ -5,6 +5,7 @@ from functools import cache
 from threading import Lock
 from typing import TYPE_CHECKING, Annotated, Any, Generator
 
+import numpy as np
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -47,7 +48,7 @@ def get_app_state(x_game_id: Annotated[str, Header(min_length=1, max_length=GAME
             if len(_games) >= MAX_GAMES:
                 evicted_id, _ = _games.popitem(last=False)
                 logger.warning(f"{MAX_GAMES} games are in play, dropping the least recently played one: {evicted_id!r}")
-            _games[x_game_id] = AppState()
+            _games[x_game_id] = AppState(np.random.default_rng())
         return _games[x_game_id]
 
 
