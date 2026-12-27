@@ -14,8 +14,7 @@ if TYPE_CHECKING:
 
 class RecommendStrategy(ABC):
     @abstractmethod
-    def get_action(self, node: Root) -> MctsActionType:
-        ...
+    def get_action(self, node: Root) -> MctsActionType: ...
 
 
 class VanillaRecommend(RecommendStrategy):
