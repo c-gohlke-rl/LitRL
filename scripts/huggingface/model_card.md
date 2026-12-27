@@ -8,7 +8,7 @@ tags:
 - pytorch-lightning
 - torchrl
 - CartPole-v1
-- LunarLander-v2
+- LunarLander-v3
 - connect-four
 ---
 
@@ -24,7 +24,7 @@ Play against the Connect Four agents in the [demo](https://c-gohlke-litrl-demo-f
 | Environment    | Algorithm |
 | -------------- | --------- |
 | CartPole-v1    | Sac       |
-| LunarLander-v2 | Sac       |
+| LunarLander-v3 | Sac       |
 | ConnectFour-v3 | MaSac     |
 | ConnectFour-v3 | AlphaGo   |
 

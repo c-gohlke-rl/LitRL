@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
     from fastapi.testclient import TestClient
 
-ENV_ID = "LunarLander-v2"
+ENV_ID = "LunarLander-v3"
 VIDEO = b"not really a video"
 
 
