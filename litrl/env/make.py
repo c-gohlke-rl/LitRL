@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, cast
 
+import ale_py
 import gymnasium as gym
 from gymnasium.wrappers import FrameStackObservation, GrayscaleObservation, ResizeObservation
 from loguru import logger
@@ -53,6 +54,7 @@ def make(
             # Imported here: stable-baselines3 takes seconds to import and only Atari needs it.
             from stable_baselines3.common import atari_wrappers
 
+            gym.register_envs(ale_py)
             env = gym.make(env_id.value, render_mode=render_mode, **kwargs)
             env = atari_wrappers.NoopResetEnv(env, noop_max=30)
             env = atari_wrappers.MaxAndSkipEnv(env, skip=4)
