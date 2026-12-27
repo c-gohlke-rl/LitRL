@@ -17,7 +17,6 @@ from loguru import logger
 from pydantic import RootModel
 
 from litrl._version import __version__
-from litrl.common.mlflow import EXPERIMENT_ID
 
 if TYPE_CHECKING:
     from litrl.schema.env import EnvSchema
@@ -115,15 +114,11 @@ class RunUploader:
             return
 
         hf_log_path = f"{self.hf_model_run_dir}/mlruns"
-        local_log_path = self.run.log_dir.joinpath(EXPERIMENT_ID, self.run.run_id)
-        if not local_log_path.exists():
-            logger.error(f"local log path not found {local_log_path}")
-            return
         self.hf_api.upload_folder(
             repo_id=os.environ["HF_MODEL_REPO"],
             repo_type=MODEL_REPO_TYPE,
             path_in_repo=hf_log_path,
-            folder_path=local_log_path,
+            folder_path=self.run.log_dir,
             commit_message="Upload mlruns",
         )
 

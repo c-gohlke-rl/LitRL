@@ -97,7 +97,8 @@ class HuggingfaceCallback(ModelCheckpoint):
                 env_cfg=pl_module.env_cfg,
                 run_id=run_id,
                 model_identifier=pl_module.__class__.__name__,
-                log_dir=Path(trainer.logger.save_dir),
+                # An MLflow logger's name is the experiment id and its version the run id.
+                log_dir=Path(trainer.logger.save_dir, str(trainer.logger.name), str(trainer.logger.version)),
                 mp4_dir=mp4_dir,
                 buffer=buffer,
             ),
