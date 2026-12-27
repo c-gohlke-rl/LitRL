@@ -5,7 +5,7 @@ from typing import Generic
 
 import numpy as np
 
-from litrl.env.typing import ActType, AgentID, EnvType, MaskedObs, MaskShape, MultiAgentEnv, ObsShape, SingleAgentEnv
+from litrl.env.typing import ActType, AgentID, EnvType, MaskedObs, MaskShape, MultiAgentEnv, ObsShape
 
 
 class Agent(ABC, Generic[EnvType, ActType]):
@@ -21,17 +21,6 @@ class Agent(ABC, Generic[EnvType, ActType]):
 
     def __str__(self) -> str:
         return self.__class__.__name__
-
-
-class RandomAgent(
-    Agent[SingleAgentEnv[ObsShape, ActType], ActType],
-    Generic[ObsShape, ActType],
-):
-    def get_action(
-        self,
-        env: SingleAgentEnv[ObsShape, ActType],
-    ) -> ActType:
-        return env.action_space.sample()
 
 
 class RandomMultiAgent(
