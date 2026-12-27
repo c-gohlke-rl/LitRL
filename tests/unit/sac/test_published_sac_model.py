@@ -68,8 +68,9 @@ def test_published_masac_run_loads_with_its_checkpoint_weights(tmp_path: Path, m
     callback.uploader.add_env_config()
     checkpoint, config, env_config = callback.uploader.model_operations
     published_path = Path(str(checkpoint.path_or_fileobj))
-    # The replay buffer stays out of the published model.
-    assert published_path.stat().st_size < Path(callback.best_model_path).stat().st_size / 10
+    # The replay buffer stays out of the published model: it is in the training loop's state.
+    assert "loops" in torch.load(callback.best_model_path, weights_only=False)
+    assert "loops" not in torch.load(published_path, weights_only=False)
     files = {
         f"{RUN_DIR}/model.pt": published_path,
         f"{RUN_DIR}/model_config.yaml": Path(str(config.path_or_fileobj)),
