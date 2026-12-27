@@ -96,12 +96,12 @@ class MultiAgentEnv(ABC, Generic[ObsType_co, ActType, AgentID]):
 
     agent_selection: AgentID
     unwrapped: Self
-    truncations: dict[str, int]
-    terminations: dict[str, int]
+    truncations: dict[str, bool]
+    terminations: dict[str, bool]
     infos: dict[str, Any]
     _cumulative_rewards: dict[str, float]
     _agent_selector: agent_selector
-    episode_steps: int  # TODO update properly
+    episode_steps: int
     render_mode: str | None
     metadata: dict[str, Any]
 

@@ -5,7 +5,7 @@ from functools import cache
 from threading import Lock
 from typing import TYPE_CHECKING, Annotated, Any, Generator
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
@@ -69,71 +69,83 @@ def get_hf_client() -> HuggingFaceClient:
     return HuggingFaceClient()
 
 
-def create_app() -> FastAPI:  # noqa: C901 # TODO move to routes
+connect_four_router = APIRouter()
+
+
+@connect_four_router.post(path="/connect_four/play", response_model=GridResponseType)
+def endpoint_play(
+    action: int,
+    app_state: Annotated[AppState, Depends(dependency=exclusive_game)],
+) -> GridResponseType:
+    if not app_state.is_humans_turn():
+        raise HTTPException(status.HTTP_409_CONFLICT, "it is the bot's turn")
+    if not app_state.is_legal(action):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"column {action} cannot be played")
+    return app_state.step(action)
+
+
+@connect_four_router.get(path="/connect_four/observe", response_model=ObserveResponseType)
+def endpoint_observe(
+    app_state: Annotated[AppState, Depends(dependency=get_app_state)],
+) -> ObserveResponseType:
+    busy = app_state.lock.locked()  # read before the board: once the game is free, the board holds the move
+    response = app_state.observe()
+    return ObserveResponseType(grid=response.grid, outcome=response.outcome, turn=response.turn, busy=busy)
+
+
+@connect_four_router.post(path="/connect_four/bot_play", response_model=BotResponseType)
+def endpoint_bot_play(
+    cpu_config: CpuConfig,
+    app_state: Annotated[AppState, Depends(dependency=exclusive_game)],
+) -> BotResponseType:
+    if app_state.is_humans_turn():
+        raise HTTPException(status.HTTP_409_CONFLICT, "it is the human's turn")
+    app_state.set_config(cpu_config)
+    action = app_state.get_action()
+    response = app_state.step(action)
+    return BotResponseType(
+        grid=response.grid,
+        outcome=response.outcome,
+        turn=response.turn,
+        action=action,
+    )
+
+
+@connect_four_router.get(path="/connect_four/bot_progress", response_model=float)
+def endpoint_bot_progress(
+    app_state: Annotated[AppState, Depends(dependency=get_app_state)],
+) -> float:
+    if isinstance(app_state.agent, MCTSAgent):
+        if app_state.agent.mcts is None:
+            return 1.0
+        return float(app_state.agent.mcts.root.visits / app_state.agent.mcts.cfg.simulations)
+    return 1.0
+
+
+@connect_four_router.get(path="/connect_four/reset", response_model=GridResponseType)
+def endpoint_reset(
+    app_state: Annotated[AppState, Depends(dependency=exclusive_game)],
+) -> GridResponseType:
+    return app_state.reset()
+
+
+videos_router = APIRouter()
+
+
+@videos_router.get(path="/get_huggingface_video")
+def endpoint_get_huggingface_video(
+    env_id: GymId | PettingZooId,
+    hf_client: Annotated[HuggingFaceClient, Depends(dependency=get_hf_client)],
+) -> StreamingResponse:
+    return stream_mp4(mp4_path=hf_client.mp4_paths[env_id.value])
+
+
+def create_app() -> FastAPI:
     app = FastAPI()
 
     @app.get("/")
     async def redirect_to_docs() -> RedirectResponse:
         return RedirectResponse("/docs")
-
-    @app.post(path="/connect_four/play", response_model=GridResponseType)
-    def endpoint_play(
-        action: int,
-        app_state: Annotated[AppState, Depends(dependency=exclusive_game)],
-    ) -> GridResponseType:
-        if not app_state.is_humans_turn():
-            raise HTTPException(status.HTTP_409_CONFLICT, "it is the bot's turn")
-        if not app_state.is_legal(action):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"column {action} cannot be played")
-        return app_state.step(action)
-
-    @app.get(path="/connect_four/observe", response_model=ObserveResponseType)
-    def endpoint_observe(
-        app_state: Annotated[AppState, Depends(dependency=get_app_state)],
-    ) -> ObserveResponseType:
-        busy = app_state.lock.locked()  # read before the board: once the game is free, the board holds the move
-        response = app_state.observe()
-        return ObserveResponseType(grid=response.grid, outcome=response.outcome, turn=response.turn, busy=busy)
-
-    @app.post(path="/connect_four/bot_play", response_model=BotResponseType)
-    def endpoint_bot_play(
-        cpu_config: CpuConfig,
-        app_state: Annotated[AppState, Depends(dependency=exclusive_game)],
-    ) -> BotResponseType:
-        if app_state.is_humans_turn():
-            raise HTTPException(status.HTTP_409_CONFLICT, "it is the human's turn")
-        app_state.set_config(cpu_config)
-        action = app_state.get_action()
-        response = app_state.step(action)
-        return BotResponseType(
-            grid=response.grid,
-            outcome=response.outcome,
-            turn=response.turn,
-            action=action,
-        )
-
-    @app.get(path="/connect_four/bot_progress", response_model=float)
-    def endpoint_bot_progress(
-        app_state: Annotated[AppState, Depends(dependency=get_app_state)],
-    ) -> float:
-        if isinstance(app_state.agent, MCTSAgent):
-            if app_state.agent.mcts is None:
-                return 1.0
-            return float(app_state.agent.mcts.root.visits / app_state.agent.mcts.cfg.simulations)
-        return 1.0
-
-    @app.get(path="/connect_four/reset", response_model=GridResponseType)
-    def endpoint_reset(
-        app_state: Annotated[AppState, Depends(dependency=exclusive_game)],
-    ) -> GridResponseType:
-        return app_state.reset()
-
-    @app.get(path="/get_huggingface_video")
-    def endpoint_get_huggingface_video(
-        env_id: GymId | PettingZooId,
-        hf_client: Annotated[HuggingFaceClient, Depends(dependency=get_hf_client)],
-    ) -> StreamingResponse:
-        return stream_mp4(mp4_path=hf_client.mp4_paths[env_id.value])
 
     @app.exception_handler(exc_class_or_status_code=RequestValidationError)
     async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -145,6 +157,8 @@ def create_app() -> FastAPI:  # noqa: C901 # TODO move to routes
         message = "; ".join(f"{'.'.join(map(str, error['loc']))}: {error['msg']}" for error in exc.errors())
         return JSONResponse(content={"message": message}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
 
+    app.include_router(connect_four_router)
+    app.include_router(videos_router)
     app.add_middleware(
         middleware_class=CORSMiddleware,
         allow_origins="*",
