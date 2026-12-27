@@ -13,9 +13,10 @@ EnvType = MultiAgentEnv[Any, int, Any]
 
 
 class StochasticActor(Agent[EnvType, int]):
-    def __init__(self, actor: Actor) -> None:
+    def __init__(self, actor: Actor, generator: torch.Generator) -> None:
         super().__init__()
         self.actor = actor
+        self._generator = generator
 
     def get_action(self, env: EnvType) -> int:
         obs = env.observe(env.agent_selection)
@@ -23,7 +24,7 @@ class StochasticActor(Agent[EnvType, int]):
         out = self.actor(process_obs(obs["observation"], self.actor.device)).flatten().cpu()
         out[~mask] = -float("inf")
         probabilities = torch.softmax(out, dim=-1)
-        action = int(torch.distributions.Categorical(probabilities).sample().item())
+        action = int(torch.multinomial(probabilities, 1, generator=self._generator).item())
         if not mask[action]:
             msg = "Took illegal action!"
             raise ValueError(msg)

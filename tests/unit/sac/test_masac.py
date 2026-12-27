@@ -5,17 +5,21 @@ import torch
 
 from litrl import make
 from litrl.common.agent import RandomMultiAgent
+from litrl.common.config import ConfigId, get_config
 from litrl.env.typing import PettingZooId
 from litrl.model.sac.agents import SacStochasticAgent
 from litrl.model.sac.masac import MaSac
 from litrl.model.sac.model import Actor
-from litrl.schema.model import NetworkType
+from litrl.schema.model import MultiagentConfigSchema, NetworkType
 
 
 def masac_with_actor() -> MaSac:
-    """Build a MaSac holding only an actor: `update_actor` needs nothing else."""
+    """Build a MaSac holding only its config and an actor: `update_actor` needs nothing else."""
     model = MaSac.__new__(MaSac)
     torch.nn.Module.__init__(model)
+    cfg = get_config(ConfigId.MASAC_CONNECT_FOUR).model.cfg
+    assert isinstance(cfg, MultiagentConfigSchema)
+    model.cfg = cfg
     model.actor = Actor(
         observation_shape=(84,), n_actions=np.int64(7), hidden_size=8, n_hidden_layers=1, network=NetworkType.MLP
     )
