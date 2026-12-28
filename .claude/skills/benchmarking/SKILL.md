@@ -13,8 +13,11 @@ There is no separate benchmark script: a run is `python -m litrl` with `key=valu
 
 - **Store**: a file-based MLflow store at `~/mlflow` (`trainer.logger.save_dir` in the config), shared by every checkout and worktree.
 - **Metrics**: `val_reward` (once per epoch) and `epoch` for every model. SAC and MASAC add `episode_reward`,
-  `critic_loss`, `actor_loss`, `alpha`, `entropy`, `q` and `logits_std` (0 when the policy no longer looks at the state),
-  AlphaGo `actor_loss`, `critic_loss`, `actor_effective_moves`, one reward per validation pairing and, per epoch of self-play, `self_play_effective_moves` (1 to 7: how many moves the search spreads its simulations over) and `self_play_game_length`. The x axis is the training step.
+  `critic_loss`, `td_error_q1` and `td_error_q2` (each critic's mean absolute TD error, in Q units), `actor_loss`, `alpha`,
+  `entropy`, `q` and `logits_std` (0 when the policy no longer looks at the state),
+  AlphaGo `actor_loss`, `critic_loss`, `actor_effective_moves`, one reward per validation pairing and, per epoch of self-play,
+  `self_play_effective_moves` (1 to 7: how many moves the search spreads its simulations over) and `self_play_game_length`.
+  The x axis is the training step.
 - **Config as params**: the `model.cfg` block is logged as MLflow params named `cfg/<key>` and the `env` block as `env_cfg/<key>`,
   nested keys with slashes: `cfg/lr`, `cfg/seed`, `cfg/buffer/batch_size`, `env_cfg/id`.
 - **Config as tags**: `run_tags` (`litrl/train.py`) sets `tags.model` (`model.id`), `tags.env` (`env.id`),
@@ -35,7 +38,8 @@ uv run -m litrl --config=sac_cartpole load_path=null \
 - Any config value can be overridden: `model.cfg.lr=3e-4`, `trainer.limit_train_batches=1000`.
 - One epoch is `trainer.limit_train_batches` steps (default 5000). Validation and `val_reward` come once per epoch.
 - For a comparison, give every variant the same budget and the same set of seeds, and change only the value under test.
-- Runs are independent processes, so variants can be started in parallel as background commands.
+- Runs are independent processes, so variants can be started in parallel as background commands: at most 5 at a time,
+  the rest queued. Watch the load and the memory while they run and stop the newest runs when either gets too high (see `CLAUDE.md`).
   The progress bar floods a log file; pipe it through `tr '\r' '\n' | grep --line-buffered -v "it/s"`.
 - Before a long run, check that the config works with a short one: `trainer.max_epochs=1 trainer.limit_train_batches=200`.
 
