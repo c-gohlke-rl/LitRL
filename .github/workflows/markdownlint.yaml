@@ -1,8 +1,11 @@
 name: Lint Markdown
-on: 
+on:
   push:
     branches:
       - "**"
+      # The merge queue's branches are tested through the merge_group event.
+      - "!gh-readonly-queue/**"
+  merge_group:
 
 permissions:
   contents: read
