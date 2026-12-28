@@ -19,11 +19,8 @@ test("the video is requested without headers of its own, so that the browser sen
   get.mockResolvedValue({ data: new Blob() });
   URL.createObjectURL = () => "blob:video";
   const { container } = render(<EnvContainer name="Acrobot-v1" />);
-  await waitFor(() =>
-    expect(container.querySelector("video")?.src).toBe("blob:video")
-  );
-  expect(get).toHaveBeenCalledWith(
-    expect.stringMatching(/\/get_huggingface_video\?env_id=Acrobot-v1$/),
-    { responseType: "blob" }
-  );
+  await waitFor(() => expect(container.querySelector("video")?.src).toBe("blob:video"));
+  expect(get).toHaveBeenCalledWith(expect.stringMatching(/\/get_huggingface_video\?env_id=Acrobot-v1$/), {
+    responseType: "blob",
+  });
 });

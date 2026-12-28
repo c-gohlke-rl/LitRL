@@ -1,25 +1,10 @@
 import React, { useRef } from "react";
-import {
-  IonButton,
-  IonItem,
-  IonList,
-  IonSelect,
-  IonSelectOption,
-} from "@ionic/react";
+import { IonButton, IonItem, IonList, IonSelect, IonSelectOption } from "@ionic/react";
 import { IonRange } from "@ionic/react";
 import { CpuConfig, DEFAULT_CPU_CONFIG } from "../game/Game";
-import {
-  IonSelectCustomEvent,
-  SelectChangeEventDetail,
-} from "@ionic/core/dist/types/interface";
+import { IonSelectCustomEvent, SelectChangeEventDetail } from "@ionic/core/dist/types/interface";
 
-import {
-  IonButtons,
-  IonModal,
-  IonContent,
-  IonToolbar,
-  IonTitle,
-} from "@ionic/react";
+import { IonButtons, IonModal, IonContent, IonToolbar, IonTitle } from "@ionic/react";
 
 import "./modal.css";
 
@@ -37,8 +22,7 @@ function Modal({ cpuConfig, setCpuConfig }: ModalProps) {
   }
 
   function MCTSConfig() {
-    const simulations =
-      cpuConfig.simulations ?? DEFAULT_CPU_CONFIG.simulations!;
+    const simulations = cpuConfig.simulations ?? DEFAULT_CPU_CONFIG.simulations!;
     return (
       <>
         <IonItem>
@@ -99,9 +83,7 @@ function Modal({ cpuConfig, setCpuConfig }: ModalProps) {
                 label="Agent"
                 value={cpuConfig.agentType}
                 interface="popover"
-                onIonChange={(
-                  e: IonSelectCustomEvent<SelectChangeEventDetail>
-                ) => {
+                onIonChange={(e: IonSelectCustomEvent<SelectChangeEventDetail>) => {
                   setCpuConfig((prev: CpuConfig) => ({
                     ...prev,
                     agentType: e.detail.value,
