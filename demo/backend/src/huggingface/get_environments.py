@@ -6,7 +6,10 @@ if TYPE_CHECKING:
     from huggingface_hub import HfApi
 import os
 
+from loguru import logger
+
 from litrl.common.huggingface import DEFAULT_MODEL_REPO
+from litrl.env.typing import GymId, PettingZooId
 from src.constants import ENV_RESULTS_FILE_DEPTH, MODEL_REPO_TYPE
 
 
@@ -17,5 +20,8 @@ def get_environments(hf_api: HfApi) -> list[str]:
         vals = file.split("/")
         # e.g. ['models', 'CartPole-v1', 'results.yaml']
         if len(vals) == ENV_RESULTS_FILE_DEPTH and vals[2] == "results.yaml" and vals[0] == "models":
-            environments.append(vals[1])
+            if vals[1] in GymId or vals[1] in PettingZooId:
+                environments.append(vals[1])
+            else:
+                logger.warning(f"Skipping models/{vals[1]}: not an environment this version knows")
     return environments
