@@ -14,3 +14,7 @@ window.matchMedia =
       removeListener: function () {},
     };
   };
+
+// Ionic's <ion-app> starts its browser-only helpers (tap handling, status bar, keyboard) from an idle callback.
+// jsdom has none, so Ionic falls back to a 32 ms timer, which can fire after a test file's window is gone.
+window.requestIdleCallback = () => 0;
