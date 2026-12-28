@@ -76,6 +76,13 @@ LitRL requires Python 3.13 or 3.14 (tested on 3.13).
 uv pip install LitRL
 ```
 
+The Atari environments (`sac_breakout`) need the `atari` extra. It is optional because `ale-py` is licensed under
+GPL-2.0 while LitRL is MIT, and because opencv adds about 60 MB to an install.
+
+```bash
+uv pip install "LitRL[atari]"
+```
+
 ## Run demo locally
 
 ```bash

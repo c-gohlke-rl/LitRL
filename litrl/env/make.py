@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import importlib
 from typing import TYPE_CHECKING, Any, SupportsFloat, cast
 
-import ale_py
 import gymnasium as gym
 from gymnasium.wrappers import FrameStackObservation, GrayscaleObservation, ResizeObservation
 from loguru import logger
@@ -19,6 +19,8 @@ from litrl.env.unit_commitment import UnitCommitment
 from litrl.schema.agent import OpponentAgent
 
 if TYPE_CHECKING:
+    from types import ModuleType
+
     import numpy as np
 
     from litrl.schema.agent import OpponentSchema
@@ -27,6 +29,10 @@ if TYPE_CHECKING:
 ATARI_CONSOLE_FPS = 60
 ATARI_FRAME_SKIP = 4  # console frames played per step, of which the last is rendered
 ATARI_FIRE = 1
+ATARI_EXTRA_MISSING = (
+    "{env_id} needs the Atari emulator (ale-py) and opencv, which are not installed. "
+    'Install them with: pip install "litrl[atari]"'
+)
 
 
 class FireOnLifeLossEnv(gym.Wrapper[Any, Any, Any, Any]):
@@ -46,6 +52,15 @@ class FireOnLifeLossEnv(gym.Wrapper[Any, Any, Any, Any]):
         step = self.env.step(ATARI_FIRE if self._life_lost else action)
         self._life_lost = ale.lives() < lives
         return step
+
+
+def import_atari_emulator(env_id: GymId) -> ModuleType:
+    """Return `ale_py`, the package of the `atari` extra that holds the Atari environments."""
+    try:
+        importlib.import_module("cv2")  # gymnasium's ResizeObservation resizes with opencv
+        return importlib.import_module("ale_py")
+    except ModuleNotFoundError as error:
+        raise ModuleNotFoundError(ATARI_EXTRA_MISSING.format(env_id=env_id.value), name=error.name) from error
 
 
 def make_multiagent(**kwargs: Any) -> ConnectFour:
@@ -71,6 +86,7 @@ def make(
         case GymId.CARTPOLE | GymId.LUNAR_LANDER:
             env = gym.make(id=env_id.value, render_mode=render_mode, **kwargs)
         case GymId.BREAKOUT:
+            ale_py = import_atari_emulator(env_id)
             # Imported here: stable-baselines3 takes seconds to import and only Atari needs it.
             from stable_baselines3.common import atari_wrappers
 
