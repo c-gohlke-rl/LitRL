@@ -90,19 +90,13 @@ async function reset(applyState: (state: GameState) => void): Promise<void> {
   try {
     res = await gameApi.get(apiUrl + "/connect_four/reset");
   } catch (error) {
-    console.warn(
-      "the game could not be restarted, the bot may still be thinking",
-      error
-    );
+    console.warn("the game could not be restarted, the bot may still be thinking", error);
     return;
   }
   applyState(res.data);
 }
 
-async function sendPlay(
-  column: number,
-  applyState: (state: GameState) => void
-): Promise<void> {
+async function sendPlay(column: number, applyState: (state: GameState) => void): Promise<void> {
   let config = {
     params: {
       action: column,
@@ -166,8 +160,7 @@ async function botTurn(
       return true;
     }
     let state = await observe();
-    const refusedAsBusy =
-      axios.isAxiosError(error) && error.response?.status === HTTP_CONFLICT;
+    const refusedAsBusy = axios.isAxiosError(error) && error.response?.status === HTTP_CONFLICT;
     // The server is still working on a request sent before the page was reloaded: follow it until it has ended.
     while (refusedAsBusy && state !== null && state.busy) {
       await new Promise((r) => setTimeout(r, BUSY_RETRY_MS));
@@ -193,9 +186,7 @@ async function botTurn(
   }
 }
 
-async function pollProgress(
-  setProgress: (progress: number) => void
-): Promise<void> {
+async function pollProgress(setProgress: (progress: number) => void): Promise<void> {
   try {
     const progress = await gameApi.get(apiUrl + "/connect_four/bot_progress");
     setProgress(progress.data);
@@ -327,12 +318,7 @@ const Game = () => {
       return;
     }
     botRequested.current = true;
-    botTurn(
-      cpuConfig,
-      applyState,
-      setCpuProgress,
-      () => unmounted.current
-    ).then((played) => {
+    botTurn(cpuConfig, applyState, setCpuProgress, () => unmounted.current).then((played) => {
       botRequested.current = false;
       if (!unmounted.current) {
         setBotFailed(!played);
@@ -345,11 +331,7 @@ const Game = () => {
       <IonGrid>
         <IonRow>
           <IonCol>
-            <IonButton
-              id="open-modal"
-              expand="block"
-              style={{ maxWidth: "80%", margin: "auto" }}
-            >
+            <IonButton id="open-modal" expand="block" style={{ maxWidth: "80%", margin: "auto" }}>
               Config
             </IonButton>
           </IonCol>

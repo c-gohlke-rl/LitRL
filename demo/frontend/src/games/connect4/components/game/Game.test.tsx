@@ -1,11 +1,5 @@
 import React from "react";
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
@@ -14,13 +8,7 @@ vi.mock("axios", () => ({
 }));
 
 vi.mock("../modal/Modal", () => ({
-  default: ({
-    cpuConfig,
-    setCpuConfig,
-  }: {
-    cpuConfig: object;
-    setCpuConfig: (cpuConfig: object) => void;
-  }) => (
+  default: ({ cpuConfig, setCpuConfig }: { cpuConfig: object; setCpuConfig: (cpuConfig: object) => void }) => (
     <>
       <output>{JSON.stringify(cpuConfig)}</output>
       <button
@@ -40,14 +28,10 @@ vi.mock("../modal/Modal", () => ({
 
 import Game from "./Game";
 
-const EMPTY_GRID = Array.from({ length: 6 }, () =>
-  Array.from({ length: 7 }, () => [0, 0])
-);
+const EMPTY_GRID = Array.from({ length: 6 }, () => Array.from({ length: 7 }, () => [0, 0]));
 
 function botPlayCalls(): unknown[][] {
-  return api.post.mock.calls.filter(([url]) =>
-    String(url).endsWith("/connect_four/bot_play")
-  );
+  return api.post.mock.calls.filter(([url]) => String(url).endsWith("/connect_four/bot_play"));
 }
 
 function serverWaitsFor(turn: string) {
@@ -59,11 +43,7 @@ function serverWaitsFor(turn: string) {
 }
 
 // A server whose progress stands still, as while it loads a model; the test changes `game` as the game goes on.
-function serverWithGame(game: {
-  grid: number[][][];
-  turn: string;
-  busy: boolean;
-}) {
+function serverWithGame(game: { grid: number[][][]; turn: string; busy: boolean }) {
   const counts = { observed: 0 };
   api.get.mockImplementation(async (url: string) => {
     if (url.endsWith("/connect_four/bot_progress")) {
@@ -129,18 +109,14 @@ test("a failed bot move can be retried", async () => {
   fireEvent.click(await screen.findByText("The bot could not play. Retry"));
 
   await waitFor(() => expect(botPlayCalls()).toHaveLength(2));
-  await waitFor(() =>
-    expect(screen.queryByText("The bot could not play. Retry")).toBeNull()
-  );
+  await waitFor(() => expect(screen.queryByText("The bot could not play. Retry")).toBeNull());
 });
 
 test("the opponent settings survive a reload of the page", async () => {
   serverWaitsFor("human");
   const firstLoad = render(<Game />);
   fireEvent.click(screen.getByText("pick settings"));
-  await waitFor(() =>
-    expect(screen.getByRole("status").textContent).toContain("3000")
-  );
+  await waitFor(() => expect(screen.getByRole("status").textContent).toContain("3000"));
   firstLoad.unmount();
 
   serverWaitsFor("bot");
@@ -184,9 +160,7 @@ test("the bot's move is not asked for again while the server reports the game bu
 });
 
 test("the board is shown without another request when the earlier request has played the bot's move", async () => {
-  const BOT_MOVED_GRID = EMPTY_GRID.map((row, rowIndex) =>
-    row.map((cell) => (rowIndex === 5 ? [1, 0] : cell))
-  );
+  const BOT_MOVED_GRID = EMPTY_GRID.map((row, rowIndex) => row.map((cell) => (rowIndex === 5 ? [1, 0] : cell)));
   const game = { grid: EMPTY_GRID, turn: "bot", busy: true };
   const counts = serverWithGame(game);
   api.post.mockRejectedValue({ response: { status: 409 } });
@@ -197,10 +171,7 @@ test("the board is shown without another request when the earlier request has pl
   });
   Object.assign(game, { grid: BOT_MOVED_GRID, turn: "human", busy: false });
 
-  await waitFor(
-    () => expect(container.querySelectorAll("img.disk")).toHaveLength(7),
-    { timeout: 3000 }
-  );
+  await waitFor(() => expect(container.querySelectorAll("img.disk")).toHaveLength(7), { timeout: 3000 });
   expect(botPlayCalls()).toHaveLength(1);
   expect(screen.queryByText("The bot could not play. Retry")).toBeNull();
 });
