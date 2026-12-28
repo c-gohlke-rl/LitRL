@@ -12,7 +12,6 @@ from huggingface_hub import hf_hub_download
 from torchrl.data.replay_buffers.replay_buffers import TensorDictReplayBuffer
 
 from litrl.common.dummy_loader import DummyLoader
-from litrl.common.huggingface import DATASET_REPO_TYPE
 from litrl.common.replay_storage import FilledMemmapStorage
 from litrl.env.make import make_env, make_opponent
 from litrl.env.static_opponent import StaticOpponentEnv
@@ -20,7 +19,7 @@ from litrl.env.typing import SingleAgentEnv
 from litrl.model.alphago.actor import Actor
 from litrl.model.alphago.critic import Critic
 from litrl.model.alphago.experience import Experience
-from litrl.model.alphago.gen_dataset import gen_dataset
+from litrl.model.alphago.gen_dataset import DATASET_REPO_TYPE, gen_dataset
 from litrl.model.base_module import LitRLModule
 from litrl.schema.callback import Metric
 from litrl.schema.model import AlphaGoConfigSchema

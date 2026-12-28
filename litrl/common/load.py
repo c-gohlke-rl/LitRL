@@ -8,7 +8,14 @@ import yaml
 from huggingface_hub import HfApi
 from pydantic import TypeAdapter
 
-from litrl.common.huggingface import DEFAULT_MODEL_REPO
+from litrl.common.hub_upload import (
+    DEFAULT_MODEL_REPO,
+    RESULTS_FILE,
+    RUN_CHECKPOINT,
+    RUN_ENV_CONFIG,
+    RUN_MODEL_CONFIG,
+    hub_path,
+)
 from litrl.model.alphago.model import AlphaGo
 from litrl.model.sac.masac import MaSac
 from litrl.model.sac.model import Sac
@@ -47,7 +54,7 @@ class NoPublishedRunError(Exception):
 
 def best_run_id(env: PettingZooId | GymId, model: ModelId) -> str:
     """Name the published run of `model` on `env` with the best score; of equal scores, the newest run."""
-    results_path = f"models/{env.value}/{model.value}/results.yaml"
+    results_path = hub_path(env.value, model.value, RESULTS_FILE)
     with _download(results_path).open() as file:
         results: dict[str, float] | None = yaml.safe_load(file)
     if not results:
@@ -62,9 +69,9 @@ def load(
     run_id: str,
 ) -> Any:
     """Build a published model from its configs and load its checkpoint."""
-    run_dir = f"models/{env.value}/{model.value}/{run_id}"
-    model_path = _download(f"{run_dir}/model.pt")
-    cfg = load_model_config(_download(f"{run_dir}/model_config.yaml"))
-    env_cfg = load_env_config(_download(f"{run_dir}/env_config.yaml"))
+    run_dir = hub_path(env.value, model.value, run_id)
+    model_path = _download(f"{run_dir}/{RUN_CHECKPOINT}")
+    cfg = load_model_config(_download(f"{run_dir}/{RUN_MODEL_CONFIG}"))
+    env_cfg = load_env_config(_download(f"{run_dir}/{RUN_ENV_CONFIG}"))
     # The checkpoint comes from our own model repo and holds the pickled config next to the weights.
     return MODELS[model].load_from_checkpoint(model_path, cfg=cfg, env_cfg=env_cfg, weights_only=False)  # nosec B614

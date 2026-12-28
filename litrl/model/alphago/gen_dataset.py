@@ -14,9 +14,10 @@ from litrl.algo.mcts.agent import MCTSAgent
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.rollout import VanillaRollout
 from litrl.common.agent import RandomMultiAgent
-from litrl.common.huggingface import DATASET_REPO_TYPE
 from litrl.env.make import make_multiagent
 from litrl.model.alphago.experience import Experience
+
+DATASET_REPO_TYPE = "dataset"
 
 
 def upload_to_huggingface(experience: Experience) -> None:
