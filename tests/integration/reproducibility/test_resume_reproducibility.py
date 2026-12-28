@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from typing import Any
 
@@ -37,9 +38,23 @@ RUNS = [
         id="alphago",
     ),
 ]
+ACCELERATORS = [
+    "cpu",
+    pytest.param(
+        "auto",
+        # GitHub's runners have no usable accelerator (MPS on the macOS runners runs out of memory).
+        marks=pytest.mark.skipif(
+            not (torch.cuda.is_available() or torch.backends.mps.is_available()) or "CI" in os.environ,
+            reason="needs a GPU",
+        ),
+        id="gpu",
+    ),
+]
 
 
-def fit(model: LitRLModule[Any], tmp_path: Path, max_epochs: int, ckpt_path: str | None = None) -> str:
+def fit(
+    model: LitRLModule[Any], tmp_path: Path, max_epochs: int, accelerator: str, ckpt_path: str | None = None
+) -> str:
     """Train up to `max_epochs`, from the checkpoint if there is one, and return the path of the best checkpoint."""
     callback = HuggingfaceCallback(
         mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD, upload_model=False, local_path=tmp_path
@@ -47,7 +62,7 @@ def fit(model: LitRLModule[Any], tmp_path: Path, max_epochs: int, ckpt_path: str
     trainer = Trainer(
         callbacks=[callback],
         logger=LitRLLogger(save_dir=str(tmp_path.joinpath("mlruns"))),
-        accelerator="cpu",
+        accelerator=accelerator,
         max_epochs=max_epochs,
         limit_train_batches=STEPS_PER_EPOCH,
         num_sanity_val_steps=0,
@@ -57,22 +72,24 @@ def fit(model: LitRLModule[Any], tmp_path: Path, max_epochs: int, ckpt_path: str
     return callback.best_model_path
 
 
+@pytest.mark.parametrize("accelerator", ACCELERATORS)
 @pytest.mark.parametrize(("config_id", "overrides"), RUNS)
 def test_resumed_run_ends_with_the_weights_of_an_uninterrupted_run(
     config_id: ConfigId,
     overrides: list[str],
+    accelerator: str,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("HF_DATASET_REPO", raising=False)
     cfg = get_config(config_id, overrides=overrides)
     uninterrupted = make_model(cfg)
-    fit(uninterrupted, tmp_path.joinpath("uninterrupted"), max_epochs=2)
+    fit(uninterrupted, tmp_path.joinpath("uninterrupted"), max_epochs=2, accelerator=accelerator)
 
     first = make_model(cfg)
-    checkpoint = fit(first, tmp_path.joinpath("first"), max_epochs=1)
+    checkpoint = fit(first, tmp_path.joinpath("first"), max_epochs=1, accelerator=accelerator)
     resumed = make_model(cfg)
-    fit(resumed, tmp_path.joinpath("resumed"), max_epochs=2, ckpt_path=checkpoint)
+    fit(resumed, tmp_path.joinpath("resumed"), max_epochs=2, accelerator=accelerator, ckpt_path=checkpoint)
 
     weights = uninterrupted.state_dict()
     assert resumed.state_dict().keys() == weights.keys()
@@ -96,7 +113,7 @@ def test_resumed_run_continues_its_random_streams(
     monkeypatch.delenv("HF_DATASET_REPO", raising=False)
     cfg = get_config(config_id, overrides=overrides)
     first = make_model(cfg)
-    checkpoint_path = fit(first, tmp_path, max_epochs=1)
+    checkpoint_path = fit(first, tmp_path, max_epochs=1, accelerator="cpu")
     checkpoint = torch.load(checkpoint_path, weights_only=False)
     # Nothing draws between the checkpoint of the last epoch and the end of the run.
     expected_draws = [generator.random() for generator in first._generators()]
