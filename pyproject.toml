@@ -36,7 +36,6 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-  "swig==4.5.1",
   "Pillow==13.0.0",
   "lightning==2.6.6",
   "gymnasium[box2d]==1.4.0",
