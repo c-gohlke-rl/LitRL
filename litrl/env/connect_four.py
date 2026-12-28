@@ -22,6 +22,10 @@ ConnectFourObsShape: TypeAlias = npt.NDArray[np.int8]  # shape (7, 6)
 ConnectFourMaskShape: TypeAlias = npt.NDArray[np.int8]  # shape (7,)
 ConnectFourMaskedObs: TypeAlias = MaskedObs[ConnectFourObsShape, ConnectFourMaskShape]
 ConnectFourAgentID: TypeAlias = Literal["player_0", "player_1"]
+N_ROWS = 6
+N_COLUMNS = 7
+LINE_LENGTH = 4
+LINE_DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))  # (row, column) steps: horizontal, vertical, both diagonals
 
 
 class ConnectFour(ConnectFourRaw, MultiAgentEnv[ConnectFourMaskedObs, ConnectFourActType, ConnectFourAgentID]):  # type: ignore[misc]
@@ -34,6 +38,7 @@ class ConnectFour(ConnectFourRaw, MultiAgentEnv[ConnectFourMaskedObs, ConnectFou
         self.board: FlatBoard
         self.possible_agents: list[ConnectFourAgentID]
         self.episode_steps: int
+        self._last_action: int
 
     @property
     def unwrapped(self) -> Self:  # type: ignore[override]
@@ -53,9 +58,38 @@ class ConnectFour(ConnectFourRaw, MultiAgentEnv[ConnectFourMaskedObs, ConnectFou
     def step(self, action: int) -> None:
         """Play a move; `episode_steps` only counts moves that were put on the board."""
         game_over = self.terminations[self.agent_selection] or self.truncations[self.agent_selection]
+        self._last_action = action
         super().step(action)  # raises on an illegal move
         if not game_over:
             self.episode_steps += 1
+
+    def check_for_winner(self) -> bool:
+        """Return whether the piece `step` just placed completes a line of four.
+
+        A move can only complete a line through its own cell, so the rest of the board is not read.
+        """
+        board = self.board
+        cell = self._last_action
+        while board[cell] == 0:  # the cells are in row-major order, top row first
+            cell += N_COLUMNS
+        piece = board[cell]
+        row, column = divmod(cell, N_COLUMNS)
+        for row_step, column_step in LINE_DIRECTIONS:
+            length = 1
+            for direction in (1, -1):
+                next_row = row + direction * row_step
+                next_column = column + direction * column_step
+                while (
+                    0 <= next_row < N_ROWS
+                    and 0 <= next_column < N_COLUMNS
+                    and board[next_row * N_COLUMNS + next_column] == piece
+                ):
+                    length += 1
+                    next_row += direction * row_step
+                    next_column += direction * column_step
+            if length >= LINE_LENGTH:
+                return True
+        return False
 
     def copy(self) -> ConnectFour:
         """Return an independent game at the same position; the spaces and the screen are shared."""
