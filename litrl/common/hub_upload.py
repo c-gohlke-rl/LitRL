@@ -18,6 +18,7 @@ from loguru import logger
 from pydantic import RootModel
 
 from litrl._version import __version__
+from litrl.env.env import video_stem
 
 if TYPE_CHECKING:
     from litrl.schema.env import EnvSchema
@@ -160,8 +161,8 @@ class RunUploader:
             logger.error("mp4_dir is None")
             return
         best_metrics = Path(best_model_path).stem.split("__")  # ['val_reward=-51.24', 'epoch=1', 'step=3000']
-        best_epoch = best_metrics[1].strip("epoch=")
-        videos = sorted(self.run.mp4_dir.glob(f"*-epoch-{best_epoch}.mp4"))
+        best_epoch = int(best_metrics[1].strip("epoch="))
+        videos = sorted(self.run.mp4_dir.glob(f"{video_stem('*', best_epoch)}.mp4"))
         if len(videos) == 0:
             msg = f"No video of epoch {best_epoch} in {self.run.mp4_dir}"
             raise FileNotFoundError(msg)

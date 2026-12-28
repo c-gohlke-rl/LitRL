@@ -90,7 +90,7 @@ def test_resumed_run_that_scores_higher_uploads_its_own_checkpoint_and_video(
     resumed.uploader.run.mp4_dir = resumed_dir
     resumed.uploader.staging_dir = resumed_dir
     for epoch in (0, 1):
-        resumed_dir.joinpath(f"rl_video-epoch-{epoch}.mp4").touch()
+        resumed_dir.joinpath(f"rl_video-epoch-{epoch:04d}.mp4").touch()
     resumed_dir.joinpath("video.gif").touch()  # stands for the file the mocked conversion writes
     resumed.uploader.add_video(resumed.best_model_path)
-    assert resumed.uploader.model_operations[0].path_or_fileobj == str(resumed_dir.joinpath("rl_video-epoch-1.mp4"))
+    assert resumed.uploader.model_operations[0].path_or_fileobj == str(resumed_dir.joinpath("rl_video-epoch-0001.mp4"))

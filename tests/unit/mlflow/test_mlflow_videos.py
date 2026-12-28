@@ -26,7 +26,7 @@ def test_validation_videos_are_logged_to_the_run(tmp_path: Path) -> None:
 
     videos = mlflow_logger.experiment.list_artifacts(mlflow_logger.run_id, "videos")
     assert sorted(Path(video.path).name for video in videos) == [
-        f"rl_video-epoch-{epoch}.mp4" for epoch in range(MAX_EPOCHS)
+        f"rl_video-epoch-{epoch:04d}.mp4" for epoch in range(MAX_EPOCHS)
     ]
     assert all(video.file_size > 0 for video in videos)
 
@@ -51,9 +51,9 @@ def test_alphago_validation_videos_are_logged_to_the_run(tmp_path: Path, monkeyp
     videos = mlflow_logger.experiment.list_artifacts(mlflow_logger.run_id, "videos")
     # One video per agent (actor, critic) and opponent (mcts_10, random), and nothing else.
     assert sorted(Path(video.path).name for video in videos) == [
-        "actor_mcts_10-epoch-0.mp4",
-        "actor_random-epoch-0.mp4",
-        "critic_mcts_10-epoch-0.mp4",
-        "critic_random-epoch-0.mp4",
+        "actor_mcts_10-epoch-0000.mp4",
+        "actor_random-epoch-0000.mp4",
+        "critic_mcts_10-epoch-0000.mp4",
+        "critic_random-epoch-0000.mp4",
     ]
     assert all(video.file_size > 0 for video in videos)

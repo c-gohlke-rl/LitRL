@@ -6,6 +6,7 @@ import torch
 from lightning import LightningModule
 from lightning.pytorch.loggers import MLFlowLogger
 
+from litrl.env.env import video_stem
 from litrl.schema.model import ModelConfigSchemaType
 
 if TYPE_CHECKING:
@@ -72,5 +73,5 @@ class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
         if val_env.recording:
             # The last episode's video is otherwise only written at the next reset.
             val_env.stop_recording()
-        for video in sorted(val_env.video_folder.glob(f"*-epoch-{self.current_epoch}.mp4")):
+        for video in sorted(val_env.video_folder.glob(f"{video_stem('*', self.current_epoch)}.mp4")):
             self.logger.experiment.log_artifact(self.logger.run_id, str(video), artifact_path="videos")
