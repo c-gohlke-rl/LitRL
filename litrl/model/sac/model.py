@@ -19,6 +19,7 @@ from torchmetrics import MeanSquaredError
 from torchmetrics.aggregation import RunningMean
 from torchrl.data.replay_buffers.replay_buffers import TensorDictReplayBuffer
 
+from litrl.common.buffer_loader import BufferLoader
 from litrl.common.constants import ILLEGAL_LOGIT
 from litrl.common.dummy_loader import DummyLoader
 from litrl.common.observation import process_obs
@@ -429,14 +430,14 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
     def random_action(self, mask: Mask) -> ActionType:
         return self.env.action_space.sample(mask)  # type: ignore[no-any-return]  # the action type is not in the env's type
 
-    def train_dataloader(self) -> DataLoader[Experience]:
+    def train_dataloader(self) -> BufferLoader:
         # A resumed run already holds the experience of its checkpoint.
         if self.cfg.warm_start_steps is not None and len(self.buffer) == 0:
             logger.info(f"Warm start, collecting {int(self.cfg.warm_start_steps)} steps with a random policy")
             for _ in range(int(self.cfg.warm_start_steps)):
                 action = self.random_action(self.mask)
                 self.experience_step(action)
-        return self.buffer  # type: ignore[no-any-return]
+        return BufferLoader(self.buffer)
 
     def val_dataloader(self) -> DataLoader[Generator[None, None, None]]:
         """Return a dummy dataset that will be ignored."""
