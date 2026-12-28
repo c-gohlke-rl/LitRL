@@ -39,6 +39,7 @@ class TestHuggingFaceClient:
         FakeHuggingFaceClient.video_path = tmp_path.joinpath("demo.mp4")
         FakeHuggingFaceClient.video_path.write_bytes(VIDEO)
         monkeypatch.setattr(app_module, "HuggingFaceClient", FakeHuggingFaceClient)
+        monkeypatch.setattr(app_module, "best_sac_agent", lambda: None)  # startup loads the policy from the Hub
         app_module.get_hf_client.cache_clear()
         yield
         app_module.get_hf_client.cache_clear()  # do not leave the fake behind for other tests
