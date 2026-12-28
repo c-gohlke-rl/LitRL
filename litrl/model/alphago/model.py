@@ -121,7 +121,8 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
     def _self_play_mcts_config(self) -> MCTSConfig:
         """Return the search settings of the self-play games, with copies of the networks as they are now.
 
-        The copies are on the CPU: the search evaluates one position at a time, which is slower on a GPU.
+        The search runs on the CPU: it evaluates one position at a time, which is slower on a GPU.
+        `Module.cpu()` moves the module it is called on, so the search gets copies and training keeps its device.
         """
         selection: Selection
         match self.cfg.self_play_selection:
