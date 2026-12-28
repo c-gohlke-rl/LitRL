@@ -115,16 +115,15 @@ class HuggingfaceCallback(ModelCheckpoint):
         self.kth_value = state_dict["kth_value"]
         self.best_k_models = state_dict["best_k_models"]
 
-    def _upload_own_best(self) -> bool:
+    def _upload_own_best(self) -> None:
         """Upload the best checkpoint if this run saved it; a resumed run starts with the one it continues."""
         if self.best_model_score is None:
             logger.debug(f"No model to upload: {self.best_model_score}")
-            return False
+            return
         if Path(self.best_model_path).parent != Path(str(self.dirpath)):
             logger.info(f"Nothing to upload: no epoch beat the score {self.best_model_score} of the resumed checkpoint")
-            return False
+            return
         self.uploader.upload(self.best_model_path, float(self.best_model_score))
-        return True
 
     def on_exception(  # type: ignore[override]
         self,
@@ -132,13 +131,19 @@ class HuggingfaceCallback(ModelCheckpoint):
         pl_module: LitRLModule[Any],
         exception: BaseException,
     ) -> None:
+        super().on_exception(trainer, pl_module, exception)
         # A fit that has ended did its upload; an exception from then on is not a reason for another one.
-        if self.fit_ended or not self._upload_own_best():
-            return None
-        return super().on_exception(trainer, pl_module, exception)
+        if self.fit_ended:
+            return
+        try:
+            self._upload_own_best()
+        except Exception:
+            # Lightning marks the runs as failed after this hook, so an exception that leaves it does so first.
+            for run_logger in trainer.loggers:
+                run_logger.finalize("failed")
+            raise
 
     def on_fit_end(self, trainer: Trainer, pl_module: LitRLModule[Any]) -> None:  # type: ignore[override]
-        self.fit_ended = True
-        if not self._upload_own_best():
-            return
         super().on_fit_end(trainer, pl_module)
+        self.fit_ended = True
+        self._upload_own_best()

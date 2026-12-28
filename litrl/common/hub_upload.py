@@ -85,13 +85,14 @@ class RunUploader:
             self.add_config()
             self.add_env_config()
             self.add_video(best_model_path)
-            self.add_logs()
             self.hf_api.create_commit(
                 repo_id=os.environ["HF_MODEL_REPO"],
                 repo_type=MODEL_REPO_TYPE,
                 operations=self.model_operations,
                 commit_message="Upload new model run",
             )
+            # The logs are a commit of their own, made once the model they belong to is on the Hub.
+            self.add_logs()
 
         if self.upload_dataset:
             self.ensure_repo(os.environ["HF_DATASET_REPO"], DATASET_REPO_TYPE)

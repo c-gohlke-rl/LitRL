@@ -51,6 +51,22 @@ def test_failed_commit_fails_the_upload(
 
 
 @pytest.mark.usefixtures("_repos")
+def test_failed_model_commit_leaves_no_logs_on_the_hub(
+    post_training_huggingface_callback: HuggingfaceCallback,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    uploader = post_training_huggingface_callback.uploader
+    api = failing_commit_api(MODEL_REPO_TYPE)
+    monkeypatch.setattr(uploader, "hf_api", api)
+    monkeypatch.setattr(uploader, "upload_model", True)
+
+    with pytest.raises(RuntimeError, match=LFS_ERROR):
+        uploader.upload(post_training_huggingface_callback.best_model_path, best_model_score=1.0)
+
+    api.upload_folder.assert_not_called()
+
+
+@pytest.mark.usefixtures("_repos")
 def test_run_without_a_checkpoint_is_not_published(
     post_training_huggingface_callback: HuggingfaceCallback,
     monkeypatch: pytest.MonkeyPatch,
@@ -123,6 +139,43 @@ def test_run_failing_in_training_uploads_its_best_checkpoint(tmp_path: Path, mon
 
     upload.assert_called_once_with(callback.best_model_path, 0.0)
     assert Path(callback.best_model_path).name == "val_reward=0.00__epoch=0__step=64.ckpt"
+
+
+@pytest.mark.usefixtures("_repos")
+def test_failed_upload_of_a_run_failing_in_training_ends_the_mlflow_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(hub_upload, "HfApi", MagicMock(return_value=failing_commit_api(MODEL_REPO_TYPE)))
+    mlflow_logger = LitRLLogger(save_dir=str(tmp_path))
+    trainer = Trainer(callbacks=[HuggingfaceCallback()], logger=mlflow_logger, max_epochs=2, enable_progress_bar=False)
+
+    with pytest.raises(RuntimeError, match=LFS_ERROR):
+        trainer.fit(FailingInSecondEpoch())
+
+    assert mlflow_logger.experiment.get_run(mlflow_logger.run_id).info.status == "FAILED"
+
+
+class FailingInSecondStep(BoringValRewardLoggingActor):
+    def on_train_batch_start(self, batch: object, batch_idx: int) -> None:
+        del batch
+        if batch_idx == 1:
+            raise InterruptedTrainingError
+
+
+def test_run_failing_before_its_first_validation_saves_its_exception_checkpoint(tmp_path: Path) -> None:
+    checkpoints = tmp_path.joinpath("checkpoints")
+    callback = HuggingfaceCallback(
+        upload_model=False, upload_dataset=False, local_path=checkpoints, save_on_exception=True
+    )
+    trainer = Trainer(
+        callbacks=[callback], logger=LitRLLogger(save_dir=str(tmp_path)), max_epochs=1, enable_progress_bar=False
+    )
+
+    with pytest.raises(InterruptedTrainingError):
+        trainer.fit(FailingInSecondStep())
+
+    assert callback.best_model_score is None
+    assert [path.name for path in checkpoints.glob("*.ckpt")] == ["val_reward=0.00__epoch=0__step=1.ckpt"]
 
 
 @pytest.mark.parametrize("video_folder", ["other_epoch_only", "missing"])
