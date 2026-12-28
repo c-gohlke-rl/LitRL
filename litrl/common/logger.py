@@ -17,6 +17,9 @@ class LitRLLogger(MLFlowLogger):
         if "://" in str(save_dir) or str(save_dir).startswith("file:"):
             msg = f"save_dir is the path of the local directory of the MLflow store, not a URI: {save_dir}"
             raise ValueError(msg)
+        if str(save_dir).startswith("~"):
+            msg = f"save_dir starts with a ~ that is not expanded, which MLflow takes for a directory name: {save_dir}"
+            raise ValueError(msg)
         super().__init__(
             experiment_name="Default",  # MLflow's own experiment, where runs and their artifacts share a folder
             tracking_uri=str(save_dir),
