@@ -19,6 +19,7 @@ def test_a_relative_save_dir_is_a_store_in_the_working_directory() -> None:
     assert [path.name for path in Path.cwd().iterdir()] == ["mlruns"]
 
 
-def test_a_store_uri_is_rejected(tmp_path: Path) -> None:
+@pytest.mark.parametrize("save_dir", ["file:///store", "file:/store", "file:store"])
+def test_a_store_uri_is_rejected(save_dir: str) -> None:
     with pytest.raises(ValueError, match="not a URI"):
-        LitRLLogger(save_dir=tmp_path.as_uri())
+        LitRLLogger(save_dir=save_dir)

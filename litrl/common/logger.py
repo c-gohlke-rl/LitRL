@@ -14,8 +14,8 @@ class LitRLLogger(MLFlowLogger):
         save_dir: str | Path,
         tags: dict[str, Any] | None = None,
     ) -> None:
-        if "://" in str(save_dir):
-            msg = f"save_dir is the directory of the MLflow store, not a URI: {save_dir}"
+        if "://" in str(save_dir) or str(save_dir).startswith("file:"):
+            msg = f"save_dir is the path of the local directory of the MLflow store, not a URI: {save_dir}"
             raise ValueError(msg)
         super().__init__(
             experiment_name="Default",  # MLflow's own experiment, where runs and their artifacts share a folder
