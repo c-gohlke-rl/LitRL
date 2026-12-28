@@ -3,12 +3,11 @@ from typing import Any
 
 import torch
 from lightning import Trainer
-from loguru import logger
 
 from litrl.common.config import ConfigId, get_config
 from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.logger import LitRLLogger
-from litrl.model.base_module import BUFFER_DIR, EPISODE, LitRLModule
+from litrl.model.base_module import BUFFER_DIR, LitRLModule
 from litrl.model.make import make_model
 from litrl.model.sac.agents import SacStochasticAgent
 from litrl.model.sac.masac import MaSac
@@ -133,18 +132,3 @@ def test_resumed_masac_run_continues_its_opponents_random_stream(tmp_path: Path)
 
     resumed_opponent = resumed.get_opponent(resumed.env)
     assert [resumed_opponent.get_action(board) for _ in range(20)] == [opponent.get_action(board) for _ in range(20)]
-
-
-def test_resumed_run_says_when_its_checkpoint_has_no_episode_in_progress(tmp_path: Path) -> None:
-    cfg = get_config(ConfigId.SAC_LUNAR_LANDER, overrides=OVERRIDES)
-    checkpoint = fit(make_model(cfg), tmp_path.joinpath("first"), max_epochs=1)
-    assert EPISODE not in torch.load(checkpoint, weights_only=False)
-    warnings: list[str] = []
-    sink = logger.add(warnings.append, level="WARNING", format="{message}")
-
-    fit(make_model(cfg), tmp_path.joinpath("resumed"), max_epochs=1, ckpt_path=checkpoint)
-
-    logger.remove(sink)
-    assert [warning.strip() for warning in warnings] == [
-        "The checkpoint does not hold the episode in progress on LunarLander-v3: training resumes on a new episode",
-    ]

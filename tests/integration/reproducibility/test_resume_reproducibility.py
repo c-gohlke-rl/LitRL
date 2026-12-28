@@ -22,6 +22,8 @@ SAC_OVERRIDES = [
 ]
 RUNS = [
     pytest.param(ConfigId.SAC_CARTPOLE, SAC_OVERRIDES, id="sac"),
+    pytest.param(ConfigId.SAC_LUNAR_LANDER, SAC_OVERRIDES, id="sac_lunar_lander"),
+    pytest.param(ConfigId.SAC_BREAKOUT, SAC_OVERRIDES, id="sac_breakout"),
     pytest.param(ConfigId.MASAC_CONNECT_FOUR, [*SAC_OVERRIDES, "env.val_opponent.simulations=10"], id="masac"),
     pytest.param(
         ConfigId.ALPHAGO_CONNECT_FOUR,
