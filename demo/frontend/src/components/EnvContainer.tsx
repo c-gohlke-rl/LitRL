@@ -1,5 +1,6 @@
 import "./EnvContainer.css";
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useState } from "react";
+import { IonText } from "@ionic/react";
 import axios from "axios";
 
 const apiUrl = import.meta.env.VITE_API_URL; // "https://c-gohlke-litrl-inference.hf.space" or "http://0.0.0.0:7860"
@@ -26,6 +27,7 @@ async function fetchBlob(url: string): Promise<Blob> {
 
 const EnvContainer: React.FC<ContainerProps> = ({ name }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const fetchVideo = async () => {
@@ -35,8 +37,15 @@ const EnvContainer: React.FC<ContainerProps> = ({ name }) => {
       videoRef.current!.src = url;
     };
 
-    fetchVideo();
+    fetchVideo().catch(() => setFailed(true));
   }, []);
+  if (failed) {
+    return (
+      <IonText color="danger">
+        <p className="ion-padding">Could not load the video of {name}.</p>
+      </IonText>
+    );
+  }
   return (
     <div>
       <video ref={videoRef} controls autoPlay loop muted />

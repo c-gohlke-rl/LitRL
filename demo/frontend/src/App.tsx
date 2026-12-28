@@ -35,24 +35,26 @@ const apiUrl = import.meta.env.VITE_API_URL; // "https://c-gohlke-litrl-inferenc
 
 const App: React.FC = () => {
   const [videoEnvs, setVideoEnvs] = useState<string[] | null>(null);
+  const [videoEnvsFailed, setVideoEnvsFailed] = useState(false);
 
   useEffect(() => {
     axios
       .get<string[]>(apiUrl + "/video_environments")
-      .then((response) => setVideoEnvs(response.data));
+      .then((response) => setVideoEnvs(response.data))
+      .catch(() => setVideoEnvsFailed(true));
   }, []);
 
   return (
     <IonApp>
       <IonReactRouter>
         <IonSplitPane contentId="main">
-          <Menu videoEnvs={videoEnvs ?? []} />
+          <Menu videoEnvs={videoEnvs ?? []} videoEnvsFailed={videoEnvsFailed} />
           <IonRouterOutlet id="main">
             <Route path="/" exact={true}>
               <Redirect to="/folder/ConnectFour" />
             </Route>
             <Route path="/folder/:name" exact={true}>
-              <Page videoEnvs={videoEnvs} />
+              <Page videoEnvs={videoEnvs} videoEnvsFailed={videoEnvsFailed} />
             </Route>
           </IonRouterOutlet>
         </IonSplitPane>
