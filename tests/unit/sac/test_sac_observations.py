@@ -91,3 +91,12 @@ def test_cnn_scales_pixels() -> None:
     white = torch.full((1, *FRAMES_SHAPE), MAX_PIXEL, dtype=torch.uint8)
     assert torch.equal(net[0](white), torch.ones(1, *FRAMES_SHAPE))
     assert torch.equal(net(white), net[1:](torch.ones(1, *FRAMES_SHAPE)))
+
+
+def test_cnn_keeps_the_signal_of_the_frames_through_its_convolutions() -> None:
+    torch.manual_seed(0)
+    net = init_module(FRAMES_SHAPE, hidden_size=8, n_actions=N_ACTIONS, n_hidden_layers=0, network=NetworkType.CNN)
+    frames = torch.randint(0, MAX_PIXEL + 1, (8, *FRAMES_SHAPE), dtype=torch.uint8)
+    scaled = net[0](frames)
+    convolved = net[1](scaled)
+    assert convolved.square().mean() > scaled.square().mean() / 2
