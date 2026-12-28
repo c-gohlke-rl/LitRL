@@ -79,6 +79,7 @@ class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
     self_play_simulations: PositiveInt  # MCTS simulations per move of those games
     self_play_selection: SelectionRule  # how the search of those games picks the moves it explores
     self_play_exploration: PositiveFloat  # weight of the actor's probabilities under `puct`; not read under `ucb`
+    self_play_prior_temperature: PositiveFloat  # divides the actor's logits under `puct`; not read under `ucb`
     # Validation plays every opponent in turn; metrics and videos carry the opponent's name.
     val_opponents: List[OpponentSchema]  # noqa: UP006
 

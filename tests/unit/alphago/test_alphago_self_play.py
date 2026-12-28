@@ -32,7 +32,9 @@ def play(seed: int) -> Experience:
     cfg = MCTSConfig(
         simulations=SIMULATIONS,
         evaluation_strategy=AlphagoEvaluator(Critic(obs_shape=OBS_SIZE, hidden_size=8)),
-        selection=PuctSelection(ActorPrior(Actor(OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS)), exploration_coef=1),
+        selection=PuctSelection(
+            ActorPrior(Actor(OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS), temperature=1), exploration_coef=1
+        ),
     )
     return self_play(cfg, games=GAMES, np_random=np.random.default_rng(seed))
 
@@ -86,6 +88,13 @@ def test_each_epoch_adds_the_configured_self_play_games(
     self_play_steps = model.buffer[WARM_START_STEPS : len(model.buffer)]
     assert int(self_play_steps["terminated"].sum()) == 2 * games
     assert len(model.buffer) >= WARM_START_STEPS + 2 * games * SHORTEST_GAME
+    logged = trainer.callback_metrics
+    assert ("self_play_visit_entropy" in logged) == (games > 0)
+    columns = 7
+    if games > 0:
+        assert 0 <= float(logged["self_play_visit_entropy"]) <= np.log(columns)
+        assert float(logged["self_play_game_length"]) >= SHORTEST_GAME
+    assert 0 <= float(logged["actor_entropy"]) <= np.log(columns) + 1e-6
 
 
 class FavouriteActor(Actor):
@@ -106,15 +115,28 @@ def test_actor_prior_is_a_distribution_over_the_legal_moves(connect_four: Connec
     for _ in range(6):  # fill the favourite column
         connect_four.step(FAVOURITE)
 
-    priors = ActorPrior(FavouriteActor(OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS)).priors(connect_four)
+    priors = ActorPrior(FavouriteActor(OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS), temperature=1).priors(
+        connect_four
+    )
 
     assert list(priors) == [0, 1, 2, 3, 4, 6]
     assert sum(priors.values()) == pytest.approx(1)
 
 
+def test_a_higher_temperature_evens_out_the_actor_prior(connect_four: ConnectFour) -> None:
+    actor = FavouriteActor(OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS)
+
+    sharp = ActorPrior(actor, temperature=1).priors(connect_four)
+    even = ActorPrior(actor, temperature=5).priors(connect_four)
+
+    # The favourite's logit is 5 above the others: e^5 times their probability, and e^1 times at a temperature of 5.
+    assert sharp[FAVOURITE] / sharp[0] == pytest.approx(np.exp(5), rel=1e-4)
+    assert even[FAVOURITE] / even[0] == pytest.approx(np.exp(1), rel=1e-4)
+
+
 def test_puct_search_spends_its_simulations_on_the_actors_move(connect_four: ConnectFour) -> None:
     evaluator = AlphagoEvaluator(DrawCritic(obs_shape=OBS_SIZE, hidden_size=8))
-    prior = ActorPrior(FavouriteActor(OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS))
+    prior = ActorPrior(FavouriteActor(OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS), temperature=1)
     puct = MCTS(
         connect_four,
         MCTSConfig(SIMULATIONS, evaluator, selection=PuctSelection(prior, exploration_coef=1)),
