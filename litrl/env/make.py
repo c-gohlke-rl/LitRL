@@ -60,8 +60,6 @@ def make(
 ) -> Env[Any, Any]:
     logger.debug(f"Creating environment: {env_id.value} with kwargs {kwargs}")
     render_mode = kwargs.pop("render_mode", "rgb_array") if val else kwargs.pop("render_mode", None)
-    render_each_n_episodes = kwargs.pop("render_each_n_episodes", 1)
-    video_each_n_episodes = render_each_n_episodes if val else None
     opponent = kwargs.pop("opponent", None)
     env: gym.Env[Any, Any]
     match env_id:
@@ -69,7 +67,6 @@ def make(
             return StaticOpponentEnv(
                 make_multiagent(render_mode=render_mode, **kwargs),
                 opponent,
-                video_each_n_episodes,
             )
         case GymId.CARTPOLE | GymId.LUNAR_LANDER:
             env = gym.make(id=env_id.value, render_mode=render_mode, **kwargs)
@@ -94,7 +91,7 @@ def make(
             env.metadata = {**env.metadata, "render_fps": ATARI_CONSOLE_FPS // ATARI_FRAME_SKIP}
         case GymId.UNIT_COMMITMENT:
             env = UnitCommitment(render_mode=render_mode, **kwargs)
-    return GymEnv(env, video_each_n_episodes)
+    return GymEnv(env)
 
 
 def make_opponent(cfg: OpponentSchema, np_random: np.random.Generator) -> Agent[Any, Any]:
@@ -118,6 +115,5 @@ def make_env(cfg: EnvSchema, *, val: bool, opponent_np_random: np.random.Generat
         cfg.id,
         val=val,
         opponent=None if opponent is None else make_opponent(opponent, opponent_np_random),
-        render_each_n_episodes=cfg.render_each_n_episodes,
     )
     return cast(SingleAgentEnv[Any, Any], env)

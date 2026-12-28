@@ -60,8 +60,14 @@ def test_validation_plays_the_configured_games_per_pairing(monkeypatch: pytest.M
     assert isinstance(model, AlphaGo)
     logged: dict[str, float] = {}
     monkeypatch.setattr(model, "log", lambda name, value, **_: logged.update({name: float(value)}))
-    val_env: Any = model.val_env
-    games_before = val_env.episode_id
+    games: list[bool] = []
+    reset = model.val_env.reset
+
+    def count_game(**kwargs: Any) -> Any:
+        games.append(True)
+        return reset(**kwargs)
+
+    monkeypatch.setattr(model.val_env, "reset", count_game)
     videos: list[str] = []
     start_recording = Env.start_recording
 
@@ -74,7 +80,7 @@ def test_validation_plays_the_configured_games_per_pairing(monkeypatch: pytest.M
     model.validation_step(None)
 
     pairings = len(model.opponents) * 2  # the actor and the critic each meet every opponent
-    assert val_env.episode_id - games_before == pairings * VAL_EPISODES
+    assert len(games) == pairings * VAL_EPISODES
     assert len(videos) == len(set(videos)) == pairings
     assert -1 <= logged["val_reward"] <= 1
 

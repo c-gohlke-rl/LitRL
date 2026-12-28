@@ -252,8 +252,8 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         self.env.reset(seed=self.cfg.seed)
         # Resetting an env does not seed its action space, which the warm start samples from.
         self.env.action_space.seed(self.cfg.seed)
-        # Seeds should be different for train and val. The seeding reset is kept out of the validation videos.
-        self.val_env.reset(seed=self.cfg.seed + 1, options={"record": False})
+        # Seeds should be different for train and val.
+        self.val_env.reset(seed=self.cfg.seed + 1)
 
     @property
     def alpha(self) -> float:
@@ -417,19 +417,26 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         total_reward = 0.0
         for episode in range(self.cfg.val_episodes):
             # The validation env names its video after the epoch; the upload picks the best epoch's video by that name.
-            obs, info = self.reset(self.val_env, options={"epoch": self.current_epoch, "record": episode == 0})
-            terminated, truncated = False, False
-            while not (terminated or truncated):
-                action = self.actor.greedy_action(obs.to(self.device), info.get("action_mask"))
-                obs, _, terminated, truncated, info = self.env_step(
-                    self.val_env,
-                    np.int64(action),
-                )
-            total_reward += float(info["episode"]["r"])
+            record = episode == 0 and self._is_video_epoch()
+            obs, info = self.reset(self.val_env, options={"epoch": self.current_epoch, "record": record})
+            total_reward += self._play_validation_episode(obs, info)
 
         val_reward = torch.tensor(total_reward / self.cfg.val_episodes)
         self.log(Metric.VAL_REWARD.value, val_reward, prog_bar=True, batch_size=1)
         return val_reward
+
+    def _play_validation_episode(self, obs: ProcessedObsType, info: InfoType) -> float:
+        """Play the greedy policy from the start of an episode of the validation env and return the episode's reward."""
+        terminated, truncated = False, False
+        while not (terminated or truncated):
+            action = self.actor.greedy_action(obs.to(self.device), info.get("action_mask"))
+            obs, _, terminated, truncated, info = self.env_step(self.val_env, np.int64(action))
+        return float(info["episode"]["r"])
+
+    @torch.no_grad()
+    def _record_validation_video(self) -> None:
+        obs, info = self.reset(self.val_env, options={"epoch": self.current_epoch, "record": True})
+        self._play_validation_episode(obs, info)
 
     def random_action(self, mask: Mask) -> ActionType:
         return self.env.action_space.sample(mask)  # type: ignore[no-any-return]  # the action type is not in the env's type

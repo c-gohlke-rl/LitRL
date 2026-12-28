@@ -12,7 +12,7 @@ STEPS = 30
 
 def test_breakout_video_plays_in_real_time() -> None:
     env = make(GymId.BREAKOUT, val=True)
-    env.reset(seed=0)
+    env.reset(seed=0, options={"record": True})
     ale = env.unwrapped.ale
     first_frame = ale.getEpisodeFrameNumber()
     for _ in range(STEPS):

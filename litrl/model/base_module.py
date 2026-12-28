@@ -1,4 +1,4 @@
-from abc import ABC
+from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Generic
 
@@ -40,6 +40,8 @@ class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
         The entries go to files next to the checkpoint: the checkpoint itself only holds how many there are.
         """
         super().on_save_checkpoint(checkpoint)
+        # A checkpoint is only saved for a new best epoch, and a run is published with the video of its best epoch.
+        self._ensure_validation_video()
         checkpoint_dir = self.trainer.checkpoint_callback.dirpath  # type: ignore[union-attr]  # a ModelCheckpoint
         self.buffer.storage.save_filled(Path(checkpoint_dir, BUFFER_DIR))
         checkpoint[GENERATORS] = {
@@ -68,9 +70,30 @@ class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
         super().on_validation_epoch_end()
         if self.trainer.sanity_checking or not isinstance(self.logger, MLFlowLogger):
             return
+        for video in self._epoch_videos():
+            self.logger.experiment.log_artifact(self.logger.run_id, str(video), artifact_path="videos")
+
+    def _epoch_videos(self) -> list[Path]:
+        """Return the videos that the validation env recorded in the current epoch."""
         val_env: Env[Any, Any] = self.val_env  # type: ignore[assignment]  # each model builds its own
         if val_env.recording:
             # The last episode's video is otherwise only written at the next reset.
             val_env.stop_recording()
-        for video in sorted(val_env.video_folder.glob(f"*-epoch-{self.current_epoch}.mp4")):
-            self.logger.experiment.log_artifact(self.logger.run_id, str(video), artifact_path="videos")
+        return sorted(val_env.video_folder.glob(f"*-epoch-{self.current_epoch}.mp4"))
+
+    def _is_video_epoch(self) -> bool:
+        """Tell whether the validation of the current epoch records videos."""
+        return self.current_epoch % self.env_cfg.render_each_n_episodes == 0
+
+    @abstractmethod
+    def _record_validation_video(self) -> None:
+        """Play one validation episode that is recorded to a video named after the current epoch."""
+
+    def _ensure_validation_video(self) -> None:
+        """Record a video of the current epoch if its validation recorded none, and log it to the MLflow run."""
+        if len(self._epoch_videos()) > 0:
+            return
+        self._record_validation_video()
+        if isinstance(self.logger, MLFlowLogger):
+            for video in self._epoch_videos():
+                self.logger.experiment.log_artifact(self.logger.run_id, str(video), artifact_path="videos")

@@ -12,4 +12,4 @@ class EnvSchema:
     id: GymId | PettingZooId  # noqa: A003
     opponent: OpponentSchema | None  # the other player of a two-player env while training
     val_opponent: OpponentSchema | None  # the other player of a two-player env while validating
-    render_each_n_episodes: PositiveInt  # a video is recorded for one validation episode out of this many
+    render_each_n_episodes: PositiveInt  # one validation out of this many records a video

@@ -19,11 +19,9 @@ def test_validation_videos_are_named_after_their_epoch(monkeypatch: pytest.Monke
     monkeypatch.setattr(Sac, "current_epoch", property(lambda _: epoch_holder["epoch"]))
 
     val_env: Any = model.val_env
-    episodes_between_videos = val_env.render_each_n_episodes
     for epoch in EPOCHS:
         epoch_holder["epoch"] = epoch
-        for _ in range(episodes_between_videos):
-            model.validation_step(batch=None)
+        model.validation_step(batch=None)
     video_folder = Path(val_env.video_folder)
     videos = {path.name for path in video_folder.glob("*.mp4")}
     model.teardown("fit")
@@ -35,8 +33,6 @@ def test_validation_videos_are_named_after_their_epoch(monkeypatch: pytest.Monke
 def test_validation_plays_the_configured_episodes_and_records_one(monkeypatch: pytest.MonkeyPatch) -> None:
     model = make_model(get_config(ConfigId.SAC_CARTPOLE, overrides=[f"model.cfg.val_episodes={VAL_EPISODES}"]))
     assert isinstance(model, Sac)
-    val_env: Any = model.val_env
-    episodes_before = val_env.episode_id
     episode_rewards: list[float] = []
     env_step = model.val_env.step
 
@@ -59,7 +55,6 @@ def test_validation_plays_the_configured_episodes_and_records_one(monkeypatch: p
     reward = model.validation_step(batch=None)
     model.teardown("fit")
 
-    assert val_env.episode_id - episodes_before == VAL_EPISODES
     assert len(episode_rewards) == VAL_EPISODES
     assert float(reward) == pytest.approx(sum(episode_rewards) / VAL_EPISODES)
     assert len(videos) == 1
@@ -90,3 +85,20 @@ def test_first_validation_writes_the_only_video(monkeypatch: pytest.MonkeyPatch)
 
     assert not recording_before_validation
     assert videos == {"rl_video-epoch-1.mp4"}
+
+
+def test_one_validation_out_of_the_configured_number_records_a_video(monkeypatch: pytest.MonkeyPatch) -> None:
+    model = make_model(get_config(ConfigId.SAC_CARTPOLE, overrides=["env.render_each_n_episodes=2"]))
+    assert isinstance(model, Sac)
+    epoch_holder: dict[str, int] = {}
+    monkeypatch.setattr(Sac, "current_epoch", property(lambda _: epoch_holder["epoch"]))
+    val_env: Any = model.val_env
+
+    for epoch in range(4):
+        epoch_holder["epoch"] = epoch
+        model.validation_step(batch=None)
+    val_env.stop_recording()
+    videos = {path.name for path in Path(val_env.video_folder).glob("*.mp4")}
+    model.teardown("fit")
+
+    assert videos == {"rl_video-epoch-0.mp4", "rl_video-epoch-2.mp4"}

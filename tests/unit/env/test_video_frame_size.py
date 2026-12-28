@@ -46,8 +46,8 @@ class OddSizedFrames(gym.Env[np.int64, np.int64]):
 
 def test_odd_sized_frames_are_padded_not_rescaled(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
-    env = GymEnv(OddSizedFrames(), render_each_n_episodes=1)
-    env.reset()
+    env = GymEnv(OddSizedFrames())
+    env.reset(options={"record": True})
     for _ in range(4):
         env.step(np.int64(0))
     env.stop_recording()

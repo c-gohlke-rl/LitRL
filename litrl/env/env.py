@@ -29,7 +29,7 @@ class Env(gym.Env[ObsType, ActType]):
     """Single-agent environment that holds the environment the game is played on.
 
     The last step of an episode reports the episode's return and length in `info["episode"]`.
-    With `render_each_n_episodes`, one episode out of that many is recorded to a video in `video_folder`.
+    An episode reset with the `record` option is recorded to a video in `video_folder`.
     """
 
     env: gym.Env[Any, Any] | MultiAgentEnv[Any, Any, Any]
@@ -39,16 +39,13 @@ class Env(gym.Env[ObsType, ActType]):
         env: gym.Env[Any, Any] | MultiAgentEnv[Any, Any, Any],
         action_space: Space[ActType],
         observation_space: Space[ObsType],
-        render_each_n_episodes: int | None,
     ) -> None:
         self.env = env
         self.action_space = action_space
         self.observation_space = observation_space
         self.render_mode = env.render_mode
         self.metadata = env.metadata
-        self.render_each_n_episodes = render_each_n_episodes
         self._video_dir: tempfile.TemporaryDirectory[str] | None = None
-        self.episode_id = -1
         self.recording = False
         self._video_name: str
         self._frames: list[Any] = []
@@ -82,23 +79,21 @@ class Env(gym.Env[ObsType, ActType]):
         seed: int | None = None,
         options: dict[str, Any] | None = None,
     ) -> tuple[ObsType, dict[str, Any]]:
-        """Start a new episode, and its video when it is this episode's turn to be recorded.
+        """Start a new episode, and its video with the `record` option set to True.
 
-        The `name_prefix` and `epoch` options name the video. The `record` option set to False keeps the
-        episode out of the videos.
+        The `name_prefix` and `epoch` options name the video.
         """
         super().reset(seed=seed)
         options = dict(options or {})
         name_prefix = options.pop("name_prefix", "rl_video")
         epoch = options.pop("epoch", 0)
-        record = options.pop("record", True)
+        record = options.pop("record", False)
         if self.recording:
             self.stop_recording()
         obs, info = self._reset(seed, options)
-        self.episode_id += 1
         self._episode_return = 0.0
         self._episode_length = 0
-        if record and self.render_each_n_episodes is not None and self.episode_id % self.render_each_n_episodes == 0:
+        if record:
             self.start_recording(f"{name_prefix}-epoch-{epoch}")
         return obs, info
 
@@ -153,8 +148,8 @@ class GymEnv(Env[ObsType, ActType]):
 
     env: gym.Env[ObsType, ActType]
 
-    def __init__(self, env: gym.Env[ObsType, ActType], render_each_n_episodes: int | None) -> None:
-        super().__init__(env, env.action_space, env.observation_space, render_each_n_episodes)
+    def __init__(self, env: gym.Env[ObsType, ActType]) -> None:
+        super().__init__(env, env.action_space, env.observation_space)
 
     def _reset(self, seed: int | None, options: dict[str, Any]) -> tuple[ObsType, dict[str, Any]]:
         return self.env.reset(seed=seed, options=options)
