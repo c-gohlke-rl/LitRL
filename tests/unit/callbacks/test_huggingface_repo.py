@@ -105,7 +105,7 @@ def test_best_epoch_video_is_published_under_the_fixed_name(tmp_path: Path) -> N
     # Each frame has its own shade: a gif merges consecutive frames that are identical.
     shades = np.arange(VIDEO_FRAMES, dtype=np.uint8) * 50
     frames = np.broadcast_to(shades[:, None, None, None], (VIDEO_FRAMES, 32, 48, 3))
-    for name in ("critic_random-epoch-5.mp4", "actor_random-epoch-5.mp4", "actor_random-epoch-0.mp4"):
+    for name in ("critic_random-epoch-0005.mp4", "actor_random-epoch-0005.mp4", "actor_random-epoch-0000.mp4"):
         iio.imwrite(tmp_path.joinpath(name), frames, plugin="FFMPEG", fps=VIDEO_FPS)
 
     run_uploader.add_video("val_reward=1.00__epoch=5__step=100.ckpt")
@@ -113,7 +113,7 @@ def test_best_epoch_video_is_published_under_the_fixed_name(tmp_path: Path) -> N
     published = {operation.path_in_repo: operation.path_or_fileobj for operation in run_uploader.model_operations}
     run_dir = run_uploader.hf_model_run_dir
     assert published == {
-        f"{run_dir}/video.mp4": str(tmp_path.joinpath("actor_random-epoch-5.mp4")),
+        f"{run_dir}/video.mp4": str(tmp_path.joinpath("actor_random-epoch-0005.mp4")),
         f"{run_dir}/video.gif": str(tmp_path.joinpath("video.gif")),
     }
     gif = tmp_path.joinpath("video.gif")
@@ -129,7 +129,7 @@ def test_gif_plays_as_long_as_the_video(tmp_path: Path, fps: int) -> None:
     n_frames = 2 * fps
     shades = np.arange(n_frames, dtype=np.uint8) * 2
     frames = np.broadcast_to(shades[:, None, None, None], (n_frames, 32, 48, 3))
-    iio.imwrite(tmp_path.joinpath("actor-epoch-0.mp4"), frames, plugin="FFMPEG", fps=fps)
+    iio.imwrite(tmp_path.joinpath("actor-epoch-0000.mp4"), frames, plugin="FFMPEG", fps=fps)
 
     run_uploader.add_video("val_reward=1.00__epoch=0__step=100.ckpt")
 

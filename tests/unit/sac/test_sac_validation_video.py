@@ -27,7 +27,7 @@ def test_validation_videos_are_named_after_their_epoch(monkeypatch: pytest.Monke
     model.teardown("fit")
 
     assert not video_folder.exists()
-    assert {f"rl_video-epoch-{epoch}.mp4" for epoch in EPOCHS} <= videos
+    assert {f"rl_video-epoch-{epoch:04d}.mp4" for epoch in EPOCHS} <= videos
 
 
 def test_validation_plays_the_configured_episodes_and_records_one(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -84,4 +84,4 @@ def test_first_validation_writes_the_only_video(monkeypatch: pytest.MonkeyPatch)
     model.teardown("fit")
 
     assert not recording_before_validation
-    assert videos == {"rl_video-epoch-1.mp4"}
+    assert videos == {"rl_video-epoch-0001.mp4"}
