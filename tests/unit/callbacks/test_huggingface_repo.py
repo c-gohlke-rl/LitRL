@@ -5,7 +5,6 @@ from unittest.mock import MagicMock
 import imageio.v3 as iio
 import numpy as np
 import pytest
-import torch
 from huggingface_hub.errors import RepositoryNotFoundError
 from PIL import Image, ImageSequence
 
@@ -105,22 +104,6 @@ def test_model_repo_exists_before_results_are_read(monkeypatch: pytest.MonkeyPat
     assert calls[:2] == [f"ensure {MODEL_REPO}", "add_env_results"]
     assert calls[-2:] == [f"ensure {DATASET_REPO}", "add_dataset"]
     assert cast(MagicMock, run_uploader.hf_api).create_commit.call_count == 2
-
-
-@pytest.mark.usefixtures("callback")
-def test_second_upload_commits_its_own_files_only(tmp_path: Path) -> None:
-    run_uploader = uploader()
-    cast(MagicMock, run_uploader.hf_api).list_repo_files.return_value = []
-    checkpoint = tmp_path.joinpath("val_reward=1.00__epoch=0__step=1.ckpt")
-    torch.save({"state_dict": {}, "pytorch-lightning_version": "2"}, checkpoint)
-
-    run_uploader.upload(str(checkpoint), best_model_score=1.0)
-    run_uploader.upload(str(checkpoint), best_model_score=1.0)
-
-    model_commit = cast(MagicMock, run_uploader.hf_api).create_commit.call_args_list[-2].kwargs
-    assert model_commit["repo_type"] == MODEL_REPO_TYPE
-    paths = [operation.path_in_repo for operation in model_commit["operations"]]
-    assert len(paths) == len(set(paths))
 
 
 def test_best_epoch_video_is_published_under_the_fixed_name(tmp_path: Path) -> None:

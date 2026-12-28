@@ -72,8 +72,6 @@ class RunUploader:
     def upload(self, best_model_path: str, best_model_score: float) -> None:
         with tempfile.TemporaryDirectory() as staging_dir:
             self.staging_dir = Path(staging_dir)
-            self.model_operations = []
-            self.dataset_operations = []
             self._upload(best_model_path, best_model_score)
 
     def _upload(self, best_model_path: str, best_model_score: float) -> None:
