@@ -180,7 +180,8 @@ class RunUploader:
         hf_checkpoint_path = f"{self.hf_model_run_dir}/model.pt"
         logger.info(f"best model path is {best_model_path}")
         # The checkpoint is this run's own; it holds the pickled config next to the weights.
-        checkpoint = torch.load(best_model_path, map_location="cpu", weights_only=False)  # nosec B614
+        # Memory-mapped: only the published keys are read into memory, the replay buffer stays on disk.
+        checkpoint = torch.load(best_model_path, map_location="cpu", weights_only=False, mmap=True)  # nosec B614
         published_path = self.staging_dir.joinpath("model.pt")
         torch.save({key: checkpoint[key] for key in PUBLISHED_KEYS}, published_path)
         self.model_operations.append(
