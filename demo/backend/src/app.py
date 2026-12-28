@@ -138,6 +138,8 @@ def endpoint_get_huggingface_video(
     env_id: GymId | PettingZooId,
     hf_client: Annotated[HuggingFaceClient, Depends(dependency=get_hf_client)],
 ) -> StreamingResponse:
+    if env_id.value not in hf_client.mp4_paths:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"no video is published for {env_id.value}")
     return stream_mp4(mp4_path=hf_client.mp4_paths[env_id.value])
 
 
