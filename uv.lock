@@ -1618,7 +1618,7 @@ wheels = [
 
 [[package]]
 name = "litrl"
-version = "0.0.148"
+version = "0.0.149"
 source = { editable = "." }
 dependencies = [
     { name = "ale-py", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
