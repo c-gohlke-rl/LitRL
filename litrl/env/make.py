@@ -30,7 +30,7 @@ ATARI_CONSOLE_FPS = 60
 ATARI_FRAME_SKIP = 4  # console frames played per step, of which the last is rendered
 ATARI_FIRE = 1
 ATARI_EXTRA_MISSING = (
-    "{env_id} needs the Atari emulator (ale-py) and opencv, which are not installed. "
+    "{env_id} needs ale-py, opencv and stable-baselines3, which are not all installed. "
     'Install them with: pip install "litrl[atari]"'
 )
 
@@ -54,11 +54,17 @@ class FireOnLifeLossEnv(gym.Wrapper[Any, Any, Any, Any]):
         return step
 
 
-def import_atari_emulator(env_id: GymId) -> ModuleType:
-    """Return `ale_py`, the package of the `atari` extra that holds the Atari environments."""
+def import_atari_packages(env_id: GymId) -> tuple[ModuleType, ModuleType]:
+    """Return `ale_py`, which holds the Atari environments, and stable-baselines3's wrappers for them.
+
+    Both come with the `atari` extra, and stable-baselines3 takes seconds to import.
+    """
     try:
         importlib.import_module("cv2")  # gymnasium's ResizeObservation resizes with opencv
-        return importlib.import_module("ale_py")
+        return (
+            importlib.import_module("ale_py"),
+            importlib.import_module("stable_baselines3.common.atari_wrappers"),
+        )
     except ModuleNotFoundError as error:
         raise ModuleNotFoundError(ATARI_EXTRA_MISSING.format(env_id=env_id.value), name=error.name) from error
 
@@ -86,10 +92,7 @@ def make(
         case GymId.CARTPOLE | GymId.LUNAR_LANDER:
             env = gym.make(id=env_id.value, render_mode=render_mode, **kwargs)
         case GymId.BREAKOUT:
-            ale_py = import_atari_emulator(env_id)
-            # Imported here: stable-baselines3 takes seconds to import and only Atari needs it.
-            from stable_baselines3.common import atari_wrappers
-
+            ale_py, atari_wrappers = import_atari_packages(env_id)
             gym.register_envs(ale_py)
             env = gym.make(env_id.value, render_mode=render_mode, **kwargs)
             env = atari_wrappers.NoopResetEnv(env, noop_max=30)

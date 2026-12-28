@@ -6,7 +6,7 @@ from litrl.env.make import make
 from litrl.env.typing import GymId
 
 
-@pytest.mark.parametrize("package", ["ale_py", "cv2"])
+@pytest.mark.parametrize("package", ["ale_py", "cv2", "stable_baselines3.common.atari_wrappers"])
 def test_atari_env_without_the_atari_extra_names_the_install_command(
     monkeypatch: pytest.MonkeyPatch, package: str
 ) -> None:
@@ -16,7 +16,7 @@ def test_atari_env_without_the_atari_extra_names_the_install_command(
         make(GymId.BREAKOUT)
 
     assert str(error.value) == (
-        "BreakoutNoFrameskip-v4 needs the Atari emulator (ale-py) and opencv, which are not installed. "
+        "BreakoutNoFrameskip-v4 needs ale-py, opencv and stable-baselines3, which are not all installed. "
         'Install them with: pip install "litrl[atari]"'
     )
     assert error.value.name == package
