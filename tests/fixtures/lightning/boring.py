@@ -18,7 +18,7 @@ class BoringValRewardLoggingActor(BoringModel):
         lr=0.001,
         n_hidden_layers=2,
         hidden_size=32,
-        warm_start_steps=0,
+        warm_start_steps=1,
         buffer=BufferSchema(
             batch_size=2,
             max_size=2,
