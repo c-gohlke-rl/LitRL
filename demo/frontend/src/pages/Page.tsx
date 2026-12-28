@@ -4,6 +4,7 @@ import {
   IonHeader,
   IonMenuButton,
   IonPage,
+  IonText,
   IonTitle,
   IonToolbar,
 } from "@ionic/react";
@@ -55,20 +56,39 @@ const PageContainer: React.FC<PageContainerProps> = ({ name, Container }) => {
   );
 };
 
+const VideoEnvsFailed: React.FC = () => {
+  return (
+    <IonText color="danger">
+      <p className="ion-padding">Could not load the list of videos.</p>
+    </IonText>
+  );
+};
+
+const NotFound: React.FC = () => {
+  return (
+    <IonText color="danger">
+      <p className="ion-padding">Page not found.</p>
+    </IonText>
+  );
+};
+
 interface PageProps {
   videoEnvs: string[] | null; // null until the backend has answered
+  videoEnvsFailed: boolean;
 }
 
-const Page: React.FC<PageProps> = ({ videoEnvs }) => {
+const Page: React.FC<PageProps> = ({ videoEnvs, videoEnvsFailed }) => {
   const { name } = useParams<{ name: string }>();
   if (name == "ConnectFour") {
     return <PageContainer name={name} Container={ConnectFour} />;
+  } else if (videoEnvsFailed) {
+    return <PageContainer name={name} Container={VideoEnvsFailed} />;
   } else if (videoEnvs === null) {
     return null;
   } else if (videoEnvs.includes(name)) {
     return <PageContainer name={name} Container={EnvContainer} />;
   } else {
-    throw Error("Page not found");
+    return <PageContainer name={name} Container={NotFound} />;
   }
 };
 

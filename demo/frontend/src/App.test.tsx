@@ -31,3 +31,13 @@ test("the menu lists the environments the backend has a video for", async () => 
   );
   expect(menuTitles()).toEqual(["CartPole-v1", "Acrobot-v1", "ConnectFour"]);
 });
+
+test("the menu says so when the backend cannot list its videos", async () => {
+  get.mockRejectedValue(new Error("Network Error"));
+  render(<App />);
+  await screen.findByText("Could not load the list of videos.");
+  expect(menuTitles()).toEqual([
+    "ConnectFour",
+    "Could not load the list of videos.",
+  ]);
+});

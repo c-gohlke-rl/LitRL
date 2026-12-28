@@ -12,11 +12,15 @@ vi.mock("../games/connect4/components/game/Game", () => ({
 
 import Page from "./Page";
 
-function renderPage(name: string, videoEnvs: string[] | null): HTMLElement {
+function renderPage(
+  name: string,
+  videoEnvs: string[] | null,
+  videoEnvsFailed = false
+): HTMLElement {
   return render(
     <MemoryRouter initialEntries={["/folder/" + name]}>
       <Route path="/folder/:name">
-        <Page videoEnvs={videoEnvs} />
+        <Page videoEnvs={videoEnvs} videoEnvsFailed={videoEnvsFailed} />
       </Route>
     </MemoryRouter>
   ).container;
@@ -36,4 +40,24 @@ test("a video page stays empty until the backend lists its videos", () => {
 test("the game does not wait for the list of videos", () => {
   const container = renderPage("ConnectFour", null);
   expect(container.querySelector("output")?.textContent).toBe("the game");
+});
+
+test("a video page says so when the list of videos could not be loaded", () => {
+  const container = renderPage("Acrobot-v1", null, true);
+  expect(container.querySelector("ion-content p")?.textContent).toBe(
+    "Could not load the list of videos."
+  );
+});
+
+test("the game does not need the list of videos", () => {
+  const container = renderPage("ConnectFour", null, true);
+  expect(container.querySelector("output")?.textContent).toBe("the game");
+});
+
+test("an unknown page says so under its header", () => {
+  const container = renderPage("Nope-v0", ["CartPole-v1"]);
+  expect(container.querySelector("ion-title")?.textContent).toBe("Nope-v0");
+  expect(container.querySelector("ion-content p")?.textContent).toBe(
+    "Page not found."
+  );
 });

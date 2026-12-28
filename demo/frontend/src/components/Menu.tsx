@@ -34,9 +34,10 @@ function getAppPages(environments: string[]): AppPage[] {
 
 interface MenuProps {
   videoEnvs: string[];
+  videoEnvsFailed: boolean;
 }
 
-const Menu: React.FC<MenuProps> = ({ videoEnvs }) => {
+const Menu: React.FC<MenuProps> = ({ videoEnvs, videoEnvsFailed }) => {
   const location = useLocation();
   const appPages = getAppPages([...videoEnvs, "ConnectFour"]);
 
@@ -71,6 +72,13 @@ const Menu: React.FC<MenuProps> = ({ videoEnvs }) => {
               </IonMenuToggle>
             );
           })}
+          {videoEnvsFailed && (
+            <IonItem lines="none">
+              <IonLabel color="danger" className="ion-text-wrap">
+                Could not load the list of videos.
+              </IonLabel>
+            </IonItem>
+          )}
         </IonList>
       </IonContent>
     </IonMenu>
