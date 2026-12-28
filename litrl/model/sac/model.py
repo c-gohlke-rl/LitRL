@@ -389,6 +389,18 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         self.manual_backward(alpha_loss)
         alpha_optimizer.step()
 
+        self.log_dict(
+            {
+                "critic_loss": critic_loss,
+                "actor_loss": actor_loss,
+                "alpha": self.alpha,
+                "entropy": -(action_p * log_prob).sum(1).mean(),
+                "q": q.mean(),
+                # Zero when the policy gives every state of the batch the same logits.
+                "logits_std": logits.std(0).mean(),
+            },
+        )
+
     def configure_optimizers(self) -> tuple[Optimizer, ...]:
         actor_optimizer = torch.optim.Adam(self.actor.parameters(), lr=self.cfg.lr)
         critic_optimizer = torch.optim.Adam(self.critic.parameters(), lr=self.cfg.lr)

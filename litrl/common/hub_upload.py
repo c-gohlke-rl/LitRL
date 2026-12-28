@@ -85,13 +85,14 @@ class RunUploader:
             self.add_config()
             self.add_env_config()
             self.add_video(best_model_path)
-            self.add_logs()
             self.hf_api.create_commit(
                 repo_id=os.environ["HF_MODEL_REPO"],
                 repo_type=MODEL_REPO_TYPE,
                 operations=self.model_operations,
                 commit_message="Upload new model run",
             )
+            # The logs are a commit of their own, made once the model they belong to is on the Hub.
+            self.add_logs()
 
         if self.upload_dataset:
             self.ensure_repo(os.environ["HF_DATASET_REPO"], DATASET_REPO_TYPE)
@@ -180,7 +181,8 @@ class RunUploader:
         hf_checkpoint_path = f"{self.hf_model_run_dir}/model.pt"
         logger.info(f"best model path is {best_model_path}")
         # The checkpoint is this run's own; it holds the pickled config next to the weights.
-        checkpoint = torch.load(best_model_path, map_location="cpu", weights_only=False)  # nosec B614
+        # Memory-mapped: only the published keys are read into memory, the replay buffer stays on disk.
+        checkpoint = torch.load(best_model_path, map_location="cpu", weights_only=False, mmap=True)  # nosec B614
         published_path = self.staging_dir.joinpath("model.pt")
         torch.save({key: checkpoint[key] for key in PUBLISHED_KEYS}, published_path)
         self.model_operations.append(
