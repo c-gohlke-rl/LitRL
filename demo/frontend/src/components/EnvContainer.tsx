@@ -11,13 +11,7 @@ interface ContainerProps {
 
 async function fetchBlob(url: string): Promise<Blob> {
   try {
-    const response = await axios.get(url, {
-      responseType: "blob", // Set the response type to 'blob'
-      headers: {
-        "Content-Type": "application/json",
-        "Access-Control-Allow-Origin": "*",
-      },
-    });
+    const response = await axios.get(url, { responseType: "blob" });
     return response.data;
   } catch (error) {
     console.error("Error fetching blob:", error);

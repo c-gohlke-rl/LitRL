@@ -33,8 +33,13 @@ test("an environment the backend has a video for shows its video", () => {
   );
 });
 
-test("a video page stays empty until the backend lists its videos", () => {
-  expect(renderPage("Acrobot-v1", null).innerHTML).toBe("");
+test("a video page says it is loading until the backend lists its videos", () => {
+  const container = renderPage("Acrobot-v1", null);
+  expect(container.querySelector("ion-title")?.textContent).toBe("Acrobot-v1");
+  expect(container.querySelector("ion-content p")?.textContent).toBe(
+    "Loading…"
+  );
+  expect(container.querySelector("output")).toBeNull();
 });
 
 test("the game does not wait for the list of videos", () => {

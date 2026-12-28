@@ -48,7 +48,7 @@ const App: React.FC = () => {
     <IonApp>
       <IonReactRouter>
         <IonSplitPane contentId="main">
-          <Menu videoEnvs={videoEnvs ?? []} videoEnvsFailed={videoEnvsFailed} />
+          <Menu videoEnvs={videoEnvs} videoEnvsFailed={videoEnvsFailed} />
           <IonRouterOutlet id="main">
             <Route path="/" exact={true}>
               <Redirect to="/folder/ConnectFour" />

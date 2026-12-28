@@ -64,6 +64,14 @@ const VideoEnvsFailed: React.FC = () => {
   );
 };
 
+const VideoEnvsLoading: React.FC = () => {
+  return (
+    <IonText color="medium">
+      <p className="ion-padding">Loading…</p>
+    </IonText>
+  );
+};
+
 const NotFound: React.FC = () => {
   return (
     <IonText color="danger">
@@ -84,7 +92,7 @@ const Page: React.FC<PageProps> = ({ videoEnvs, videoEnvsFailed }) => {
   } else if (videoEnvsFailed) {
     return <PageContainer name={name} Container={VideoEnvsFailed} />;
   } else if (videoEnvs === null) {
-    return null;
+    return <PageContainer name={name} Container={VideoEnvsLoading} />;
   } else if (videoEnvs.includes(name)) {
     return <PageContainer name={name} Container={EnvContainer} />;
   } else {
