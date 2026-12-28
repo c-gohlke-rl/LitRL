@@ -1,3 +1,6 @@
+# Stop at the first step that fails, so that nothing is deployed after it.
+set -e
+
 uv run python scripts/huggingface/deploy_backend.py
 npm ci --prefix demo/frontend
 npm run build --prefix demo/frontend
