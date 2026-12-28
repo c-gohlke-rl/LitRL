@@ -8,7 +8,7 @@ if TYPE_CHECKING:
 
 from huggingface_hub import CommitOperationAdd, HfApi
 
-SPACE_REPO_TYPE = "space"
+from scripts.huggingface.deploy_backend import SPACE_REPO_TYPE
 
 
 def deploy_static(root: Path, api: HfApi) -> None:
