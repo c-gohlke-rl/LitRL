@@ -11,7 +11,7 @@ LIVES = 5
 
 def play_episode(env: Env[Any, Any], *, seed: int | None) -> list[float]:
     """Play an episode with the paddle following the ball, and return the reward of each step."""
-    env.reset(seed=seed, options={"record": False})
+    env.reset(seed=seed)
     ale = env.unwrapped.ale
     rewards: list[float] = []
     terminated, truncated = False, False

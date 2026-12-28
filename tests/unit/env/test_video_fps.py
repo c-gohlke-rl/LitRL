@@ -28,7 +28,7 @@ def test_validation_env_declares_its_frame_rate(env_id: Any, fps: int) -> None:
 
 def test_unit_commitment_video_plays_at_the_declared_frame_rate() -> None:
     env = make(GymId.UNIT_COMMITMENT, val=True)
-    env.reset(seed=0)
+    env.reset(seed=0, options={"record": True})
     env.step(MAX_OUTPUT.astype(np.float32))
     env.stop_recording()
     (video,) = Path(env.video_folder).glob("*.mp4")

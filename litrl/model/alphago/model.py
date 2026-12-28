@@ -167,8 +167,8 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
     def _record_validation_video(self) -> None:
         opponent_name, opponent = next(iter(self.opponents.items()))
         cast(StaticOpponentEnv[Any, Any], self.val_env).opponent = opponent
-        self.val_env.reset(seed=self.cfg.seed, options={"record": False})
-        self.val_env.start_recording(f"actor_{opponent_name}-epoch-{self.current_epoch}")
+        options = {"name_prefix": f"actor_{opponent_name}", "epoch": self.current_epoch, "record": True}
+        self.val_env.reset(seed=self.cfg.seed, options=options)
         self._play_validation_game(self.actor)
 
     @torch.no_grad()
@@ -189,7 +189,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                         options={
                             "name_prefix": f"{agent_name}_{opponent_name}",
                             "epoch": self.current_epoch,
-                            "record": game == 0,  # one video per pairing
+                            "record": game == 0 and self._is_video_epoch(),  # one video per pairing
                         },
                     )
                     pairing_reward += self._play_validation_game(agent) / self.cfg.val_episodes

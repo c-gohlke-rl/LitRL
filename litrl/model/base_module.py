@@ -81,6 +81,10 @@ class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
             val_env.stop_recording()
         return sorted(val_env.video_folder.glob(f"*-epoch-{self.current_epoch}.mp4"))
 
+    def _is_video_epoch(self) -> bool:
+        """Tell whether the validation of the current epoch records videos."""
+        return self.current_epoch % self.env_cfg.render_each_n_episodes == 0
+
     @abstractmethod
     def _record_validation_video(self) -> None:
         """Play one validation episode that is recorded to a video named after the current epoch."""

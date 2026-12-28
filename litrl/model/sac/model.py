@@ -23,7 +23,6 @@ from litrl.common.constants import ILLEGAL_LOGIT
 from litrl.common.dummy_loader import DummyLoader
 from litrl.common.observation import process_obs
 from litrl.common.replay_storage import FilledMemmapStorage
-from litrl.env.env import VIDEO_PREFIX
 from litrl.env.make import make_env
 from litrl.env.typing import GymId, PettingZooId, SingleAgentEnv
 from litrl.model.base_module import EPISODE, LitRLModule
@@ -253,8 +252,8 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         self.env.reset(seed=self.cfg.seed)
         # Resetting an env does not seed its action space, which the warm start samples from.
         self.env.action_space.seed(self.cfg.seed)
-        # Seeds should be different for train and val. The seeding reset is kept out of the validation videos.
-        self.val_env.reset(seed=self.cfg.seed + 1, options={"record": False})
+        # Seeds should be different for train and val.
+        self.val_env.reset(seed=self.cfg.seed + 1)
 
     @property
     def alpha(self) -> float:
@@ -418,7 +417,8 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         total_reward = 0.0
         for episode in range(self.cfg.val_episodes):
             # The validation env names its video after the epoch; the upload picks the best epoch's video by that name.
-            obs, info = self.reset(self.val_env, options={"epoch": self.current_epoch, "record": episode == 0})
+            record = episode == 0 and self._is_video_epoch()
+            obs, info = self.reset(self.val_env, options={"epoch": self.current_epoch, "record": record})
             total_reward += self._play_validation_episode(obs, info)
 
         val_reward = torch.tensor(total_reward / self.cfg.val_episodes)
@@ -435,8 +435,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
 
     @torch.no_grad()
     def _record_validation_video(self) -> None:
-        obs, info = self.reset(self.val_env, options={"record": False})
-        self.val_env.start_recording(f"{VIDEO_PREFIX}-epoch-{self.current_epoch}")
+        obs, info = self.reset(self.val_env, options={"epoch": self.current_epoch, "record": True})
         self._play_validation_episode(obs, info)
 
     def random_action(self, mask: Mask) -> ActionType:

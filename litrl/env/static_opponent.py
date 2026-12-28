@@ -21,14 +21,12 @@ class StaticOpponentEnv(Env[ObsType, ActType]):
         self,
         env: MultiAgentEnv[Any, Any, str],
         opponent: Agent[Any, Any] | None,
-        render_each_n_episodes: int | None,
     ) -> None:
         # Both seats have the same spaces.
         super().__init__(
             env,
             env.action_space("player_0"),
             env.observation_space("player_0")["observation"],
-            render_each_n_episodes,
         )
         self._opponent = opponent
         self._agent_started: bool
