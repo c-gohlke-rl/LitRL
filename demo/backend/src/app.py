@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+from contextlib import asynccontextmanager
 from functools import cache
 from threading import Lock
-from typing import TYPE_CHECKING, Annotated, Any, Generator
+from typing import TYPE_CHECKING, Annotated, Any, AsyncGenerator, Generator
 
 import numpy as np
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request, status
@@ -151,8 +152,18 @@ def endpoint_video_environments(
     return [GymId(env) for env in hf_client.mp4_paths if env in GymId]
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
+    """Build the Hub client before the first request; if that fails, the first video request builds it."""
+    try:
+        get_hf_client()
+    except Exception:  # noqa: BLE001 pylint: disable=broad-exception-caught  # the game needs no Hub client
+        logger.exception("Could not build the Hugging Face client at startup")
+    yield
+
+
 def create_app() -> FastAPI:
-    app = FastAPI()
+    app = FastAPI(lifespan=lifespan)
 
     @app.get("/")
     async def redirect_to_docs() -> RedirectResponse:
