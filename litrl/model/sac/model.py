@@ -22,7 +22,7 @@ from torchrl.data.replay_buffers.replay_buffers import TensorDictReplayBuffer
 from litrl.common.constants import ILLEGAL_LOGIT
 from litrl.common.dummy_loader import DummyLoader
 from litrl.common.observation import process_obs
-from litrl.common.replay_storage import FilledMemmapStorage
+from litrl.common.replay_storage import FilledMemmapStorage, StackedFramesStorage
 from litrl.env.make import make_env
 from litrl.env.typing import GymId, PettingZooId, SingleAgentEnv
 from litrl.model.base_module import EPISODE, LitRLModule
@@ -194,10 +194,12 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         self.obs, info = self.reset(self.env)
         self.mask = info.get("action_mask")
         self.build_network()
-        self.buffer = TensorDictReplayBuffer(
-            storage=FilledMemmapStorage(max_size=self.cfg.buffer.max_size),
-            batch_size=self.cfg.buffer.batch_size,
-        )
+        storage: FilledMemmapStorage
+        if self.cfg.network is NetworkType.CNN:
+            storage = StackedFramesStorage(max_size=self.cfg.buffer.max_size)
+        else:
+            storage = FilledMemmapStorage(max_size=self.cfg.buffer.max_size)
+        self.buffer = TensorDictReplayBuffer(storage=storage, batch_size=self.cfg.buffer.batch_size)
         self.critic_criterion = MeanSquaredError()
         # fake warning in torchmetrics 1.2.1
         warnings.filterwarnings(
