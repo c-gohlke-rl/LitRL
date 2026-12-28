@@ -10,8 +10,7 @@ LAST_EPOCH = 1
 
 
 def test_training_resumes_from_a_checkpoint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    for repo in ("HF_MODEL_REPO", "HF_DATASET_REPO"):
-        monkeypatch.delenv(repo, raising=False)
+    monkeypatch.delenv("HF_MODEL_REPO", raising=False)
     overrides = [
         f"trainer.logger.save_dir={tmp_path}",
         "trainer.limit_train_batches=5",

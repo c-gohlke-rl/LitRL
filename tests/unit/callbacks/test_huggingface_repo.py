@@ -8,12 +8,11 @@ import pytest
 from huggingface_hub.errors import RepositoryNotFoundError
 from PIL import Image, ImageSequence
 
-from litrl.common.hub_upload import DATASET_REPO_TYPE, MODEL_REPO_TYPE, RunUploader, TrainingRun
+from litrl.common.hub_upload import MODEL_REPO_TYPE, RunUploader, TrainingRun
 from litrl.common.huggingface import HuggingfaceCallback
 from tests.fixtures.lightning.boring import BoringValRewardLoggingActor
 
 MODEL_REPO = "someone/models"
-DATASET_REPO = "someone/datasets"
 VIDEO_FRAMES = 5
 VIDEO_FPS = 10
 
@@ -21,7 +20,6 @@ VIDEO_FPS = 10
 @pytest.fixture()
 def callback(monkeypatch: pytest.MonkeyPatch) -> HuggingfaceCallback:
     monkeypatch.setenv("HF_MODEL_REPO", MODEL_REPO)
-    monkeypatch.setenv("HF_DATASET_REPO", DATASET_REPO)
     return HuggingfaceCallback()
 
 
@@ -34,31 +32,27 @@ def uploader(*, upload: bool = True) -> RunUploader:
         model_identifier="SomeModel",
         log_dir=Path("mlruns"),
         mp4_dir=None,
-        buffer=None,
     )
-    run_uploader = RunUploader(run, upload_model=upload, upload_dataset=upload)
+    run_uploader = RunUploader(run, upload_model=upload)
     run_uploader.hf_api = MagicMock()
     return run_uploader
 
 
-def test_uploads_are_on_when_repos_are_configured(callback: HuggingfaceCallback) -> None:
+def test_upload_is_on_when_the_repo_is_configured(callback: HuggingfaceCallback) -> None:
     assert callback.upload_model
-    assert callback.upload_dataset
 
 
 @pytest.mark.parametrize("value", [None, ""])
-def test_uploads_are_off_without_repos(monkeypatch: pytest.MonkeyPatch, value: str | None) -> None:
-    for env_var in ("HF_MODEL_REPO", "HF_DATASET_REPO"):
-        if value is None:
-            monkeypatch.delenv(env_var, raising=False)
-        else:
-            monkeypatch.setenv(env_var, value)
+def test_upload_is_off_without_a_repo(monkeypatch: pytest.MonkeyPatch, value: str | None) -> None:
+    if value is None:
+        monkeypatch.delenv("HF_MODEL_REPO", raising=False)
+    else:
+        monkeypatch.setenv("HF_MODEL_REPO", value)
     callback = HuggingfaceCallback()
     assert not callback.upload_model
-    assert not callback.upload_dataset
 
 
-def test_nothing_is_uploaded_when_uploads_are_off() -> None:
+def test_nothing_is_uploaded_when_the_upload_is_off() -> None:
     run_uploader = uploader(upload=False)
     run_uploader.upload(best_model_path="model.ckpt", best_model_score=1.0)
     assert not run_uploader.hf_api.method_calls  # type: ignore[attr-defined]
@@ -74,7 +68,7 @@ def test_missing_repo_is_created() -> None:
 
 def test_existing_repo_is_not_created() -> None:
     run_uploader = uploader()
-    run_uploader.ensure_repo(DATASET_REPO, DATASET_REPO_TYPE)
+    run_uploader.ensure_repo(MODEL_REPO, MODEL_REPO_TYPE)
     cast(MagicMock, run_uploader.hf_api).create_repo.assert_not_called()
 
 
@@ -97,13 +91,11 @@ def test_model_repo_exists_before_results_are_read(monkeypatch: pytest.MonkeyPat
         "add_env_config",
         "add_video",
         "add_logs",
-        "add_dataset",
     ):
         monkeypatch.setattr(run_uploader, step, lambda *_, step=step: calls.append(step))
     run_uploader.upload(best_model_path="model.ckpt", best_model_score=1.0)
     assert calls[:2] == [f"ensure {MODEL_REPO}", "add_env_results"]
-    assert calls[-2:] == [f"ensure {DATASET_REPO}", "add_dataset"]
-    assert cast(MagicMock, run_uploader.hf_api).create_commit.call_count == 2
+    assert cast(MagicMock, run_uploader.hf_api).create_commit.call_count == 1
 
 
 def test_best_epoch_video_is_published_under_the_fixed_name(tmp_path: Path) -> None:

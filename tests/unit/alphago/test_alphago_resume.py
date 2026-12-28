@@ -21,7 +21,7 @@ OVERRIDES = [
 
 def fit(model: AlphaGo, tmp_path: Path, max_epochs: int, ckpt_path: str | None = None) -> str:
     """Train up to `max_epochs`, from the checkpoint if there is one, and return the path of the best checkpoint."""
-    callback = HuggingfaceCallback(upload_model=False, upload_dataset=False, local_path=tmp_path)
+    callback = HuggingfaceCallback(upload_model=False, local_path=tmp_path)
     trainer = Trainer(
         callbacks=[callback],
         logger=LitRLLogger(save_dir=str(tmp_path.joinpath("mlruns"))),
