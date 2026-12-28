@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 from huggingface_hub import HfApi
 
-from litrl.common.huggingface import DEFAULT_MODEL_REPO
+from litrl.common.hub_upload import DEFAULT_MODEL_REPO
 from litrl.common.load import load
 from litrl.env.typing import PettingZooId
 from litrl.model.typing import ModelId

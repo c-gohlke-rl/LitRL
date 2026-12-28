@@ -12,9 +12,8 @@ from pathlib import Path
 import yaml
 from huggingface_hub import CommitOperationAdd, CommitOperationDelete, HfApi
 
+from litrl.common.hub_upload import MODEL_REPO_TYPE, RESULTS_FILE, hub_path
 from litrl.model.typing import ModelId
-
-MODEL_REPO_TYPE = "model"
 
 
 def read_results(api: HfApi, repo_id: str, path: str) -> dict[str, float]:
@@ -32,9 +31,9 @@ def results_operation(path: str, results: dict[str, float]) -> CommitOperationAd
 
 def delete_run(api: HfApi, repo_id: str, env: str, model: ModelId, run_id: str) -> None:
     """Delete the run's folder and make the results files rank the runs that remain, in one commit."""
-    env_results_path = f"models/{env}/results.yaml"
-    model_dir = f"models/{env}/{model.value}"
-    model_results_path = f"{model_dir}/results.yaml"
+    env_results_path = hub_path(env, RESULTS_FILE)
+    model_dir = hub_path(env, model.value)
+    model_results_path = f"{model_dir}/{RESULTS_FILE}"
     run_dir = f"{model_dir}/{run_id}"
 
     model_results = read_results(api, repo_id, model_results_path)

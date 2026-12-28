@@ -25,11 +25,23 @@ if TYPE_CHECKING:
 
 DEFAULT_MODEL_REPO = "c-gohlke/LitRL"
 MODEL_REPO_TYPE = "model"
-DATASET_REPO_TYPE = "dataset"
+# The model repository holds models/<env>/<model>/<run id>/<file of the run>,
+# with a results file in each env folder (model: best score) and in each model folder (run id: score).
+MODELS_DIR = "models"
+RESULTS_FILE = "results.yaml"
+RUN_CHECKPOINT = "model.pt"
+RUN_MODEL_CONFIG = "model_config.yaml"
+RUN_ENV_CONFIG = "env_config.yaml"
 RUN_VIDEO = "video.mp4"
 RUN_GIF = "video.gif"
+RUN_LOGS = "mlruns"
 # What loading a model for inference reads of a checkpoint; the rest is the state of the training run.
 PUBLISHED_KEYS = ("state_dict", "pytorch-lightning_version")
+
+
+def hub_path(*parts: str) -> str:
+    """Name a folder or a file of the model repository by its place under the models folder."""
+    return "/".join((MODELS_DIR, *parts))
 
 
 @dataclass
@@ -54,16 +66,16 @@ class RunUploader:
         self.hf_api = HfApi(token=os.environ.get("HUGGINGFACE_TOKEN"))
         self.staging_dir: Path  # where the files to commit are written, for the time of an upload
         env_identifier = run.env_cfg.id.value
-        self.hf_env_dir = f"models/{env_identifier}"
+        self.hf_env_dir = hub_path(env_identifier)
         self.hf_model_dir = f"{self.hf_env_dir}/{run.model_identifier}"
         self.hf_model_run_dir = f"{self.hf_model_dir}/{run.run_id}"
 
-    def ensure_repo(self, repo_id: str, repo_type: str) -> None:
-        """Create the repository if it does not exist yet."""
+    def ensure_repo(self, repo_id: str) -> None:
+        """Create the model repository if it does not exist yet."""
         try:
-            self.hf_api.repo_info(repo_id, repo_type=repo_type)
+            self.hf_api.repo_info(repo_id, repo_type=MODEL_REPO_TYPE)
         except RepositoryNotFoundError:
-            self.hf_api.create_repo(repo_id, repo_type=repo_type)
+            self.hf_api.create_repo(repo_id, repo_type=MODEL_REPO_TYPE)
 
     def upload(self, best_model_path: str, best_model_score: float) -> None:
         with tempfile.TemporaryDirectory() as staging_dir:
@@ -73,7 +85,7 @@ class RunUploader:
     def _upload(self, best_model_path: str, best_model_score: float) -> None:
         if self.upload_model:
             # The results files below are read from the repository, so it has to exist first.
-            self.ensure_repo(os.environ["HF_MODEL_REPO"], MODEL_REPO_TYPE)
+            self.ensure_repo(os.environ["HF_MODEL_REPO"])
             self.add_env_results(best_model_score)
             self.add_model_results(best_model_score)
             self.add_checkpoint(best_model_path)
@@ -91,7 +103,7 @@ class RunUploader:
             self.add_logs()
 
     def add_logs(self) -> None:
-        hf_log_path = f"{self.hf_model_run_dir}/mlruns"
+        hf_log_path = f"{self.hf_model_run_dir}/{RUN_LOGS}"
         self.hf_api.upload_folder(
             repo_id=os.environ["HF_MODEL_REPO"],
             repo_type=MODEL_REPO_TYPE,
@@ -122,7 +134,7 @@ class RunUploader:
 
     def add_env_results(self, best_model_score: float) -> None:
         """Record the score as this model's best on the env, unless a published run of the model did better."""
-        hf_env_results_path = f"{self.hf_env_dir}/results.yaml"
+        hf_env_results_path = f"{self.hf_env_dir}/{RESULTS_FILE}"
         results = self._published_results(hf_env_results_path)
         best_published = results.get(self.run.model_identifier)
         if best_published is not None and best_published > best_model_score:
@@ -133,7 +145,7 @@ class RunUploader:
 
     def add_model_results(self, best_model_score: float) -> None:
         """Add the score of this run to the scores of the model's published runs."""
-        hf_model_results_path = f"{self.hf_model_dir}/results.yaml"
+        hf_model_results_path = f"{self.hf_model_dir}/{RESULTS_FILE}"
         results = self._published_results(hf_model_results_path)
         results[self.run.run_id] = best_model_score
         self._add_results(results, hf_model_results_path, "model_results.yaml")
@@ -164,12 +176,12 @@ class RunUploader:
         ]
 
     def add_checkpoint(self, best_model_path: str) -> None:
-        hf_checkpoint_path = f"{self.hf_model_run_dir}/model.pt"
+        hf_checkpoint_path = f"{self.hf_model_run_dir}/{RUN_CHECKPOINT}"
         logger.info(f"best model path is {best_model_path}")
         # The checkpoint is this run's own; it holds the pickled config next to the weights.
         # Memory-mapped: only the published keys are read into memory, the replay buffer stays on disk.
         checkpoint = torch.load(best_model_path, map_location="cpu", weights_only=False, mmap=True)  # nosec B614
-        published_path = self.staging_dir.joinpath("model.pt")
+        published_path = self.staging_dir.joinpath(RUN_CHECKPOINT)
         torch.save({key: checkpoint[key] for key in PUBLISHED_KEYS}, published_path)
         self.model_operations.append(
             CommitOperationAdd(
@@ -179,8 +191,8 @@ class RunUploader:
         )
 
     def add_config(self) -> None:
-        hf_config_path = f"{self.hf_model_run_dir}/model_config.yaml"
-        temp_config_path = self.staging_dir.joinpath("model_config.yaml")
+        hf_config_path = f"{self.hf_model_run_dir}/{RUN_MODEL_CONFIG}"
+        temp_config_path = self.staging_dir.joinpath(RUN_MODEL_CONFIG)
 
         with temp_config_path.open(mode="w", encoding="utf-8") as file:
             # Plain data, so that reading it back needs no Python objects from the yaml loader.
@@ -194,12 +206,12 @@ class RunUploader:
         )
 
     def add_env_config(self) -> None:
-        temp_config_path = self.staging_dir.joinpath("env_config.yaml")
+        temp_config_path = self.staging_dir.joinpath(RUN_ENV_CONFIG)
         with temp_config_path.open(mode="w", encoding="utf-8") as file:
             yaml.safe_dump(RootModel(self.run.env_cfg).model_dump(mode="json"), file)
         self.model_operations.append(
             CommitOperationAdd(
-                path_in_repo=f"{self.hf_model_run_dir}/env_config.yaml",
+                path_in_repo=f"{self.hf_model_run_dir}/{RUN_ENV_CONFIG}",
                 path_or_fileobj=temp_config_path,
             ),
         )

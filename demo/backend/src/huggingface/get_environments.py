@@ -8,9 +8,9 @@ import os
 
 from loguru import logger
 
-from litrl.common.huggingface import DEFAULT_MODEL_REPO
+from litrl.common.hub_upload import DEFAULT_MODEL_REPO, MODEL_REPO_TYPE, MODELS_DIR, RESULTS_FILE
 from litrl.env.typing import GymId, PettingZooId
-from src.constants import ENV_RESULTS_FILE_DEPTH, MODEL_REPO_TYPE
+from src.constants import ENV_RESULTS_FILE_DEPTH
 
 
 def get_environments(hf_api: HfApi) -> list[str]:
@@ -19,7 +19,7 @@ def get_environments(hf_api: HfApi) -> list[str]:
     for file in files:
         vals = file.split("/")
         # e.g. ['models', 'CartPole-v1', 'results.yaml']
-        if len(vals) == ENV_RESULTS_FILE_DEPTH and vals[2] == "results.yaml" and vals[0] == "models":
+        if len(vals) == ENV_RESULTS_FILE_DEPTH and vals[2] == RESULTS_FILE and vals[0] == MODELS_DIR:
             if vals[1] in GymId or vals[1] in PettingZooId:
                 environments.append(vals[1])
             else:

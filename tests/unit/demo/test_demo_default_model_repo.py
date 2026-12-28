@@ -7,7 +7,7 @@ import yaml
 from src.huggingface import get_files
 from src.huggingface.get_environments import get_environments
 
-from litrl.common.huggingface import DEFAULT_MODEL_REPO
+from litrl.common.hub_upload import DEFAULT_MODEL_REPO
 
 if TYPE_CHECKING:
     from pathlib import Path

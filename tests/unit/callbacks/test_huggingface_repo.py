@@ -62,13 +62,13 @@ def test_missing_repo_is_created() -> None:
     run_uploader = uploader()
     api = cast(MagicMock, run_uploader.hf_api)
     api.repo_info.side_effect = RepositoryNotFoundError("not found", response=MagicMock())
-    run_uploader.ensure_repo(MODEL_REPO, MODEL_REPO_TYPE)
+    run_uploader.ensure_repo(MODEL_REPO)
     api.create_repo.assert_called_once_with(MODEL_REPO, repo_type=MODEL_REPO_TYPE)
 
 
 def test_existing_repo_is_not_created() -> None:
     run_uploader = uploader()
-    run_uploader.ensure_repo(MODEL_REPO, MODEL_REPO_TYPE)
+    run_uploader.ensure_repo(MODEL_REPO)
     cast(MagicMock, run_uploader.hf_api).create_repo.assert_not_called()
 
 
@@ -77,8 +77,7 @@ def test_model_repo_exists_before_results_are_read(monkeypatch: pytest.MonkeyPat
     calls: list[str] = []
     run_uploader = uploader()
 
-    def ensure_repo(repo_id: str, repo_type: str) -> None:
-        del repo_type
+    def ensure_repo(repo_id: str) -> None:
         calls.append(f"ensure {repo_id}")
 
     monkeypatch.setattr(run_uploader, "ensure_repo", ensure_repo)

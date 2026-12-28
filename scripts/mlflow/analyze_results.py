@@ -4,14 +4,14 @@ from pathlib import Path
 from huggingface_hub import snapshot_download
 from pydantic import TypeAdapter
 
-from litrl.common.huggingface import MODEL_REPO_TYPE
+from litrl.common.hub_upload import MODEL_REPO_TYPE, RUN_LOGS, hub_path
 from litrl.common.mlflow import copy_run_to_store
 from litrl.env.typing import GymId, PettingZooId
 from litrl.model.typing import ModelId
 
 
 def main(env_name: GymId | PettingZooId, model_name: ModelId, run_id: str, port: int) -> None:
-    mlruns_path = f"models/{env_name.value}/{model_name.value}/{run_id}/mlruns"
+    mlruns_path = hub_path(env_name.value, model_name.value, run_id, RUN_LOGS)
     snapshot_path = Path(
         snapshot_download(
             repo_id=os.environ["HF_MODEL_REPO"],
