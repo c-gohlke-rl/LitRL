@@ -386,6 +386,8 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         self.log_dict(
             {
                 "critic_loss": critic_loss,
+                "td_error_q1": (q1 - q_target).abs().mean(),
+                "td_error_q2": (q2 - q_target).abs().mean(),
                 "actor_loss": actor_loss,
                 "alpha": self.alpha,
                 "entropy": -(action_p * log_prob).sum(1).mean(),

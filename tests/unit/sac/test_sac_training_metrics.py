@@ -36,11 +36,22 @@ def cartpole_sac() -> Sac[Any]:
 def test_training_logs_its_losses_and_the_state_of_the_policy() -> None:
     model = cartpole_sac()
     metrics = train_briefly(model)
-    assert {"critic_loss", "actor_loss", "alpha", "entropy", "q", "logits_std"} <= metrics.keys()
+    assert {
+        "critic_loss",
+        "td_error_q1",
+        "td_error_q2",
+        "actor_loss",
+        "alpha",
+        "entropy",
+        "q",
+        "logits_std",
+    } <= metrics.keys()
     assert all(math.isfinite(value) for value in metrics.values())
     assert metrics["alpha"] == pytest.approx(model.alpha)
     assert 0 < metrics["entropy"] <= math.log(CARTPOLE_ACTIONS)
     assert metrics["logits_std"] > 0
+    # The critic loss is the sum of the two mean squared errors, which the squared mean absolute errors cannot exceed.
+    assert 0 < metrics["td_error_q1"] ** 2 + metrics["td_error_q2"] ** 2 <= metrics["critic_loss"] * (1 + 1e-5)
 
 
 def test_logits_std_is_zero_when_the_policy_ignores_the_state() -> None:
