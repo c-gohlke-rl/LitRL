@@ -159,9 +159,9 @@ class FailingInSecondStep(BoringValRewardLoggingActor):
             raise InterruptedTrainingError
 
 
-def test_run_failing_before_its_first_validation_saves_its_exception_checkpoint(tmp_path: Path) -> None:
+def test_run_failing_before_its_first_validation_fails_with_its_own_error(tmp_path: Path) -> None:
     checkpoints = tmp_path.joinpath("checkpoints")
-    callback = HuggingfaceCallback(upload_model=False, local_path=checkpoints, save_on_exception=True)
+    callback = HuggingfaceCallback(upload_model=False, local_path=checkpoints)
     trainer = Trainer(
         callbacks=[callback], logger=LitRLLogger(save_dir=str(tmp_path)), max_epochs=1, enable_progress_bar=False
     )
@@ -170,7 +170,7 @@ def test_run_failing_before_its_first_validation_saves_its_exception_checkpoint(
         trainer.fit(FailingInSecondStep())
 
     assert callback.best_model_score is None
-    assert [path.name for path in checkpoints.glob("*.ckpt")] == ["val_reward=0.00__epoch=0__step=1.ckpt"]
+    assert list(checkpoints.glob("*.ckpt")) == []
 
 
 @pytest.mark.parametrize("video_folder", ["other_epoch_only", "missing"])
