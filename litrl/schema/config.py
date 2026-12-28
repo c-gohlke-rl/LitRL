@@ -1,16 +1,16 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, Generic
+from typing import TYPE_CHECKING, Annotated, Dict, Generic, Literal, Union
 
-from pydantic import ConfigDict, field_validator
+from pydantic import ConfigDict, Field, field_validator
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict, YamlConfigSettingsSource
 
 from litrl.env.typing import EnvType
 from litrl.model.typing import ConfigModelId  # noqa: TCH001
 from litrl.schema.env import EnvSchema  # noqa: TCH001
-from litrl.schema.model import AnyModelConfigSchema  # noqa: TCH001
+from litrl.schema.model import AlphaGoConfigSchema, MultiagentConfigSchema, SacConfigSchema  # noqa: TCH001
 from litrl.schema.trainer import TrainerSchema  # noqa: TCH001
 
 if TYPE_CHECKING:
@@ -18,9 +18,28 @@ if TYPE_CHECKING:
 
 
 @pydantic_dataclass(frozen=True, config=ConfigDict(extra="forbid"))
-class ModelSchema(Generic[EnvType]):
-    id: ConfigModelId  # noqa: A003
-    cfg: AnyModelConfigSchema[EnvType]
+class SacModelSchema(Generic[EnvType]):
+    id: Literal[ConfigModelId.SAC]  # noqa: A003
+    cfg: SacConfigSchema[EnvType]
+
+
+@pydantic_dataclass(frozen=True, config=ConfigDict(extra="forbid"))
+class MaSacModelSchema(Generic[EnvType]):
+    id: Literal[ConfigModelId.MASAC]  # noqa: A003
+    cfg: MultiagentConfigSchema[EnvType]
+
+
+@pydantic_dataclass(frozen=True, config=ConfigDict(extra="forbid"))
+class AlphaGoModelSchema(Generic[EnvType]):
+    id: Literal[ConfigModelId.ALPHAGO]  # noqa: A003
+    cfg: AlphaGoConfigSchema[EnvType]
+
+
+# The `id` names the model and with it the schema that `cfg` is read with.
+ModelSchema = Annotated[
+    Union[SacModelSchema[EnvType], MaSacModelSchema[EnvType], AlphaGoModelSchema[EnvType]],
+    Field(discriminator="id"),
+]
 
 
 class ConfigSchema(BaseSettings, Generic[EnvType]):

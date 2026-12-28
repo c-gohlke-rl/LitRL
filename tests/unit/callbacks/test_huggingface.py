@@ -17,6 +17,7 @@ from lightning.pytorch.loggers import MLFlowLogger
 from litrl import __version__
 from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.load import load_model_config
+from litrl.model.typing import ModelId
 
 
 def litrl_run_info(readme_path: Path) -> dict[str, str]:
@@ -64,7 +65,7 @@ class TestHuggingfaceCallback:
         assert hf_path.suffix == ".yaml"
         # The file holds plain data and reads back into the same config.
         assert "!!python" not in local_readme_path.read_text()
-        assert load_model_config(local_readme_path) == post_training_huggingface_callback.uploader.run.cfg
+        assert load_model_config(local_readme_path, ModelId.SAC) == post_training_huggingface_callback.uploader.run.cfg
 
     def test_update_readme(
         self,
