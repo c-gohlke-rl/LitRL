@@ -35,7 +35,8 @@ uv run -m litrl --config=sac_cartpole load_path=null \
 - Any config value can be overridden: `model.cfg.lr=3e-4`, `trainer.limit_train_batches=1000`.
 - One epoch is `trainer.limit_train_batches` steps (default 5000). Validation and `val_reward` come once per epoch.
 - For a comparison, give every variant the same budget and the same set of seeds, and change only the value under test.
-- Runs are independent processes, so variants can be started in parallel as background commands.
+- Runs are independent processes, so variants can be started in parallel as background commands: at most 5 at a time,
+  the rest queued. Watch the load and the memory while they run and stop the newest runs when either gets too high (see `CLAUDE.md`).
   The progress bar floods a log file; pipe it through `tr '\r' '\n' | grep --line-buffered -v "it/s"`.
 - Before a long run, check that the config works with a short one: `trainer.max_epochs=1 trainer.limit_train_batches=200`.
 
