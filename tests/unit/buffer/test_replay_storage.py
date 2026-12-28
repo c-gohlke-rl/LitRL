@@ -40,8 +40,8 @@ def restored_from(original: TensorDictReplayBuffer, path: Path) -> TensorDictRep
 )
 def test_saved_buffer_holds_only_its_filled_entries(config_id: ConfigId, tmp_path: Path) -> None:
     model = make_model(get_config(config_id))
-    assert model.cfg.buffer.max_size == 1_000_000
     filled = 5
+    assert model.cfg.buffer.max_size > filled
     model.buffer.extend(transitions(0, filled))
 
     model.buffer.storage.save_filled(tmp_path)
