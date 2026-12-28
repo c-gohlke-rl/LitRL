@@ -94,7 +94,7 @@ def test_model_repo_exists_before_results_are_read(monkeypatch: pytest.MonkeyPat
     ):
         monkeypatch.setattr(run_uploader, step, lambda *_, step=step: calls.append(step))
     run_uploader.upload(best_model_path="model.ckpt", best_model_score=1.0)
-    assert calls[:2] == [f"ensure {MODEL_REPO}", "add_env_results"]
+    assert calls.index(f"ensure {MODEL_REPO}") < calls.index("add_env_results")
     assert cast(MagicMock, run_uploader.hf_api).create_commit.call_count == 1
 
 
