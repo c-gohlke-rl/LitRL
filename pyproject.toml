@@ -42,7 +42,6 @@ dependencies = [
   "gymnasium[box2d]==1.4.0",
   "loguru==0.8.0",
   "pettingzoo==1.28.0",
-  "pygame==2.6.1",
   "python-dateutil==4.0.0",
   "huggingface-hub==2.8.0",
   "mlflow==3.19.0",
