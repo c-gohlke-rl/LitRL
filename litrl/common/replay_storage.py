@@ -1,8 +1,14 @@
 from pathlib import Path
 from typing import Any
 
-from tensordict import TensorDict
+import torch
+from tensordict import TensorDict, TensorDictBase
 from torchrl.data import LazyMemmapStorage
+
+STACKS = ("obs", "next_obs")  # the keys of a transition that hold stacked frames
+FRAME = "frame"
+TRANSITIONS_DIR = "transitions"
+FRAMES_DIR = "frames"
 
 
 class FilledMemmapStorage(LazyMemmapStorage):  # type: ignore[misc]  # torchrl is untyped
@@ -25,4 +31,90 @@ class FilledMemmapStorage(LazyMemmapStorage):  # type: ignore[misc]  # torchrl i
     def load_filled(self, path: Path) -> None:
         """Read from the directory as many entries as the loaded state dict counts."""
         if len(self) > 0:
-            self.set(slice(0, len(self)), TensorDict.load_memmap(path), set_cursor=False)
+            super().set(slice(0, len(self)), TensorDict.load_memmap(path), set_cursor=False)
+
+
+class StackedFramesStorage(FilledMemmapStorage):
+    """A memmap storage of transitions that writes each frame of their stacked observations once.
+
+    Stacks that follow each other share all their frames but one. The frames go to a storage of their own, and a
+    transition keeps the positions of its frames there in place of its stacks. A position is free for another frame
+    once the transitions that point to it are overwritten.
+    """
+
+    def __init__(self, max_size: int) -> None:
+        super().__init__(max_size=max_size)
+        # A transition brings at most two frames: its newest one and, when it starts an episode, the first one.
+        # Six more: the oldest transition points to the four frames before its own, and a write takes the positions
+        # of its two frames before it frees those of the transition it overwrites.
+        self.frames = FilledMemmapStorage(max_size=2 * max_size + 6)
+        self._references = torch.zeros(self.frames.max_size, dtype=torch.int64)  # transitions' uses of each position
+        self._free: list[int] = []  # the written positions that no transition points to
+        self._recent: dict[int, torch.Tensor] = {}  # the newest frames written, by position
+
+    def _positions(self, stack: torch.Tensor) -> torch.Tensor:
+        """Return where the frames of the stack are stored, writing those that are not among the newest frames."""
+        positions = []
+        for frame in stack:
+            position = next((known for known, recent in self._recent.items() if torch.equal(frame, recent)), None)
+            if position is None:
+                position = self._free.pop() if self._free else len(self.frames)
+                # Only a frame written past the others makes the storage of the frames longer.
+                self.frames.set(position, TensorDict({FRAME: frame}), set_cursor=position == len(self.frames))
+                self._recent[position] = frame.clone()
+                if len(self._recent) > len(stack):
+                    del self._recent[next(iter(self._recent))]
+            self._references[position] += 1
+            positions.append(position)
+        return torch.tensor(positions)
+
+    def set(  # noqa: A003  # the name of the method in torchrl
+        self,
+        cursor: torch.Tensor,
+        data: TensorDictBase,
+        *,
+        set_cursor: bool = True,
+    ) -> None:
+        """Store the transitions with the positions of their frames in place of their stacks."""
+        positions = torch.stack(
+            [torch.stack([self._positions(transition[key]) for key in STACKS]) for transition in data],
+        )
+        overwritten = cursor[cursor < len(self)]
+        if len(overwritten) > 0:
+            freed = torch.cat([self._storage[key][overwritten] for key in STACKS]).flatten()
+            self._references -= torch.bincount(freed, minlength=len(self._references))
+            for position in freed.unique().tolist():
+                if self._references[position] == 0:
+                    self._free.append(position)
+                    self._recent.pop(position, None)
+        stored = data.copy()
+        for key, key_positions in zip(STACKS, positions.unbind(1), strict=True):
+            stored[key] = key_positions
+        super().set(cursor, stored, set_cursor=set_cursor)
+
+    def get(self, index: Any) -> TensorDictBase:
+        """Return the transitions with their stacks, rebuilt from the frames."""
+        transitions: TensorDictBase = super().get(index).copy()
+        for key in STACKS:
+            transitions[key] = self.frames.get(transitions[key])[FRAME]
+        return transitions
+
+    def state_dict(self) -> dict[str, Any]:
+        return {**super().state_dict(), FRAMES_DIR: self.frames.state_dict()}
+
+    def load_state_dict(self, state_dict: dict[str, Any]) -> None:
+        super().load_state_dict(state_dict)
+        self.frames.load_state_dict(state_dict[FRAMES_DIR])
+
+    def save_filled(self, path: Path) -> None:
+        super().save_filled(path.joinpath(TRANSITIONS_DIR))
+        self.frames.save_filled(path.joinpath(FRAMES_DIR))
+
+    def load_filled(self, path: Path) -> None:
+        super().load_filled(path.joinpath(TRANSITIONS_DIR))
+        self.frames.load_filled(path.joinpath(FRAMES_DIR))
+        if len(self) > 0:
+            pointed = torch.cat([self._storage[key][: len(self)] for key in STACKS]).flatten()
+            self._references = torch.bincount(pointed, minlength=len(self._references))
+            self._free = (self._references[: len(self.frames)] == 0).nonzero().flatten().tolist()
+            self._recent = {}
