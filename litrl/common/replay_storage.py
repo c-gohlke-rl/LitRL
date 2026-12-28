@@ -31,6 +31,7 @@ class FilledMemmapStorage(LazyMemmapStorage):  # type: ignore[misc]  # torchrl i
     def load_filled(self, path: Path) -> None:
         """Read from the directory as many entries as the loaded state dict counts."""
         if len(self) > 0:
+            # torchrl's own `set`: the entries are read as they were stored, whatever a subclass does to new ones.
             super().set(slice(0, len(self)), TensorDict.load_memmap(path), set_cursor=False)
 
 
