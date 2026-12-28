@@ -10,13 +10,11 @@ from litrl.model.make import make_model
 from litrl.model.sac.agents import SacStochasticAgent
 from litrl.model.sac.masac import MaSac
 
+STEPS_PER_EPOCH = 200
 SMALL_RUN = ["model.cfg.buffer.batch_size=16", "model.cfg.val_episodes=1"]
-SMALL_MASAC_RUN = [*SMALL_RUN, "env.val_opponent.simulations=20"]
-# Low enough that the first epoch's games always pass it: the second epoch is then played against a copy of the actor.
+SMALL_MASAC_RUN = [*SMALL_RUN, "env.val_opponent.simulations=20", f"model.cfg.warm_start_steps={STEPS_PER_EPOCH}"]
+# Lower than any reward: once the running training reward is full, the next epoch is played against a copy of the actor.
 SELF_PLAY = "model.cfg.update_opponent_score=-2"
-# An epoch is as long as the warm start, up to this many steps. They are enough for the 100 finished games the
-# opponent update waits for: a game has at most 21 moves per player.
-SELF_PLAY_STEPS = 2100
 
 
 def weights_and_metrics(
@@ -24,6 +22,11 @@ def weights_and_metrics(
 ) -> dict[str, torch.Tensor]:
     """Train a model and return its weights together with the last logged metrics, validation rewards included."""
     model = make_model(get_config(config, overrides=overrides))
+    if SELF_PLAY in overrides:
+        assert isinstance(model, MaSac)
+        # An epoch of this size finishes too few games to fill the running training reward.
+        for _ in range(model.train_reward_metric.window):
+            model.train_reward_metric.update(torch.tensor(1.0))
     trainer = Trainer(
         logger=LitRLLogger(save_dir=str(save_dir)),
         accelerator="cpu",
@@ -31,11 +34,10 @@ def weights_and_metrics(
         enable_checkpointing=False,
         enable_progress_bar=False,
         max_epochs=max_epochs,
-        limit_train_batches=SELF_PLAY_STEPS,
+        limit_train_batches=STEPS_PER_EPOCH,
     )
     trainer.fit(model)
-    if SELF_PLAY in overrides:
-        assert isinstance(model, MaSac)
+    if isinstance(model, MaSac) and SELF_PLAY in overrides:
         assert isinstance(model.get_opponent(model.env), SacStochasticAgent)
     return {**trainer.callback_metrics, **{name: weights.clone() for name, weights in model.state_dict().items()}}
 
@@ -45,19 +47,19 @@ def weights_and_metrics(
     [
         pytest.param(
             ConfigId.MASAC_CONNECT_FOUR,
-            [*SMALL_MASAC_RUN, "model.cfg.warm_start_steps=200"],
+            SMALL_MASAC_RUN,
             1,
             id="masac_random_opponent",
         ),
         pytest.param(
             ConfigId.MASAC_CONNECT_FOUR,
-            [*SMALL_MASAC_RUN, f"model.cfg.warm_start_steps={SELF_PLAY_STEPS}", SELF_PLAY],
+            [*SMALL_MASAC_RUN, SELF_PLAY],
             2,
             id="masac_self_play",
         ),
         pytest.param(
             ConfigId.ALPHAGO_CONNECT_FOUR,
-            [*SMALL_RUN, "model.cfg.warm_start_steps=50"],
+            [*SMALL_RUN, "model.cfg.warm_start_steps=50", "model.cfg.self_play_games=2"],
             2,
             id="alphago",
         ),

@@ -47,7 +47,7 @@ const Menu: React.FC<MenuProps> = ({ videoEnvs, videoEnvsFailed }) => {
         <IonList id="inbox-list">
           <IonListHeader>LitRL Demo</IonListHeader>
           <IonNote>
-            <a href="https://github.com/c-gohlke/LitRL">Github</a>
+            <a href="https://github.com/c-gohlke-rl/LitRL">Github</a>
           </IonNote>
           {videoEnvs === null && !videoEnvsFailed && (
             <IonItem lines="none">

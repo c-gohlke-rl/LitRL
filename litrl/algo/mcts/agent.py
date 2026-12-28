@@ -11,7 +11,6 @@ from litrl.env.connect_four import ConnectFour
 
 if TYPE_CHECKING:
     from litrl.algo.mcts.mcts_config import MCTSConfig
-    from litrl.algo.mcts.node import Root
     from litrl.env.connect_four import FlatBoard
 
 
@@ -32,7 +31,6 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
         self._cfg = cfg
         self._prompt_action = prompt_action
         self.mcts: MCTS | None = None
-        self.game_root: Root | None = None
 
     def get_action(self, env: MultiAgentMctsEnv) -> int:
         if self.mcts is None or _board(env) != _board(self.mcts.root.env):
@@ -42,10 +40,6 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
                     f"and move {env.episode_steps}): searching from an empty tree",
                 )
             self.mcts = MCTS(env, self._cfg)
-
-            # keep the original root in memory in case the environment is reset. Enables reuse the computations.
-            if self.mcts.root.depth == 0:
-                self.game_root = self.mcts.root
 
         action = self.mcts.get_action()
         if self._prompt_action:
@@ -74,15 +68,11 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
             self._cfg.selection.expand(self.mcts.root.env, self.mcts.root)
 
     def reset(self, env: MultiAgentMctsEnv) -> None:
-        """Reset the environment and go back to the tree of the first position, if it was searched."""
+        """Reset the environment and start the new game with an empty tree."""
         env.reset()
-        if self.mcts is not None and self.game_root is not None:
-            self.mcts.root = self.game_root
-        else:
-            self.mcts = None
+        self.on_reset(env)
 
     def on_reset(self, env: MultiAgentMctsEnv) -> None:
         """Start the new game with an empty tree, so that every game is played at the same strength."""
         del env
         self.mcts = None
-        self.game_root = None

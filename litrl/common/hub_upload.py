@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import tempfile
 from dataclasses import dataclass
+from http import HTTPStatus
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -12,7 +13,7 @@ import numpy as np
 import torch
 import yaml
 from huggingface_hub import CommitOperationAdd, HfApi, metadata_eval_result
-from huggingface_hub.errors import RepositoryNotFoundError
+from huggingface_hub.errors import HfHubHTTPError, RepositoryNotFoundError
 from huggingface_hub.repocard import metadata_save
 from loguru import logger
 from pydantic import RootModel
@@ -38,6 +39,8 @@ RUN_GIF = "video.gif"
 RUN_LOGS = "mlruns"
 # What loading a model for inference reads of a checkpoint; the rest is the state of the training run.
 PUBLISHED_KEYS = ("state_dict", "pytorch-lightning_version")
+# How many times a run commits its files when other runs keep committing theirs in between.
+COMMIT_ATTEMPTS = 5
 
 
 def hub_path(*parts: str) -> str:
@@ -85,23 +88,42 @@ class RunUploader:
 
     def _upload(self, best_model_path: str, best_model_score: float) -> None:
         if self.upload_model:
+            repo_id = os.environ["HF_MODEL_REPO"]
             # The results files below are read from the repository, so it has to exist first.
-            self.ensure_repo(os.environ["HF_MODEL_REPO"])
-            self.add_env_results(best_model_score)
-            self.add_model_results(best_model_score)
+            self.ensure_repo(repo_id)
             self.add_checkpoint(best_model_path)
             self.add_readme()
             self.add_config()
             self.add_env_config()
             self.add_video(best_model_path)
-            self.hf_api.create_commit(
-                repo_id=os.environ["HF_MODEL_REPO"],
-                repo_type=MODEL_REPO_TYPE,
-                operations=self.model_operations,
-                commit_message="Upload new model run",
-            )
+            self.commit_with_results(repo_id, best_model_score)
             # The logs are a commit of their own, made once the model they belong to is on the Hub.
             self.add_logs()
+
+    def commit_with_results(self, repo_id: str, best_model_score: float) -> None:
+        """Commit the files of the run with the results files as they are on the Hub at the time of the commit."""
+        # Kept as the same objects over the attempts: the client uploads a large file once per operation.
+        run_operations = list(self.model_operations)
+        for attempt in range(1, COMMIT_ATTEMPTS + 1):
+            self.model_operations = list(run_operations)
+            parent_commit = self.hf_api.repo_info(repo_id, repo_type=MODEL_REPO_TYPE).sha
+            self.add_env_results(best_model_score)
+            self.add_model_results(best_model_score)
+            try:
+                self.hf_api.create_commit(
+                    repo_id=repo_id,
+                    repo_type=MODEL_REPO_TYPE,
+                    operations=self.model_operations,
+                    commit_message="Upload new model run",
+                    parent_commit=parent_commit,
+                )
+            except HfHubHTTPError as error:
+                # The Hub refuses a commit whose parent is not the head: another run committed its results meanwhile.
+                if error.response.status_code != HTTPStatus.PRECONDITION_FAILED or attempt == COMMIT_ATTEMPTS:
+                    raise
+                logger.info(f"The model repository changed during the upload, reading its results again ({attempt})")
+            else:
+                return
 
     def add_logs(self) -> None:
         hf_log_path = f"{self.hf_model_run_dir}/{RUN_LOGS}"

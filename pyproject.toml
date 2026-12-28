@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "litrl"
-version = "0.0.187"
+version = "0.0.195"
 authors = [
   { name="Clement Gohlke"},
 ]
@@ -91,8 +91,8 @@ atari = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/c-gohlke/LitRL"
-Repository = "https://github.com/c-gohlke/LitRL"
+Homepage = "https://github.com/c-gohlke-rl/LitRL"
+Repository = "https://github.com/c-gohlke-rl/LitRL"
 Demo = "https://huggingface.co/spaces/c-gohlke/LitRL-Demo-Frontend"
 
 [tool.setuptools.packages.find]

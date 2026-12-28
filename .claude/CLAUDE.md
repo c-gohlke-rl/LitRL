@@ -18,6 +18,14 @@ demo.
 - **Show that it improves.** A change to a config value or to an algorithm comes with evidence that the results get
   better: in the PR, a screenshot of the validation curve before the change next to one after it, from runs that
   differ only in that change (see the `benchmarking` skill). Without that evidence the PR stays a draft.
+- **New experiments first, the baseline last.** Run the variants under test before anything else and compare them
+  with the baseline numbers that exist. Rerun the baseline on the current code only as the last step, once a variant
+  works and the PR is a candidate for merging: it is the final validation before merge, and it is skipped when no
+  variant is worth merging. A variant that keeps today's behaviour (the current value of the setting under test)
+  is a baseline too.
+- **Label every figure.** Draw a figure for a PR with plotly and upload it as an image. It has a title, a title on
+  each axis that says what is measured and in which unit, and a legend that names each line. A reader who sees only
+  the figure can tell which line is which variant. No `mermaid` charts: they cannot name their lines.
 - **Show what it looks like.** A change to something that is looked at (an env's `render()`, a plot, the demo
   frontend) comes with a screenshot of the result in the PR description, next to one of the previous state when
   there is one. Upload the images through GitHub (paste them into the PR's comment box and reuse the links); don't
@@ -47,6 +55,12 @@ Python 3.13, `uv` only.
 | One linter | `uv run python -m scripts.lint.<ruff\|black\|mypy\|pylint\|bandit> --pipeline` |
 | Train | `uv run python -m litrl --config=<model>_<env>` |
 | Frontend checks | `npm ci && npm run lint && npm run typecheck && npm test && npm run build` in `demo/frontend` |
+
+**At most 5 processes in parallel.** Training runs, test runs and other heavy commands count together, across
+everything this session started. Queue the rest and start one when another ends. While they run, check the machine
+every few minutes (`uptime`, `memory_pressure`): when the 1-minute load average is above the number of cores
+(`sysctl -n hw.ncpu`) or free memory is below 15%, stop the most recently started processes until it is back under,
+and restart them later. Stop only processes this session started.
 
 Iterate fast: while working, run only the tests and linters that cover the change. CI runs the full suite and all
 five linters on every push, so push early and let it do the full run. A PR is ready once CI is green.

@@ -79,6 +79,8 @@ def endpoint_play(
     action: int,
     app_state: Annotated[AppState, Depends(dependency=exclusive_game)],
 ) -> GridResponseType:
+    if app_state.is_over():
+        raise HTTPException(status.HTTP_409_CONFLICT, "the game is over")
     if not app_state.is_humans_turn():
         raise HTTPException(status.HTTP_409_CONFLICT, "it is the bot's turn")
     if not app_state.is_legal(action):
@@ -100,6 +102,8 @@ def endpoint_bot_play(
     cpu_config: CpuConfig,
     app_state: Annotated[AppState, Depends(dependency=exclusive_game)],
 ) -> BotResponseType:
+    if app_state.is_over():
+        raise HTTPException(status.HTTP_409_CONFLICT, "the game is over")
     if app_state.is_humans_turn():
         raise HTTPException(status.HTTP_409_CONFLICT, "it is the human's turn")
     app_state.set_config(cpu_config)
