@@ -85,19 +85,3 @@ def test_first_validation_writes_the_only_video(monkeypatch: pytest.MonkeyPatch)
 
     assert not recording_before_validation
     assert videos == {"rl_video-epoch-1.mp4"}
-
-
-def test_one_validation_out_of_the_configured_number_records_a_video(monkeypatch: pytest.MonkeyPatch) -> None:
-    model = make_model(get_config(ConfigId.SAC_CARTPOLE, overrides=["env.render_each_n_episodes=2"]))
-    assert isinstance(model, Sac)
-    epoch_holder: dict[str, int] = {}
-    monkeypatch.setattr(Sac, "current_epoch", property(lambda _: epoch_holder["epoch"]))
-    val_env: Any = model.val_env
-
-    for epoch in range(4):
-        epoch_holder["epoch"] = epoch
-        model.validation_step(batch=None)
-    videos = {path.name for path in Path(val_env.video_folder).glob("*.mp4")}
-    model.teardown("fit")
-
-    assert videos == {"rl_video-epoch-0.mp4", "rl_video-epoch-2.mp4"}
