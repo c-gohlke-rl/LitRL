@@ -21,10 +21,6 @@ interface AppPage {
   title: string;
 }
 
-function getEnvironments(): string[] {
-  return ["CartPole-v1", "LunarLander-v3", "ConnectFour"];
-}
-
 function getAppPages(environments: string[]): AppPage[] {
   return environments.map((env) => {
     return {
@@ -36,10 +32,13 @@ function getAppPages(environments: string[]): AppPage[] {
   });
 }
 
-const Menu: React.FC = () => {
+interface MenuProps {
+  videoEnvs: string[];
+}
+
+const Menu: React.FC<MenuProps> = ({ videoEnvs }) => {
   const location = useLocation();
-  const envs = getEnvironments();
-  const appPages = getAppPages(envs);
+  const appPages = getAppPages([...videoEnvs, "ConnectFour"]);
 
   return (
     <IonMenu type="overlay" id="ion-menu">
@@ -49,9 +48,9 @@ const Menu: React.FC = () => {
           <IonNote>
             <a href="https://github.com/c-gohlke/LitRL">Github</a>
           </IonNote>
-          {appPages.map((appPage, index) => {
+          {appPages.map((appPage) => {
             return (
-              <IonMenuToggle key={index} autoHide={false}>
+              <IonMenuToggle key={appPage.url} autoHide={false}>
                 <IonItem
                   className={
                     location.pathname === appPage.url ? "selected" : ""

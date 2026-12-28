@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING, Generator
 import pytest
 from src import app as app_module
 
+from litrl.env.typing import PettingZooId
+
 if TYPE_CHECKING:
     from pathlib import Path
 
@@ -22,7 +24,7 @@ class FakeHuggingFaceClient:
 
     def __init__(self) -> None:
         type(self).created += 1
-        self.mp4_paths = {ENV_ID: self.video_path}
+        self.mp4_paths = {ENV_ID: self.video_path, PettingZooId.CONNECT_FOUR.value: self.video_path}
 
 
 class TestHuggingFaceClient:
@@ -42,3 +44,8 @@ class TestHuggingFaceClient:
             assert response.status_code == 200
             assert response.content == VIDEO
         assert FakeHuggingFaceClient.created == 1
+
+    def test_video_environments_lists_the_single_player_environments_with_a_video(self, client: TestClient) -> None:
+        response = client.get(url="/video_environments")
+        assert response.status_code == 200
+        assert response.json() == [ENV_ID]
