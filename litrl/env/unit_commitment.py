@@ -4,7 +4,6 @@ import io
 from typing import TYPE_CHECKING, Any
 
 import gymnasium as gym
-import kaleido
 import numpy as np
 import numpy.typing as npt
 from gymnasium.spaces import Box
@@ -161,6 +160,9 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
 
     def render(self) -> npt.NDArray[np.uint8]:
         """Draw `figure` as an image."""
+        # kaleido reads the command line of the running program when it is imported.
+        import kaleido  # pylint: disable=import-outside-toplevel
+
         # One browser stays open between frames: starting one for each frame takes over a second.
         kaleido.start_sync_server(silence_warnings=True)
         png = kaleido.calc_fig_sync(self.figure(), opts={"format": "png"})
