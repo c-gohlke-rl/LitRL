@@ -1,4 +1,5 @@
 from abc import ABC
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Generic
 
 import torch
@@ -16,6 +17,7 @@ if TYPE_CHECKING:
 
 GENERATORS = "generators"  # checkpoint key of the states of the run's random streams
 EPISODE = "episode"  # checkpoint key of the training env and its episode in progress
+BUFFER_DIR = "buffer"  # directory of the replay buffer's entries, in the directory of the checkpoint
 
 
 class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
@@ -33,15 +35,20 @@ class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
         return [generator for env in envs for generator in env.generators()] + self.opponent_generators
 
     def on_save_checkpoint(self, checkpoint: dict[str, Any]) -> None:
-        """Save where the run's random streams are, so that a resumed run continues them."""
+        """Save where the run's random streams are and the replay buffer's entries, so that a resumed run continues.
+
+        The entries go to files next to the checkpoint: the checkpoint itself only holds how many there are.
+        """
         super().on_save_checkpoint(checkpoint)
+        checkpoint_dir = self.trainer.checkpoint_callback.dirpath  # type: ignore[union-attr]  # a ModelCheckpoint
+        self.buffer.storage.save_filled(Path(checkpoint_dir, BUFFER_DIR))
         checkpoint[GENERATORS] = {
             "torch": torch.get_rng_state(),
             "numpy": [generator.bit_generator.state for generator in self._generators()],
         }
 
     def on_load_checkpoint(self, checkpoint: dict[str, Any]) -> None:
-        """Take the replay buffer and the random streams back from a training checkpoint.
+        """Take the replay buffer and the random streams back from a training checkpoint and the files next to it.
 
         A published checkpoint has no training loop's state: it only gives the weights.
         """
@@ -50,6 +57,8 @@ class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
             # Lightning saves the buffer as the train dataloader, and only restores it into a run stopped mid-epoch.
             (buffer_state,) = checkpoint["loops"]["fit_loop"]["state_dict"]["combined_loader"]
             self.buffer.load_state_dict(buffer_state)
+            checkpoint_dir = Path(self.trainer.ckpt_path).parent  # type: ignore[arg-type]  # set when resuming
+            self.buffer.storage.load_filled(checkpoint_dir.joinpath(BUFFER_DIR))
             torch.set_rng_state(checkpoint[GENERATORS]["torch"])
             for generator, state in zip(self._generators(), checkpoint[GENERATORS]["numpy"], strict=True):
                 generator.bit_generator.state = state

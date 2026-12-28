@@ -55,12 +55,18 @@ const PageContainer: React.FC<PageContainerProps> = ({ name, Container }) => {
   );
 };
 
-const Page: React.FC = () => {
+interface PageProps {
+  videoEnvs: string[] | null; // null until the backend has answered
+}
+
+const Page: React.FC<PageProps> = ({ videoEnvs }) => {
   const { name } = useParams<{ name: string }>();
-  if (["CartPole-v1", "LunarLander-v3"].includes(name)) {
-    return <PageContainer name={name} Container={EnvContainer} />;
-  } else if (name == "ConnectFour") {
+  if (name == "ConnectFour") {
     return <PageContainer name={name} Container={ConnectFour} />;
+  } else if (videoEnvs === null) {
+    return null;
+  } else if (videoEnvs.includes(name)) {
+    return <PageContainer name={name} Container={EnvContainer} />;
   } else {
     throw Error("Page not found");
   }

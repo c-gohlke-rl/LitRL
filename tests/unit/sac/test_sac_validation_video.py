@@ -75,3 +75,18 @@ def test_validation_logs_the_reward_of_that_validation_alone(monkeypatch: pytest
     model.teardown("fit")
 
     assert logged == rewards
+
+
+def test_first_validation_writes_the_only_video(monkeypatch: pytest.MonkeyPatch) -> None:
+    model = make_model(get_config(ConfigId.SAC_CARTPOLE, overrides=["model.cfg.val_episodes=2"]))
+    assert isinstance(model, Sac)
+    monkeypatch.setattr(Sac, "current_epoch", property(lambda _: 1))
+    val_env: Any = model.val_env
+
+    recording_before_validation = val_env.recording
+    model.validation_step(batch=None)
+    videos = {path.name for path in Path(val_env.video_folder).glob("*.mp4")}
+    model.teardown("fit")
+
+    assert not recording_before_validation
+    assert videos == {"rl_video-epoch-1.mp4"}
