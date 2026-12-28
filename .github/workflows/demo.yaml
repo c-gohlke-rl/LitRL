@@ -37,7 +37,7 @@ jobs:
       - name: Deploy Model Card
         env:
           HUGGINGFACE_TOKEN: ${{ secrets.HUGGINGFACE_TOKEN }}
-        run: uv run --no-project --with huggingface-hub==2.8.0 --with pyrootutils==1.0.4 python -m scripts.huggingface.deploy_model_card
+        run: uv run --no-project --with huggingface-hub==2.8.0 python -m scripts.huggingface.deploy_model_card
   deploy:
     name: "Deploy demo to huggingface"
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
@@ -58,7 +58,7 @@ jobs:
       - name: Deploy Backend
         env:
           HUGGINGFACE_TOKEN: ${{ secrets.HUGGINGFACE_TOKEN }}
-        run: uv run --no-project --with huggingface-hub==2.8.0 --with pyrootutils==1.0.4 python -m scripts.huggingface.deploy_backend
+        run: uv run --no-project --with huggingface-hub==2.8.0 python -m scripts.huggingface.deploy_backend
       - name: set up node 26
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -73,4 +73,4 @@ jobs:
       - name: Deploy Frontend
         env:
           HUGGINGFACE_TOKEN: ${{ secrets.HUGGINGFACE_TOKEN }}
-        run: uv run --no-project --with huggingface-hub==2.8.0 --with pyrootutils==1.0.4 python -m scripts.huggingface.deploy_frontend
+        run: uv run --no-project --with huggingface-hub==2.8.0 python -m scripts.huggingface.deploy_frontend
