@@ -33,22 +33,27 @@ function getAppPages(environments: string[]): AppPage[] {
 }
 
 interface MenuProps {
-  videoEnvs: string[];
+  videoEnvs: string[] | null; // null until the backend has answered
   videoEnvsFailed: boolean;
 }
 
 const Menu: React.FC<MenuProps> = ({ videoEnvs, videoEnvsFailed }) => {
   const location = useLocation();
-  const appPages = getAppPages([...videoEnvs, "ConnectFour"]);
+  const appPages = getAppPages([...(videoEnvs ?? []), "ConnectFour"]);
 
   return (
-    <IonMenu type="overlay" id="ion-menu">
+    <IonMenu contentId="main" type="overlay" id="ion-menu">
       <IonContent>
         <IonList id="inbox-list">
           <IonListHeader>LitRL Demo</IonListHeader>
           <IonNote>
             <a href="https://github.com/c-gohlke/LitRL">Github</a>
           </IonNote>
+          {videoEnvs === null && !videoEnvsFailed && (
+            <IonItem lines="none">
+              <IonLabel color="medium">Loading videos…</IonLabel>
+            </IonItem>
+          )}
           {appPages.map((appPage) => {
             return (
               <IonMenuToggle key={appPage.url} autoHide={false}>

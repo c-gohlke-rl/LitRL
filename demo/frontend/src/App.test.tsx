@@ -16,10 +16,10 @@ function menuTitles(): (string | null)[] {
   );
 }
 
-test("the menu shows only the game until the backend lists its videos", () => {
+test("the menu says the videos are loading until the backend lists them", () => {
   get.mockImplementation(pending);
   render(<App />);
-  expect(menuTitles()).toEqual(["ConnectFour"]);
+  expect(menuTitles()).toEqual(["Loading videos…", "ConnectFour"]);
 });
 
 test("the menu lists the environments the backend has a video for", async () => {

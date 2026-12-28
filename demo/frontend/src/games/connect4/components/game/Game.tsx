@@ -104,10 +104,6 @@ async function sendPlay(
   applyState: (state: GameState) => void
 ): Promise<void> {
   let config = {
-    headers: {
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-    },
     params: {
       action: column,
     },
@@ -134,26 +130,16 @@ async function botTurn(
   setProgress: (progress: number) => void,
   pageLeft: () => boolean
 ): Promise<boolean> {
-  let config = {
-    headers: {
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-    },
-  };
   setProgress(0);
   while (true) {
     let botDone = false;
     // Turn a failure into a value, so that the polling loop below always ends.
     const botPlay = gameApi
-      .post(
-        apiUrl + "/connect_four/bot_play",
-        {
-          agent_type: cpuConfig.agentType,
-          rollout_policy: cpuConfig.rolloutPolicy,
-          simulations: cpuConfig.simulations,
-        },
-        config
-      )
+      .post(apiUrl + "/connect_four/bot_play", {
+        agent_type: cpuConfig.agentType,
+        rollout_policy: cpuConfig.rolloutPolicy,
+        simulations: cpuConfig.simulations,
+      })
       .then(
         (response) => ({ response, error: null }),
         (error: unknown) => ({ response: null, error })
