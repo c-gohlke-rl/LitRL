@@ -21,7 +21,8 @@ demo.
 - **New experiments first, the baseline last.** Run the variants under test before anything else and compare them
   with the baseline numbers that exist. Rerun the baseline on the current code only as the last step, once a variant
   works and the PR is a candidate for merging: it is the final validation before merge, and it is skipped when no
-  variant is worth merging.
+  variant is worth merging. A variant that keeps today's behaviour (the current value of the setting under test)
+  is a baseline too.
 - **Label every figure.** Draw a figure for a PR with plotly and upload it as an image. It has a title, a title on
   each axis that says what is measured and in which unit, and a legend that names each line. A reader who sees only
   the figure can tell which line is which variant. No `mermaid` charts: they cannot name their lines.
