@@ -66,7 +66,8 @@ class ConnectFour(ConnectFourRaw, MultiAgentEnv[ConnectFourMaskedObs, ConnectFou
             self._was_dead_step(action)
             return
         board = self.board
-        if board[:N_COLUMNS][action]:
+        # A negative column would be read from the right end of the row.
+        if action < 0 or board[:N_COLUMNS][action]:
             msg = "played illegal move."
             raise AssertionError(msg)
         cell = (N_ROWS - 1) * N_COLUMNS + action  # the cells are in row-major order, top row first
