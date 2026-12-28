@@ -75,9 +75,9 @@ def test_each_epoch_adds_the_configured_self_play_games(
     assert int(self_play_steps["terminated"].sum()) == 2 * games
     assert len(model.buffer) >= WARM_START_STEPS + 2 * games * SHORTEST_GAME
     logged = trainer.callback_metrics
-    assert ("self_play_visit_entropy" in logged) == (games > 0)
+    assert ("self_play_effective_moves" in logged) == (games > 0)
     columns = 7
     if games > 0:
-        assert 0 <= float(logged["self_play_visit_entropy"]) <= np.log(columns)
+        assert 1 <= float(logged["self_play_effective_moves"]) <= columns
         assert float(logged["self_play_game_length"]) >= SHORTEST_GAME
-    assert 0 <= float(logged["actor_entropy"]) <= np.log(columns) + 1e-6
+    assert 1 <= float(logged["actor_effective_moves"]) <= columns + 1e-4
