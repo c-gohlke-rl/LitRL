@@ -15,7 +15,6 @@ from loguru import logger
 from tensordict import TensorDictBase, tensorclass
 from torch import nn
 from torch.distributions.categorical import Categorical
-from torchmetrics import MeanSquaredError
 from torchmetrics.aggregation import RunningMean
 from torchrl.data.replay_buffers.replay_buffers import TensorDictReplayBuffer
 
@@ -199,7 +198,6 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         else:
             storage = FilledMemmapStorage(max_size=self.cfg.buffer.max_size)
         self.buffer = TensorDictReplayBuffer(storage=storage, batch_size=self.cfg.buffer.batch_size)
-        self.critic_criterion = MeanSquaredError()
         # fake warning in torchmetrics 1.2.1
         warnings.filterwarnings(
             "ignore",
@@ -356,10 +354,9 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         q2: torch.Tensor = self.critic.q2(batch.obs)
         q2 = q2.gather(1, batch.action.unsqueeze(1)).squeeze(1)
 
-        critic_loss = self.critic_criterion(q1, q_target) + self.critic_criterion(
-            q2,
-            q_target,
-        )
+        q1_error = q1 - q_target
+        q2_error = q2 - q_target
+        critic_loss = q1_error.square().mean() + q2_error.square().mean()
         critic_optimizer.zero_grad()
         self.manual_backward(critic_loss)
         critic_optimizer.step()
@@ -386,8 +383,8 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         self.log_dict(
             {
                 "critic_loss": critic_loss,
-                "td_error_q1": (q1 - q_target).abs().mean(),
-                "td_error_q2": (q2 - q_target).abs().mean(),
+                "td_error_q1": q1_error.abs().mean(),
+                "td_error_q2": q2_error.abs().mean(),
                 "actor_loss": actor_loss,
                 "alpha": self.alpha,
                 "entropy": -(action_p * log_prob).sum(1).mean(),
