@@ -51,4 +51,5 @@ from litrl.model.typing import ModelId
 model = load(GymId.CARTPOLE, ModelId.SAC, best_run_id(GymId.CARTPOLE, ModelId.SAC))
 ```
 
-Train and upload your own with `pip install litrl`.
+Train and upload your own with `pip install litrl`. The Atari environments, such as Breakout, need the `atari`
+extra: `pip install "litrl[atari]"`.
