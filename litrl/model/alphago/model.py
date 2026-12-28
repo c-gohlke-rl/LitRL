@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Generator, List, Optional, cast
@@ -21,6 +22,7 @@ from litrl.model.alphago.actor import Actor
 from litrl.model.alphago.critic import Critic
 from litrl.model.alphago.experience import Experience
 from litrl.model.alphago.gen_dataset import DATASET_REPO_TYPE, gen_dataset
+from litrl.model.alphago.self_play import self_play
 from litrl.model.base_module import LitRLModule
 from litrl.schema.callback import Metric
 from litrl.schema.model import AlphaGoConfigSchema
@@ -59,6 +61,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
             np.random.default_rng(self.cfg.seed + 5 + index) for index in range(len(self.cfg.val_opponents))
         ]
         self.opponent_generators = [np.random.default_rng(self.cfg.seed + 2), *val_opponent_generators]
+        self.self_play_generator = np.random.default_rng(self.cfg.seed + 1)
         self.val_env = make_env(env_cfg, val=True, opponent_np_random=self.opponent_generators[0])
 
         self.actor_criterion = torch.nn.CrossEntropyLoss()
@@ -90,7 +93,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
 
     def _generators(self) -> list[np.random.Generator]:
         val_env = cast("Env[Any, Any]", self.val_env)
-        return [*val_env.generators(), *self.opponent_generators]
+        return [*val_env.generators(), *self.opponent_generators, self.self_play_generator]
 
     def teardown(self, stage: str) -> None:
         self.val_env.close()
@@ -101,6 +104,17 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
             torch.optim.Adam(self.actor.parameters(), lr=self.cfg.lr),
             torch.optim.Adam(self.critic.parameters(), lr=self.cfg.lr),
         )
+
+    def on_train_epoch_start(self) -> None:
+        """Add the games the critic's search plays against itself to the training data."""
+        if self.cfg.self_play_games > 0:
+            experience = self_play(
+                copy.deepcopy(self.critic).cpu(),  # the search evaluates one position at a time: faster on the CPU
+                games=self.cfg.self_play_games,
+                simulations=self.cfg.self_play_simulations,
+                np_random=self.self_play_generator,
+            )
+            self.buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]
 
     def training_step(self, tensordict: TensorDictBase, _: int) -> None:
         # The buffer stores plain tensordicts: torchrl can neither sample nor checkpoint tensorclass storage.

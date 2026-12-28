@@ -50,4 +50,5 @@ def test_resumed_alphago_run_keeps_its_dataset(tmp_path: Path, monkeypatch: pyte
     assert isinstance(resumed, AlphaGo)
     fit(resumed, tmp_path.joinpath("resumed"), max_epochs=2, ckpt_path=checkpoint)
 
-    assert torch.equal(resumed.buffer[:]["visits"], first.buffer[:]["visits"])
+    kept = len(first.buffer)  # the resumed run adds the self-play games of its own epoch after them
+    assert torch.equal(resumed.buffer[:kept]["visits"], first.buffer[:kept]["visits"])

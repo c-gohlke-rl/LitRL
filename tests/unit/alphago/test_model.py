@@ -36,7 +36,10 @@ def test_alphago_config_sets_the_validation_episodes() -> None:
     assert cfg.val_episodes == DEFAULT_VAL_EPISODES
 
 
-@pytest.mark.parametrize("setting", ["warm_start_steps", "dataset_simulations", "val_opponents"])
+@pytest.mark.parametrize(
+    "setting",
+    ["warm_start_steps", "dataset_simulations", "self_play_games", "self_play_simulations", "val_opponents"],
+)
 def test_alphago_setting_cannot_be_left_empty(setting: str) -> None:
     with pytest.raises(ValidationError):
         get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=[f"model.cfg.{setting}=null"])
