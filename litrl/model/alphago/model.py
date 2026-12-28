@@ -154,6 +154,23 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         """Return a dummy dataset that will be ignored."""
         return DummyLoader()
 
+    def _play_validation_game(self, agent: torch.nn.Module) -> float:
+        """Play the agent from the start of a game of the validation env and return the game's reward."""
+        terminated, truncated = False, False
+        while not (terminated or truncated):
+            # Agents read the two-player env, where the player to move is known.
+            action = agent.get_action(self.val_env.unwrapped)  # type: ignore[operator]
+            _, _, terminated, truncated, info = self.val_env.step(action)
+        return float(info["episode"]["r"])
+
+    @torch.no_grad()
+    def record_validation_video(self) -> None:
+        opponent_name, opponent = next(iter(self.opponents.items()))
+        cast(StaticOpponentEnv[Any, Any], self.val_env).opponent = opponent
+        self.val_env.reset(seed=self.cfg.seed, options={"record": False})
+        self.val_env.start_recording(f"actor_{opponent_name}-epoch-{self.current_epoch}")
+        self._play_validation_game(self.actor)
+
     @torch.no_grad()
     def validation_step(self, batch: Any) -> None:
         """Play against benchmark static opponent."""
@@ -175,12 +192,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                             "record": game == 0,  # one video per pairing
                         },
                     )
-                    terminated, truncated = False, False
-                    while not (terminated or truncated):
-                        # Agents read the two-player env, where the player to move is known.
-                        action = agent.get_action(self.val_env.unwrapped)  # type: ignore[operator]
-                        _, _, terminated, truncated, info = self.val_env.step(action)
-                    pairing_reward += float(info["episode"]["r"]) / self.cfg.val_episodes
+                    pairing_reward += self._play_validation_game(agent) / self.cfg.val_episodes
                 self.log(
                     f"{agent_name}_reward_{opponent_name}",
                     torch.tensor(pairing_reward),

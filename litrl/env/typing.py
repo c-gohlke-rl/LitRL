@@ -86,6 +86,8 @@ class SingleAgentEnv(Protocol, Generic[ObsType_co, ActType]):
 
     def render(self) -> Any: ...
 
+    def start_recording(self, video_name: str) -> None: ...
+
 
 class MultiAgentEnv(ABC, Generic[ObsType_co, ActType, AgentID]):
     """PettingZoo environments are not very mature yet and yield unexpected bugs.

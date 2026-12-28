@@ -23,6 +23,7 @@ from litrl.common.constants import ILLEGAL_LOGIT
 from litrl.common.dummy_loader import DummyLoader
 from litrl.common.observation import process_obs
 from litrl.common.replay_storage import FilledMemmapStorage
+from litrl.env.env import VIDEO_PREFIX
 from litrl.env.make import make_env
 from litrl.env.typing import GymId, PettingZooId, SingleAgentEnv
 from litrl.model.base_module import EPISODE, LitRLModule
@@ -406,18 +407,25 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         for episode in range(self.cfg.val_episodes):
             # The validation env names its video after the epoch; the upload picks the best epoch's video by that name.
             obs, info = self.reset(self.val_env, options={"epoch": self.current_epoch, "record": episode == 0})
-            terminated, truncated = False, False
-            while not (terminated or truncated):
-                action = self.actor.greedy_action(obs.to(self.device), info.get("action_mask"))
-                obs, _, terminated, truncated, info = self.env_step(
-                    self.val_env,
-                    np.int64(action),
-                )
-            total_reward += float(info["episode"]["r"])
+            total_reward += self._play_validation_episode(obs, info)
 
         val_reward = torch.tensor(total_reward / self.cfg.val_episodes)
         self.log(Metric.VAL_REWARD.value, val_reward, prog_bar=True, batch_size=1)
         return val_reward
+
+    def _play_validation_episode(self, obs: ProcessedObsType, info: InfoType) -> float:
+        """Play the greedy policy from the start of an episode of the validation env and return the episode's reward."""
+        terminated, truncated = False, False
+        while not (terminated or truncated):
+            action = self.actor.greedy_action(obs.to(self.device), info.get("action_mask"))
+            obs, _, terminated, truncated, info = self.env_step(self.val_env, np.int64(action))
+        return float(info["episode"]["r"])
+
+    @torch.no_grad()
+    def record_validation_video(self) -> None:
+        obs, info = self.reset(self.val_env, options={"record": False})
+        self.val_env.start_recording(f"{VIDEO_PREFIX}-epoch-{self.current_epoch}")
+        self._play_validation_episode(obs, info)
 
     def random_action(self, mask: Mask) -> ActionType:
         return self.env.action_space.sample(mask)  # type: ignore[no-any-return]  # the action type is not in the env's type

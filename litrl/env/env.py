@@ -15,6 +15,8 @@ if TYPE_CHECKING:
     import numpy.typing as npt
     from gymnasium.spaces import Space
 
+VIDEO_PREFIX = "rl_video"  # start of a video's name when the episode is not given one
+
 
 def pad_to_even_size(frame: npt.NDArray[np.uint8]) -> npt.NDArray[np.uint8]:
     """Repeat the last row and the last column of a frame whose height or width is odd.
@@ -89,7 +91,7 @@ class Env(gym.Env[ObsType, ActType]):
         """
         super().reset(seed=seed)
         options = dict(options or {})
-        name_prefix = options.pop("name_prefix", "rl_video")
+        name_prefix = options.pop("name_prefix", VIDEO_PREFIX)
         epoch = options.pop("epoch", 0)
         record = options.pop("record", True)
         if self.recording:

@@ -25,13 +25,8 @@ def test_unknown_key_is_rejected(override: str) -> None:
 
 
 def test_declared_keys_reach_the_schema() -> None:
-    config = get_config(ConfigId.MASAC_CONNECT_FOUR)
+    config = get_config(ConfigId.MASAC_CONNECT_FOUR, overrides=["env.render_each_n_episodes=4"])
     callback = config.trainer.callbacks[0]
     assert (callback.mode, callback.monitor) == (CheckpointMode.MAX, Metric.VAL_REWARD)
+    assert config.env.render_each_n_episodes == 4
     assert config.env.val_opponent == MCTSOpponentSchema(agent=OpponentAgent.MCTS, simulations=SIMULATIONS)
-
-
-def test_config_that_skips_validation_videos_is_rejected() -> None:
-    """Publishing needs the video of the best epoch, so such a run would fail once it has trained."""
-    with pytest.raises(ValidationError, match="'render_each_n_episodes' must be 1, got: 3"):
-        get_config(ConfigId.SAC_CARTPOLE, overrides=["env.render_each_n_episodes=3"])
