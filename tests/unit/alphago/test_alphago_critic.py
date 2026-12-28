@@ -1,6 +1,8 @@
 import pytest
 import torch
 
+from litrl.algo.mcts.mcts import MCTS
+from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.env.connect_four import ConnectFour
 from litrl.model.alphago.agents import AlphagoEvaluator
 from litrl.model.alphago.critic import Critic
@@ -15,6 +17,14 @@ class ConstantCritic(Critic):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         del x
         return torch.tensor([MOVER_VALUE])
+
+
+class PositionCritic(Critic):
+    """A critic whose value depends on the position and is exact in floating point."""
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        weights = torch.arange(x.shape[1]) / 64
+        return torch.remainder((x * weights).sum(dim=1), 2) - 1
 
 
 def test_critic_predicts_outcomes_between_loss_and_win() -> None:
@@ -44,3 +54,18 @@ class TestAlphagoEvaluator:
         connect_four.step(3)  # player_0 wins
         assert evaluator.evaluate(connect_four, as_player="player_0") == 1
         assert evaluator.evaluate(connect_four, as_player="player_1") == -1
+
+    def test_seeded_search(self, connect_four: ConnectFour) -> None:
+        evaluator = AlphagoEvaluator(PositionCritic(obs_shape=OBS_SIZE, hidden_size=8))
+        mcts = MCTS(connect_four, MCTSConfig(simulations=200, evaluation_strategy=evaluator))
+        assert mcts.get_action() == 0
+        assert [edge.visits for edge in mcts.root.edges.values()] == [36, 32, 31, 27, 25, 25, 24]
+        assert [edge.reward_sum for edge in mcts.root.edges.values()] == [
+            -13.75,
+            -13.84375,
+            -13.8125,
+            -13.5625,
+            -13.21875,
+            -13.53125,
+            -13.1875,
+        ]

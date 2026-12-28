@@ -55,6 +55,11 @@ class ConnectFour(ConnectFourRaw, MultiAgentEnv[ConnectFourMaskedObs, ConnectFou
     def observe(self, agent: ConnectFourAgentID) -> MaskedObs[ConnectFourObsShape, ConnectFourMaskShape]:
         return super().observe(agent)
 
+    def legal_actions(self) -> list[ConnectFourActType]:
+        """Return the columns that are not full, which is the action mask of `observe` without its board planes."""
+        legal_moves: list[ConnectFourActType] = self._legal_moves()
+        return legal_moves
+
     def step(self, action: int) -> None:
         """Play a move; `episode_steps` only counts moves that were put on the board."""
         game_over = self.terminations[self.agent_selection] or self.truncations[self.agent_selection]

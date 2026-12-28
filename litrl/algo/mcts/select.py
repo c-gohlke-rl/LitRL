@@ -7,9 +7,10 @@ if TYPE_CHECKING:
 
 
 def ucb_select_and_step(env: MultiAgentMctsEnv, node: AnyNode) -> AnyNode:
-    ucb_scores = {action: edge.ucb(exploration_coef=node.exploration_coef) for action, edge in node.edges.items()}
+    visits = node.visits
+    ucb_scores = {action: edge.ucb(node.exploration_coef, parent_visits=visits) for action, edge in node.edges.items()}
     action = max(ucb_scores, key=lambda action: ucb_scores[action])
-    child = node.children[action]
+    child = node.edges[action].child
     env.step(action)
     return child
 
