@@ -15,7 +15,9 @@ There is no separate benchmark script: a run is `python -m litrl` with `key=valu
 - **Metrics**: `val_reward` (once per epoch) and `epoch` for every model. SAC and MASAC add `episode_reward`,
   `critic_loss`, `td_error_q1` and `td_error_q2` (each critic's mean absolute TD error, in Q units), `actor_loss`, `alpha`,
   `entropy`, `q` and `logits_std` (0 when the policy no longer looks at the state),
-  AlphaGo `actor_loss`, `critic_loss` and one reward per validation pairing. The x axis is the training step.
+  AlphaGo `actor_loss`, `critic_loss`, `actor_effective_moves`, one reward per validation pairing and, per epoch of self-play,
+  `self_play_effective_moves` (1 to 7: how many moves the search spreads its simulations over) and `self_play_game_length`.
+  The x axis is the training step.
 - **Config as params**: the `model.cfg` block is logged as MLflow params named `cfg/<key>` and the `env` block as `env_cfg/<key>`,
   nested keys with slashes: `cfg/lr`, `cfg/seed`, `cfg/buffer/batch_size`, `env_cfg/id`.
 - **Config as tags**: `run_tags` (`litrl/train.py`) sets `tags.model` (`model.id`), `tags.env` (`env.id`),
