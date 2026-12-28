@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "litrl"
-version = "0.0.155"
+version = "0.0.156"
 authors = [
   { name="Clement Gohlke"},
 ]
