@@ -10,6 +10,7 @@ from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.logger import LitRLLogger
 from litrl.model.base_module import LitRLModule
 from litrl.model.make import make_model
+from litrl.schema.callback import CheckpointMode, Metric
 
 STEPS_PER_EPOCH = 20
 SAC_OVERRIDES = [
@@ -37,7 +38,9 @@ RUNS = [
 
 def fit(model: LitRLModule[Any], tmp_path: Path, max_epochs: int, ckpt_path: str | None = None) -> str:
     """Train up to `max_epochs`, from the checkpoint if there is one, and return the path of the best checkpoint."""
-    callback = HuggingfaceCallback(upload_model=False, local_path=tmp_path)
+    callback = HuggingfaceCallback(
+        mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD, upload_model=False, local_path=tmp_path
+    )
     trainer = Trainer(
         callbacks=[callback],
         logger=LitRLLogger(save_dir=str(tmp_path.joinpath("mlruns"))),
