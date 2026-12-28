@@ -42,7 +42,6 @@ dependencies = [
   "loguru==0.8.0",
   "pettingzoo==1.28.0",
   "pygame==2.6.1",
-  "python-dateutil==4.0.0",
   "huggingface-hub==2.8.0",
   "mlflow==3.19.0",
   "pydantic==2.14.4",
@@ -72,7 +71,6 @@ lint = [
   "ruff==0.1.7",
   "black==26.10.1",
   "pylint==4.0.9",
-  "types-python-dateutil==2.8.19.20240106",
   "types-PyYAML==6.0.12.12",
   "bandit==1.7.7",
 ]
