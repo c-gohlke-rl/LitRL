@@ -6,7 +6,7 @@ from huggingface_hub import HfApi
 from lightning.pytorch import Trainer
 
 from litrl.common import hub_upload
-from litrl.common.hub_upload import DATASET_REPO_TYPE, MODEL_REPO_TYPE, RunUploader
+from litrl.common.hub_upload import MODEL_REPO_TYPE, RunUploader
 from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.logger import LitRLLogger
 from litrl.schema.callback import Metric
@@ -31,20 +31,16 @@ def failing_commit_api(failing_repo_type: str) -> MagicMock:
 @pytest.fixture()
 def _repos(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HF_MODEL_REPO", "someone/models")
-    monkeypatch.setenv("HF_DATASET_REPO", "someone/datasets")
 
 
 @pytest.mark.usefixtures("_repos")
-@pytest.mark.parametrize("repo_type", [MODEL_REPO_TYPE, DATASET_REPO_TYPE])
 def test_failed_commit_fails_the_upload(
     post_training_huggingface_callback: HuggingfaceCallback,
     monkeypatch: pytest.MonkeyPatch,
-    repo_type: str,
 ) -> None:
     uploader = post_training_huggingface_callback.uploader
-    monkeypatch.setattr(uploader, "hf_api", failing_commit_api(repo_type))
+    monkeypatch.setattr(uploader, "hf_api", failing_commit_api(MODEL_REPO_TYPE))
     monkeypatch.setattr(uploader, "upload_model", True)
-    monkeypatch.setattr(uploader, "upload_dataset", True)
 
     with pytest.raises(RuntimeError, match=LFS_ERROR):
         uploader.upload(post_training_huggingface_callback.best_model_path, best_model_score=1.0)
@@ -72,7 +68,8 @@ def test_run_without_a_checkpoint_is_not_published(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     uploader = post_training_huggingface_callback.uploader
-    api = failing_commit_api(DATASET_REPO_TYPE)
+    api = MagicMock()
+    api.list_repo_files.return_value = []
     monkeypatch.setattr(uploader, "hf_api", api)
     monkeypatch.setattr(uploader, "upload_model", True)
 
@@ -129,7 +126,7 @@ class InterruptedTrainingError(Exception):
 def test_run_failing_in_training_uploads_its_best_checkpoint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     upload = MagicMock()
     monkeypatch.setattr(RunUploader, "upload", upload)
-    callback = HuggingfaceCallback(upload_model=False, upload_dataset=False)
+    callback = HuggingfaceCallback(upload_model=False)
     trainer = Trainer(
         callbacks=[callback], logger=LitRLLogger(save_dir=str(tmp_path)), max_epochs=2, enable_progress_bar=False
     )
@@ -164,9 +161,7 @@ class FailingInSecondStep(BoringValRewardLoggingActor):
 
 def test_run_failing_before_its_first_validation_saves_its_exception_checkpoint(tmp_path: Path) -> None:
     checkpoints = tmp_path.joinpath("checkpoints")
-    callback = HuggingfaceCallback(
-        upload_model=False, upload_dataset=False, local_path=checkpoints, save_on_exception=True
-    )
+    callback = HuggingfaceCallback(upload_model=False, local_path=checkpoints, save_on_exception=True)
     trainer = Trainer(
         callbacks=[callback], logger=LitRLLogger(save_dir=str(tmp_path)), max_epochs=1, enable_progress_bar=False
     )

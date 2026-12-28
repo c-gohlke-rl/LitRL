@@ -27,7 +27,7 @@ class FixedRewardActor(BoringValRewardLoggingActor):
 
 
 def fit(val_reward: float, run_dir: Path, max_epochs: int, ckpt_path: str | None = None) -> HuggingfaceCallback:
-    callback = HuggingfaceCallback(upload_model=False, upload_dataset=False, local_path=run_dir)
+    callback = HuggingfaceCallback(upload_model=False, local_path=run_dir)
     trainer = Trainer(
         callbacks=[callback],
         logger=CSVLogger(run_dir),

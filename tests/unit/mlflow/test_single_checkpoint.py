@@ -7,8 +7,7 @@ from litrl.train import train
 
 
 def test_run_stores_its_checkpoint_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    for repo in ("HF_MODEL_REPO", "HF_DATASET_REPO"):
-        monkeypatch.delenv(repo, raising=False)
+    monkeypatch.delenv("HF_MODEL_REPO", raising=False)
     overrides = [
         f"trainer.logger.save_dir={tmp_path}",
         "trainer.max_epochs=1",

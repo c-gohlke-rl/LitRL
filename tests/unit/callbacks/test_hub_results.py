@@ -35,9 +35,8 @@ def uploader(tmp_path: Path, published: dict[str, Path], monkeypatch: pytest.Mon
         model_identifier="SomeModel",
         log_dir=tmp_path / "mlruns",
         mp4_dir=None,
-        buffer=None,
     )
-    run_uploader = RunUploader(run, upload_model=True, upload_dataset=False)
+    run_uploader = RunUploader(run, upload_model=True)
     run_uploader.staging_dir = tmp_path
 
     def download(filename: str, **_: Any) -> str:

@@ -26,7 +26,6 @@ def huggingface_callback(local_path: Path) -> HuggingfaceCallback:
     return HuggingfaceCallback(
         mode=CheckpointMode.MAX,
         monitor=Metric.VAL_REWARD,
-        upload_dataset=False,
         upload_model=False,
         local_path=local_path,
     )
@@ -46,7 +45,6 @@ def post_training(
     callback = HuggingfaceCallback(
         mode=CheckpointMode.MAX,
         monitor=Metric.VAL_REWARD,
-        upload_dataset=False,
         upload_model=False,
         local_path=local_path,
     )
@@ -91,4 +89,3 @@ def post_training_huggingface_callback(
     callback = post_training[1]
     yield post_training[1]
     callback.uploader.model_operations = []
-    callback.uploader.dataset_operations = []

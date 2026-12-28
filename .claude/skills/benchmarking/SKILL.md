@@ -29,8 +29,8 @@ uv run -m litrl --config=sac_cartpole load_path=null \
   model.cfg.seed=1 trainer.max_epochs=10
 ```
 
-- By default benchmark runs upload to Hugging Face: keep `HF_MODEL_REPO`, `HF_DATASET_REPO` and `HUGGINGFACE_TOKEN` set.
-  If a repo variable is missing the run still trains and only logs a warning that the upload is skipped.
+- By default benchmark runs upload to Hugging Face: keep `HF_MODEL_REPO` and `HUGGINGFACE_TOKEN` set.
+  If the repo variable is missing the run still trains and only logs a warning that the upload is skipped.
 - `--config=` is a file in `litrl/config/`, named `<model>_<env>`, that holds every value of the run.
 - Any config value can be overridden: `model.cfg.lr=3e-4`, `trainer.limit_train_batches=1000`.
 - One epoch is `trainer.limit_train_batches` steps (default 5000). Validation and `val_reward` come once per epoch.

@@ -52,7 +52,7 @@ def test_newest_run_is_the_best_of_equal_scores(tmp_path: Path, monkeypatch: pyt
 
 
 def test_published_masac_run_loads_with_its_checkpoint_weights(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    callback = HuggingfaceCallback(upload_model=False, upload_dataset=False, local_path=tmp_path)
+    callback = HuggingfaceCallback(upload_model=False, local_path=tmp_path)
     trainer = Trainer(
         callbacks=[callback],
         logger=LitRLLogger(save_dir=str(tmp_path.joinpath("mlruns"))),

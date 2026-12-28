@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 import uuid
-import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -27,10 +26,6 @@ if TYPE_CHECKING:
 __all__ = ["DATASET_REPO_TYPE", "DEFAULT_MODEL_REPO", "MODEL_REPO_TYPE", "HuggingfaceCallback"]
 
 
-class NoBufferFoundWarning(Warning):
-    pass
-
-
 class HuggingfaceCallback(ModelCheckpoint):
     def __init__(  # noqa: PLR0913
         self,
@@ -39,7 +34,6 @@ class HuggingfaceCallback(ModelCheckpoint):
         local_path: Path | None = None,
         *,
         upload_model: bool = True,
-        upload_dataset: bool = True,
         upload_space: bool = True,
         **kwargs: Any,
     ) -> None:
@@ -52,7 +46,6 @@ class HuggingfaceCallback(ModelCheckpoint):
             **kwargs,
         )
         self.upload_model = upload_model and self._repo_is_configured("HF_MODEL_REPO")
-        self.upload_dataset = upload_dataset and self._repo_is_configured("HF_DATASET_REPO")
         self.upload_space = upload_space
         self.local_path = local_path
         self.uploader: RunUploader
@@ -86,12 +79,6 @@ class HuggingfaceCallback(ModelCheckpoint):
         except AttributeError:
             mp4_dir = None
 
-        try:
-            buffer = pl_module.buffer
-        except AttributeError:
-            warnings.warn(NoBufferFoundWarning(), stacklevel=1)
-            buffer = None
-
         self.uploader = RunUploader(
             TrainingRun(
                 cfg=pl_module.cfg,
@@ -101,10 +88,8 @@ class HuggingfaceCallback(ModelCheckpoint):
                 # An MLflow logger's name is the experiment id and its version the run id.
                 log_dir=Path(trainer.logger.save_dir, str(trainer.logger.name), str(trainer.logger.version)),
                 mp4_dir=mp4_dir,
-                buffer=buffer,
             ),
             upload_model=self.upload_model,
-            upload_dataset=self.upload_dataset,
         )
 
     def load_state_dict(self, state_dict: dict[str, Any]) -> None:
