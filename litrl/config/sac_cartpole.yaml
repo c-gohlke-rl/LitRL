@@ -7,7 +7,6 @@ env:
   id: CartPole-v1
   opponent: null
   val_opponent: null
-  render_each_n_episodes: 1
 
 model:
   id: sac

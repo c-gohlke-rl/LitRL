@@ -25,8 +25,7 @@ def test_unknown_key_is_rejected(override: str) -> None:
 
 
 def test_declared_keys_reach_the_schema() -> None:
-    config = get_config(ConfigId.MASAC_CONNECT_FOUR, overrides=["env.render_each_n_episodes=4"])
+    config = get_config(ConfigId.MASAC_CONNECT_FOUR)
     callback = config.trainer.callbacks[0]
     assert (callback.mode, callback.monitor) == (CheckpointMode.MAX, Metric.VAL_REWARD)
-    assert config.env.render_each_n_episodes == 4
     assert config.env.val_opponent == MCTSOpponentSchema(agent=OpponentAgent.MCTS, simulations=SIMULATIONS)
