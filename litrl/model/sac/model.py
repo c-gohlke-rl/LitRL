@@ -252,9 +252,8 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         self.env.reset(seed=self.cfg.seed)
         # Resetting an env does not seed its action space, which the warm start samples from.
         self.env.action_space.seed(self.cfg.seed)
-        self.val_env.reset(
-            seed=self.cfg.seed + 1,
-        )  # seeds should be different for train and val
+        # Seeds should be different for train and val. The seeding reset is kept out of the validation videos.
+        self.val_env.reset(seed=self.cfg.seed + 1, options={"record": False})
 
     @property
     def alpha(self) -> float:
