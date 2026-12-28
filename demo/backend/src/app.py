@@ -154,7 +154,7 @@ def endpoint_video_environments(
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
-    """Build the Hub client and load the Connect Four policy before the first request.
+    """Build the Hub client, load the Connect Four policy and let it play a move before the first request.
 
     If either fails, the first request that needs it builds it.
     """
@@ -163,7 +163,8 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     except Exception:  # noqa: BLE001 pylint: disable=broad-exception-caught  # the game needs no Hub client
         logger.exception("Could not build the Hugging Face client at startup")
     try:
-        best_sac_agent()
+        # torch sets up each operation on its first call: a move on a throwaway board pays for that here.
+        best_sac_agent().get_action(AppState(np.random.default_rng()).env)
     except Exception:  # noqa: BLE001 pylint: disable=broad-exception-caught  # the other opponents need no policy
         logger.exception("Could not load the Connect Four policy at startup")
     yield
