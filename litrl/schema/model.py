@@ -8,7 +8,7 @@ if TYPE_CHECKING:
 
 from typing import Union
 
-from pydantic import ConfigDict, PositiveInt, field_validator
+from pydantic import ConfigDict, NonNegativeInt, PositiveInt, field_validator
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
 from litrl.env.typing import EnvType
@@ -69,6 +69,9 @@ class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
     dataset: str | None
     warm_start_steps: PositiveInt  # steps of the generated dataset; not read when `dataset` is set
     dataset_simulations: PositiveInt  # MCTS simulations per step of the generated dataset; not read either
+    # Games per epoch that an MCTS on the critic plays against itself and adds to the dataset; 0 for none.
+    self_play_games: NonNegativeInt
+    self_play_simulations: PositiveInt  # MCTS simulations per move of those games
     # Validation plays every opponent in turn; metrics and videos carry the opponent's name.
     val_opponents: List[OpponentSchema]  # noqa: UP006
 

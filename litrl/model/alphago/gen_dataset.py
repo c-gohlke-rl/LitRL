@@ -3,7 +3,7 @@ from __future__ import annotations
 import io
 import os
 import uuid
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import torch
@@ -16,6 +16,10 @@ from litrl.algo.mcts.rollout import VanillaRollout
 from litrl.common.agent import RandomMultiAgent
 from litrl.env.make import make_multiagent
 from litrl.model.alphago.experience import Experience
+
+if TYPE_CHECKING:
+    from litrl.algo.mcts.node import Stats
+    from litrl.env.connect_four import ConnectFour
 
 DATASET_REPO_TYPE = "dataset"
 
@@ -44,6 +48,24 @@ def upload_to_huggingface(experience: Experience) -> None:
         operations=operations,
         commit_message="Upload dataset",
     )
+
+
+def step_and_record(mcts_agent: MCTSAgent, env: ConnectFour, obs: Any, action: int, stats: Stats) -> Experience:
+    """Play `action` on the position of `obs` and return the step, with the `stats` of the search on that position."""
+    mcts_agent.step(env, action)
+    next_obs, reward, terminated, truncated, _ = env.last()
+    return Experience(  # type: ignore[call-arg]
+        obs=torch.tensor(obs["observation"]).flatten().unsqueeze(0),
+        mask=torch.tensor(obs["action_mask"]).unsqueeze(0),
+        action=torch.tensor(action).unsqueeze(0),
+        visits=torch.tensor(stats.visit_distribution).unsqueeze(0),
+        root_value=torch.tensor(stats.root_value).unsqueeze(0),
+        reward=torch.tensor(reward).unsqueeze(0),
+        terminated=torch.tensor(terminated).unsqueeze(0),
+        truncated=torch.tensor(truncated).unsqueeze(0),
+        next_obs=torch.tensor(next_obs["observation"]).flatten().unsqueeze(0),
+        batch_size=(1,),
+    )  # pylint: disable=no-member
 
 
 def gen_dataset(buffer_size: int, *, simulations: int, seed: int) -> Experience:
@@ -79,24 +101,9 @@ def gen_dataset(buffer_size: int, *, simulations: int, seed: int) -> Experience:
         if mcts_agent.mcts is None:
             raise ValueError
         stats = mcts_agent.mcts.root.get_stats(actions)
-        mcts_agent.step(env, action)
-        next_obs, reward, terminated, truncated, _ = env.last()
-        done = terminated or truncated
-        experience_list.append(
-            Experience(  # type: ignore[call-arg]
-                obs=torch.tensor(obs["observation"]).flatten().unsqueeze(0),
-                mask=torch.tensor(obs["action_mask"]).unsqueeze(0),
-                action=torch.tensor(action).unsqueeze(0),
-                visits=torch.tensor(stats.visit_distribution).unsqueeze(0),
-                root_value=torch.tensor(stats.root_value).unsqueeze(0),
-                reward=torch.tensor(reward).unsqueeze(0),
-                terminated=torch.tensor(terminated).unsqueeze(0),
-                truncated=torch.tensor(truncated).unsqueeze(0),
-                next_obs=torch.tensor(next_obs["observation"]).flatten().unsqueeze(0),
-                batch_size=(1,),
-            ),
-        )  # pylint: disable=no-member
-        obs = next_obs
+        experience_list.append(step_and_record(mcts_agent, env, obs, action, stats))
+        done = bool(experience_list[-1].terminated.item() or experience_list[-1].truncated.item())
+        obs = env.observe(env.agent_selection)
     experience: Experience = torch.stack(experience_list)  # type: ignore[assignment,arg-type]
     upload_to_huggingface(experience)
     return experience

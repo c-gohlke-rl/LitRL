@@ -16,6 +16,8 @@ model:
     lr: 1.0e-4
     warm_start_steps: 10000 # steps of the generated MCTS dataset
     dataset_simulations: 50 # MCTS simulations per step of the generated dataset
+    self_play_games: 50 # games per epoch of an MCTS on the critic against itself, added to the dataset; 0 for none
+    self_play_simulations: 50 # MCTS simulations per move of those games
     hidden_size: 64
     n_hidden_layers: 1 # hidden-to-hidden layers, as in SAC
     dataset: null # path of an MCTS dataset in the HF_DATASET_REPO repository; null generates one
