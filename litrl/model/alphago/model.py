@@ -118,8 +118,9 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                 np_random=self.self_play_generator,
             )
             self.buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]
-            # 0 when the search puts every simulation on one move, log(number of moves) when it spreads them evenly.
-            self.log("self_play_visit_entropy", Categorical(probs=experience.visits).entropy().mean(), batch_size=1)
+            # The number of moves a search spreads its simulations over: 1 when all go to one move, k when k share them.
+            effective_moves = Categorical(probs=experience.visits).entropy().exp().mean()
+            self.log("self_play_effective_moves", effective_moves, batch_size=1)
             self.log("self_play_game_length", len(experience) / self.cfg.self_play_games, batch_size=1)  # type: ignore[arg-type]
 
     def _self_play_mcts_config(self) -> MCTSConfig:
@@ -154,7 +155,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
             target_distribution,
         )
         self.log("actor_loss", value=actor_loss, prog_bar=True)
-        self.log("actor_entropy", Categorical(logits=predicted_distribution.detach()).entropy().mean())
+        self.log("actor_effective_moves", Categorical(logits=predicted_distribution.detach()).entropy().exp().mean())
         actor_optimizer.zero_grad()
         self.manual_backward(actor_loss)
         actor_optimizer.step()
