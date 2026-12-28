@@ -5,13 +5,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "litrl"
-version = "0.0.167"
+version = "0.0.169"
 authors = [
   { name="Clement Gohlke"},
 ]
 description = "Implementation of RL algorithms in PyTorch Lightning"
 readme = "README.md"
-requires-python = ">=3.13,<3.15"
+requires-python = ">=3.13,<3.14"
 keywords = [
   "pytorch",
   "reinforcement-learning",

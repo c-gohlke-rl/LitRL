@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from pettingzoo.classic.connect_four_v3 import raw_env as ConnectFourRaw
 
-from litrl.env.connect_four import ConnectFour, ConnectFourAgentID
+from litrl.env.connect_four import N_COLUMNS, ConnectFour, ConnectFourAgentID
 
 DRAWN_GAME = [
     *[0] * 6,
@@ -157,6 +157,19 @@ def test_move_right_of_the_board_is_refused_as_in_pettingzoo() -> None:
         with pytest.raises(IndexError):
             game.step(7)
     assert_same_state(env, reference)
+    assert env.episode_steps == 0
+
+
+@pytest.mark.parametrize("action", [-1, -N_COLUMNS])
+def test_move_left_of_the_board_is_refused(action: int) -> None:
+    env = ConnectFour()
+    env.reset(seed=0)
+    board_before = env.board.copy()
+
+    with pytest.raises(AssertionError, match="played illegal move"):
+        env.step(action)
+
+    assert env.board == board_before
     assert env.episode_steps == 0
 
 
