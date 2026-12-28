@@ -10,7 +10,6 @@ env:
   val_opponent:
     agent: mcts
     simulations: 500
-  render_each_n_episodes: 1
 
 model:
   id: masac

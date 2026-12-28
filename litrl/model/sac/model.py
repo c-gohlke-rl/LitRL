@@ -419,8 +419,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         total_reward = 0.0
         for episode in range(self.cfg.val_episodes):
             # The validation env names its video after the epoch; the upload picks the best epoch's video by that name.
-            record = episode == 0 and self._is_video_epoch()
-            obs, info = self.reset(self.val_env, options={"epoch": self.current_epoch, "record": record})
+            obs, info = self.reset(self.val_env, options={"epoch": self.current_epoch, "record": episode == 0})
             total_reward += self._play_validation_episode(obs, info)
 
         val_reward = torch.tensor(total_reward / self.cfg.val_episodes)
@@ -434,11 +433,6 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
             action = self.actor.greedy_action(obs.to(self.device), info.get("action_mask"))
             obs, _, terminated, truncated, info = self.env_step(self.val_env, np.int64(action))
         return float(info["episode"]["r"])
-
-    @torch.no_grad()
-    def _record_validation_video(self) -> None:
-        obs, info = self.reset(self.val_env, options={"epoch": self.current_epoch, "record": True})
-        self._play_validation_episode(obs, info)
 
     def random_action(self, mask: Mask) -> ActionType:
         return self.env.action_space.sample(mask)  # type: ignore[no-any-return]  # the action type is not in the env's type

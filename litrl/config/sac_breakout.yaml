@@ -7,7 +7,6 @@ env:
   id: BreakoutNoFrameskip-v4
   opponent: null
   val_opponent: null
-  render_each_n_episodes: 1
 
 model:
   id: sac
