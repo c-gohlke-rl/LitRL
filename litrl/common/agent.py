@@ -35,4 +35,6 @@ class RandomMultiAgent(
         self,
         env: MultiAgentEnv[MaskedObs[ObsShape, MaskShape], ActType, AgentID],
     ) -> ActType:
-        return self._np_random.choice(env.legal_actions())  # type: ignore[arg-type,return-value]
+        legal_actions = env.legal_actions()
+        # The index is the draw `Generator.choice` makes for a list of this length: same move, same generator state.
+        return legal_actions[self._np_random.integers(len(legal_actions))]
