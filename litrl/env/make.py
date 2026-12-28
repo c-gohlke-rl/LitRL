@@ -55,7 +55,7 @@ class FireOnLifeLossEnv(gym.Wrapper[Any, Any, Any, Any]):
         return step
 
 
-class EmulatorCopy(gym.Wrapper[Any, Any, Any, Any]):
+class ResumableEmulator(gym.Wrapper[Any, Any, Any, Any]):
     """Give a pickle or a deep copy of an Atari env the emulator's state and the game's random stream.
 
     gymnasium pickles the game itself as a new one, built from its constructor's arguments.
@@ -90,7 +90,7 @@ class PicklableGrayscaleObservation(GrayscaleObservation[Any]):
         return type(self), (self.env,)
 
 
-class ResumeWrapper(gym.Wrapper[Any, Any, Any, Any]):
+class ResumableEnv(gym.Wrapper[Any, Any, Any, Any]):
     """Bring a pickle or a deep copy of a Box2D env to the same point of its episode by playing the episode again.
 
     gymnasium pickles the env itself as a new one, built from its constructor's arguments, and Box2D gives no access
@@ -161,11 +161,11 @@ def make(
         case GymId.CARTPOLE:
             env = gym.make(id=env_id.value, render_mode=render_mode, **kwargs)
         case GymId.LUNAR_LANDER:
-            env = ResumeWrapper(gym.make(id=env_id.value, render_mode=render_mode, **kwargs))
+            env = ResumableEnv(gym.make(id=env_id.value, render_mode=render_mode, **kwargs))
         case GymId.BREAKOUT:
             ale_py, atari_wrappers = import_atari_packages(env_id)
             gym.register_envs(ale_py)
-            env = EmulatorCopy(gym.make(env_id.value, render_mode=render_mode, **kwargs))
+            env = ResumableEmulator(gym.make(env_id.value, render_mode=render_mode, **kwargs))
             env = atari_wrappers.NoopResetEnv(env, noop_max=30)
             env = atari_wrappers.MaxAndSkipEnv(env, skip=ATARI_FRAME_SKIP)
             # Training ends an episode at each lost life and clips the rewards to their sign;
