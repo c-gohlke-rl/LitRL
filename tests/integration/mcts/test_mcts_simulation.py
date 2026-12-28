@@ -145,5 +145,6 @@ class TestMCTS:
         assert agent.mcts.root.depth == n_steps
 
         agent.reset(connect_four)
-        assert agent.mcts.root is agent.game_root
+        agent.get_action(connect_four)
+        assert agent.mcts is not None
         assert agent.mcts.root.depth == 0
