@@ -98,6 +98,10 @@ class AppState:
             raise ValueError
         return int(self.agent.get_action(env=self.env))
 
+    def is_over(self) -> bool:
+        to_move = self.env.agent_selection
+        return self.env.terminations[to_move] or self.env.truncations[to_move]
+
     def is_humans_turn(self) -> bool:
         return self.env.agent_selection == self.human
 
@@ -121,7 +125,7 @@ class AppState:
 
     def observe(self) -> GridResponseType:
         obs = self.env.observe("player_1")
-        done = self.env.terminations[self.env.agent_selection] or self.env.truncations[self.env.agent_selection]
+        done = self.is_over()
         return GridResponseType(
             grid=obs["observation"].tolist(),
             outcome=float(self.env.rewards[self.human]) if done else None,
