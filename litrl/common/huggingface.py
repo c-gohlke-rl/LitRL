@@ -27,14 +27,13 @@ __all__ = ["DATASET_REPO_TYPE", "DEFAULT_MODEL_REPO", "MODEL_REPO_TYPE", "Huggin
 
 
 class HuggingfaceCallback(ModelCheckpoint):
-    def __init__(  # noqa: PLR0913
+    def __init__(
         self,
         mode: CheckpointMode = CheckpointMode.MAX,
         monitor: Metric = Metric.VAL_REWARD,
         local_path: Path | None = None,
         *,
         upload_model: bool = True,
-        upload_space: bool = True,
         **kwargs: Any,
     ) -> None:
         super().__init__(
@@ -46,8 +45,6 @@ class HuggingfaceCallback(ModelCheckpoint):
             **kwargs,
         )
         self.upload_model = upload_model and self._repo_is_configured("HF_MODEL_REPO")
-        self.upload_space = upload_space
-        self.local_path = local_path
         self.uploader: RunUploader
         self.fit_ended = False
 
