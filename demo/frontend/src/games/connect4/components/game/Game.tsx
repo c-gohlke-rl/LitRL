@@ -281,6 +281,7 @@ const Game = () => {
   const [outcome, setOutcome] = useState<null | number>(null);
   const [turn, setTurn] = useState<null | Player>(null);
   const [botFailed, setBotFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [cpuProgress, setCpuProgress] = useState(0);
   const [cpuConfig, setCpuConfig] = React.useState<CpuConfig>(storedCpuConfig);
   const playRequested = useRef(false);
@@ -298,13 +299,18 @@ const Game = () => {
     sessionStorage.setItem(CPU_CONFIG_KEY, JSON.stringify(cpuConfig));
   }, [cpuConfig]);
 
-  useEffect(() => {
+  function load() {
+    setLoadFailed(false);
     observe().then((state) => {
-      if (state !== null) {
+      if (state === null) {
+        setLoadFailed(true);
+      } else {
         applyState(state);
       }
     });
-  }, []); // <-- empty dependency array, calls only once
+  }
+
+  useEffect(load, []); // <-- empty dependency array, calls only once
 
   useEffect(() => {
     unmounted.current = false;
@@ -340,6 +346,7 @@ const Game = () => {
               id="restart-game"
               expand="block"
               style={{ maxWidth: "80%", margin: "auto" }}
+              disabled={turn === Player.Bot && !botFailed} // the server refuses a restart while the bot thinks
               onClick={() => {
                 reset(applyState);
               }}
@@ -348,6 +355,21 @@ const Game = () => {
             </IonButton>
           </IonCol>
         </IonRow>
+        {loadFailed && (
+          <IonRow>
+            <IonCol>
+              <IonButton
+                id="retry-load"
+                color="warning"
+                expand="block"
+                style={{ maxWidth: "80%", margin: "auto" }}
+                onClick={load}
+              >
+                Could not load the game. Retry
+              </IonButton>
+            </IonCol>
+          </IonRow>
+        )}
         {botFailed && (
           <IonRow>
             <IonCol>
