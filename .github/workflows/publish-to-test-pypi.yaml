@@ -13,9 +13,49 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  gate:
     # The release workflow pushes this commit itself; it needs no checks and must not start another release.
     if: "!startsWith(github.event.head_commit.message, 'Bump version to ')"
+    name: Wait for this commit's tests and linters
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: write  # lists the commit's workflow runs and cancels this run when main has moved on
+      contents: read
+    steps:
+    - name: Wait for the other workflows of this commit
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        # The workflows that run on every push; one that is filtered by path counts when it ran.
+        REQUIRED: '["Pytest", "Lint", "Lint Markdown"]'
+      run: |
+        while true; do
+          if [ "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]; then
+            echo "::notice::main has moved on from $GITHUB_SHA: the run of the newer commit releases it"
+            gh run cancel "$GITHUB_RUN_ID"
+            sleep 120
+            exit 1
+          fi
+          runs=$(gh api "repos/$GH_REPO/actions/runs?head_sha=$GITHUB_SHA&event=push&per_page=100" \
+            --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID) | {name, status, conclusion}]")
+          pending=$(jq --raw-output --argjson required "$REQUIRED" \
+            '($required - map(.name)) + map(select(.status != "completed") | .name) | join(", ")' <<< "$runs")
+          if [ -z "$pending" ]; then
+            break
+          fi
+          echo "Waiting for: $pending"
+          sleep 30
+        done
+        failed=$(jq --raw-output \
+          'map(select(.conclusion != "success") | "\(.name) (\(.conclusion))") | join(", ")' <<< "$runs")
+        if [ -n "$failed" ]; then
+          echo "::error::Not releasing $GITHUB_SHA: $failed"
+          exit 1
+        fi
+  build:
+    needs:
+    - gate
     name: Bump the version and build distribution 📦
     runs-on: ubuntu-latest
     outputs:
@@ -24,7 +64,8 @@ jobs:
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
-        ref: refs/heads/main
+        # The commit whose checks passed: the push of the bump is rejected when main has moved on since.
+        ref: ${{ github.sha }}
         # A deploy key that the ruleset of main lets push without a pull request.
         ssh-key: ${{ secrets.VERSION_BUMPER_KEY }}
     - name: Set up uv
