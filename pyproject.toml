@@ -46,7 +46,6 @@ dependencies = [
   "python-dateutil==4.0.0",
   "huggingface-hub==2.8.0",
   "mlflow==3.19.0",
-  "stable-baselines3==2.9.2",
   "pydantic==2.14.4",
   "imageio==2.37.2",
   "imageio-ffmpeg==0.6.0",
@@ -92,6 +91,7 @@ demo = [
 atari = [
   "ale-py==0.12.1",
   "opencv-python-headless==5.1.0.95",
+  "stable-baselines3==2.9.2",
 ]
 
 [project.urls]
