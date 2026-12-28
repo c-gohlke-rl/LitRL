@@ -11,6 +11,7 @@ from lightning.pytorch.utilities.types import STEP_OUTPUT
 from litrl.common import hub_upload
 from litrl.common.hub_upload import RunUploader
 from litrl.common.huggingface import HuggingfaceCallback
+from litrl.schema.callback import CheckpointMode, Metric
 from tests.fixtures.lightning.boring import BoringValRewardLoggingActor
 
 FIRST_SCORE = 5.0
@@ -27,7 +28,9 @@ class FixedRewardActor(BoringValRewardLoggingActor):
 
 
 def fit(val_reward: float, run_dir: Path, max_epochs: int, ckpt_path: str | None = None) -> HuggingfaceCallback:
-    callback = HuggingfaceCallback(upload_model=False, local_path=run_dir)
+    callback = HuggingfaceCallback(
+        mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD, upload_model=False, local_path=run_dir
+    )
     trainer = Trainer(
         callbacks=[callback],
         logger=CSVLogger(run_dir),

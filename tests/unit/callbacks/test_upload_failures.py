@@ -9,7 +9,7 @@ from litrl.common import hub_upload
 from litrl.common.hub_upload import MODEL_REPO_TYPE, RunUploader
 from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.logger import LitRLLogger
-from litrl.schema.callback import Metric
+from litrl.schema.callback import CheckpointMode, Metric
 from tests.fixtures.lightning.boring import BoringValRewardLoggingActor
 
 LFS_ERROR = "Error while uploading 'model.pt' to the Hub."
@@ -97,7 +97,7 @@ def test_missing_log_dir_fails_the_logs_upload(
 @pytest.mark.usefixtures("_repos")
 def test_failed_upload_at_the_end_of_a_fit_keeps_the_local_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(hub_upload, "HfApi", MagicMock(return_value=failing_commit_api(MODEL_REPO_TYPE)))
-    callback = HuggingfaceCallback()
+    callback = HuggingfaceCallback(mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD)
     mlflow_logger = LitRLLogger(save_dir=str(tmp_path))
     trainer = Trainer(callbacks=[callback], logger=mlflow_logger, max_epochs=2, enable_progress_bar=False)
 
@@ -126,7 +126,7 @@ class InterruptedTrainingError(Exception):
 def test_run_failing_in_training_uploads_its_best_checkpoint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     upload = MagicMock()
     monkeypatch.setattr(RunUploader, "upload", upload)
-    callback = HuggingfaceCallback(upload_model=False)
+    callback = HuggingfaceCallback(mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD, upload_model=False)
     trainer = Trainer(
         callbacks=[callback], logger=LitRLLogger(save_dir=str(tmp_path)), max_epochs=2, enable_progress_bar=False
     )
@@ -144,7 +144,12 @@ def test_failed_upload_of_a_run_failing_in_training_ends_the_mlflow_run(
 ) -> None:
     monkeypatch.setattr(hub_upload, "HfApi", MagicMock(return_value=failing_commit_api(MODEL_REPO_TYPE)))
     mlflow_logger = LitRLLogger(save_dir=str(tmp_path))
-    trainer = Trainer(callbacks=[HuggingfaceCallback()], logger=mlflow_logger, max_epochs=2, enable_progress_bar=False)
+    trainer = Trainer(
+        callbacks=[HuggingfaceCallback(mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD)],
+        logger=mlflow_logger,
+        max_epochs=2,
+        enable_progress_bar=False,
+    )
 
     with pytest.raises(RuntimeError, match=LFS_ERROR):
         trainer.fit(FailingInSecondEpoch())
@@ -161,7 +166,9 @@ class FailingInSecondStep(BoringValRewardLoggingActor):
 
 def test_run_failing_before_its_first_validation_fails_with_its_own_error(tmp_path: Path) -> None:
     checkpoints = tmp_path.joinpath("checkpoints")
-    callback = HuggingfaceCallback(upload_model=False, local_path=checkpoints)
+    callback = HuggingfaceCallback(
+        mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD, upload_model=False, local_path=checkpoints
+    )
     trainer = Trainer(
         callbacks=[callback], logger=LitRLLogger(save_dir=str(tmp_path)), max_epochs=1, enable_progress_bar=False
     )

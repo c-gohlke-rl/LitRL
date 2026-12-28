@@ -16,6 +16,7 @@ from litrl.model.make import make_model
 from litrl.model.sac.agents import SacDeterministicAgent
 from litrl.model.sac.masac import MaSac
 from litrl.model.typing import ModelId
+from litrl.schema.callback import CheckpointMode, Metric
 
 PREFERRED_ACTION = 5
 N_ROWS = 6
@@ -52,7 +53,9 @@ def test_newest_run_is_the_best_of_equal_scores(tmp_path: Path, monkeypatch: pyt
 
 
 def test_published_masac_run_loads_with_its_checkpoint_weights(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    callback = HuggingfaceCallback(upload_model=False, local_path=tmp_path)
+    callback = HuggingfaceCallback(
+        mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD, upload_model=False, local_path=tmp_path
+    )
     trainer = Trainer(
         callbacks=[callback],
         logger=LitRLLogger(save_dir=str(tmp_path.joinpath("mlruns"))),

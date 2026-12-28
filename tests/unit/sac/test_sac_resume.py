@@ -12,6 +12,7 @@ from litrl.model.base_module import BUFFER_DIR, EPISODE, LitRLModule
 from litrl.model.make import make_model
 from litrl.model.sac.agents import SacStochasticAgent
 from litrl.model.sac.masac import MaSac
+from litrl.schema.callback import CheckpointMode, Metric
 
 WARM_START_STEPS = 50
 STEPS_PER_EPOCH = 5
@@ -24,7 +25,9 @@ OVERRIDES = [
 
 def fit(model: LitRLModule[Any], tmp_path: Path, max_epochs: int, ckpt_path: str | None = None) -> str:
     """Train up to `max_epochs`, from the checkpoint if there is one, and return the path of the best checkpoint."""
-    callback = HuggingfaceCallback(upload_model=False, local_path=tmp_path)
+    callback = HuggingfaceCallback(
+        mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD, upload_model=False, local_path=tmp_path
+    )
     trainer = Trainer(
         callbacks=[callback],
         logger=LitRLLogger(save_dir=str(tmp_path.joinpath("mlruns"))),
@@ -118,7 +121,9 @@ def test_resumed_masac_run_continues_its_opponents_random_stream(tmp_path: Path)
         opponent.get_action(board)
     checkpoint: dict[str, Any] = {}
     # Saving asks the trainer for the directory of the checkpoint.
-    callback = HuggingfaceCallback(upload_model=False, local_path=tmp_path)
+    callback = HuggingfaceCallback(
+        mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD, upload_model=False, local_path=tmp_path
+    )
     first.trainer = Trainer(callbacks=[callback], logger=False, accelerator="cpu")
     first.on_save_checkpoint(checkpoint)
 

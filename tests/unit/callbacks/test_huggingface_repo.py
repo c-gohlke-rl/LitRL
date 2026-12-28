@@ -10,6 +10,7 @@ from PIL import Image, ImageSequence
 
 from litrl.common.hub_upload import MODEL_REPO_TYPE, RunUploader, TrainingRun
 from litrl.common.huggingface import HuggingfaceCallback
+from litrl.schema.callback import CheckpointMode, Metric
 from tests.fixtures.lightning.boring import BoringValRewardLoggingActor
 
 MODEL_REPO = "someone/models"
@@ -20,7 +21,7 @@ VIDEO_FPS = 10
 @pytest.fixture()
 def callback(monkeypatch: pytest.MonkeyPatch) -> HuggingfaceCallback:
     monkeypatch.setenv("HF_MODEL_REPO", MODEL_REPO)
-    return HuggingfaceCallback()
+    return HuggingfaceCallback(mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD)
 
 
 def uploader(*, upload: bool = True) -> RunUploader:
@@ -48,7 +49,7 @@ def test_upload_is_off_without_a_repo(monkeypatch: pytest.MonkeyPatch, value: st
         monkeypatch.delenv("HF_MODEL_REPO", raising=False)
     else:
         monkeypatch.setenv("HF_MODEL_REPO", value)
-    callback = HuggingfaceCallback()
+    callback = HuggingfaceCallback(mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD)
     assert not callback.upload_model
 
 
