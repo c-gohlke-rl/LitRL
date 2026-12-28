@@ -90,7 +90,7 @@ class PicklableGrayscaleObservation(GrayscaleObservation[Any]):
         return type(self), (self.env,)
 
 
-class ReplayedCopy(gym.Wrapper[Any, Any, Any, Any]):
+class ResumeWrapper(gym.Wrapper[Any, Any, Any, Any]):
     """Bring a pickle or a deep copy of a Box2D env to the same point of its episode by playing the episode again.
 
     gymnasium pickles the env itself as a new one, built from its constructor's arguments, and Box2D gives no access
@@ -161,7 +161,7 @@ def make(
         case GymId.CARTPOLE:
             env = gym.make(id=env_id.value, render_mode=render_mode, **kwargs)
         case GymId.LUNAR_LANDER:
-            env = ReplayedCopy(gym.make(id=env_id.value, render_mode=render_mode, **kwargs))
+            env = ResumeWrapper(gym.make(id=env_id.value, render_mode=render_mode, **kwargs))
         case GymId.BREAKOUT:
             ale_py, atari_wrappers = import_atari_packages(env_id)
             gym.register_envs(ale_py)
