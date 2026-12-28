@@ -422,7 +422,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         return float(info["episode"]["r"])
 
     @torch.no_grad()
-    def record_validation_video(self) -> None:
+    def _record_validation_video(self) -> None:
         obs, info = self.reset(self.val_env, options={"record": False})
         self.val_env.start_recording(f"{VIDEO_PREFIX}-epoch-{self.current_epoch}")
         self._play_validation_episode(obs, info)

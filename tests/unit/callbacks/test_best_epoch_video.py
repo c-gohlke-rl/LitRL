@@ -41,12 +41,12 @@ def test_run_that_skips_validation_videos_is_published_with_a_video_of_its_best_
     assert len(list(tmp_path.glob("*/*/artifacts/videos/rl_video-epoch-*.mp4"))) > 0
 
 
-def test_alphago_records_a_game_of_its_actor_on_request() -> None:
+def test_alphago_records_a_game_of_its_actor() -> None:
     model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=[RECORDED_EPISODES]))
     assert isinstance(model, AlphaGo)
     first_opponent = next(iter(model.opponents))
 
-    model.record_validation_video()
+    model._record_validation_video()
     val_env: Any = model.val_env
     val_env.stop_recording()
     videos = [path.name for path in val_env.video_folder.glob("*.mp4")]

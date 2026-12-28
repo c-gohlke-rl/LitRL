@@ -164,7 +164,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         return float(info["episode"]["r"])
 
     @torch.no_grad()
-    def record_validation_video(self) -> None:
+    def _record_validation_video(self) -> None:
         opponent_name, opponent = next(iter(self.opponents.items()))
         cast(StaticOpponentEnv[Any, Any], self.val_env).opponent = opponent
         self.val_env.reset(seed=self.cfg.seed, options={"record": False})

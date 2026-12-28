@@ -82,14 +82,14 @@ class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
         return sorted(val_env.video_folder.glob(f"*-epoch-{self.current_epoch}.mp4"))
 
     @abstractmethod
-    def record_validation_video(self) -> None:
+    def _record_validation_video(self) -> None:
         """Play one validation episode that is recorded to a video named after the current epoch."""
 
     def _ensure_validation_video(self) -> None:
         """Record a video of the current epoch if its validation recorded none, and log it to the MLflow run."""
         if len(self._epoch_videos()) > 0:
             return
-        self.record_validation_video()
+        self._record_validation_video()
         if isinstance(self.logger, MLFlowLogger):
             for video in self._epoch_videos():
                 self.logger.experiment.log_artifact(self.logger.run_id, str(video), artifact_path="videos")
