@@ -1,8 +1,11 @@
+import errno
+import os
 from pathlib import Path
+from typing import Any
 
 import pytest
 import torch
-from tensordict import TensorDict
+from tensordict import MemoryMappedTensor, TensorDict
 from torchrl.data import TensorDictReplayBuffer
 
 from litrl.common.config import ConfigId, get_config
@@ -87,6 +90,85 @@ def test_saving_again_replaces_the_saved_entries(tmp_path: Path) -> None:
 
     assert len(restored) == CAPACITY
     assert (restored[:] == original[:]).all()
+
+
+def test_save_that_fails_midway_keeps_the_saved_entries(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path.joinpath("buffer")
+    original = make_buffer()
+    original.extend(transitions(0, CAPACITY))
+    original.storage.save_filled(path)
+    saved = make_buffer()
+    saved.load_state_dict(original.state_dict())
+    expected = original[:].clone()
+    original.extend(transitions(CAPACITY, CAPACITY + 3))
+
+    from_tensor = MemoryMappedTensor.from_tensor
+    files_written = 0
+
+    def fail_on_second_file(*args: Any, **kwargs: Any) -> Any:
+        nonlocal files_written
+        if files_written == 1:
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        files_written += 1
+        return from_tensor(*args, **kwargs)
+
+    monkeypatch.setattr(MemoryMappedTensor, "from_tensor", fail_on_second_file)
+    with pytest.raises(OSError, match="No space left"):
+        original.storage.save_filled(path)
+    monkeypatch.undo()
+
+    saved.storage.load_filled(path)
+    assert (saved[:] == expected).all()
+
+    # The files of the failed save do not get in the way of the next one.
+    original.storage.save_filled(path)
+    assert (restored_from(original, path)[:] == original[:]).all()
+    assert [entry.name for entry in tmp_path.iterdir()] == ["buffer"]
+
+
+def test_save_stopped_between_its_renames_restores_the_entries_saved_before(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path.joinpath("buffer")
+    original = make_buffer()
+    original.extend(transitions(0, CAPACITY))
+    original.storage.save_filled(path)
+    saved = make_buffer()
+    saved.load_state_dict(original.state_dict())
+    expected = original[:].clone()
+    original.extend(transitions(CAPACITY, CAPACITY + 3))
+
+    rename = Path.rename
+    renames = 0
+
+    def fail_on_second_rename(self: Path, target: Path) -> Path:
+        nonlocal renames
+        if renames == 1:
+            raise KeyboardInterrupt
+        renames += 1
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", fail_on_second_rename)
+    with pytest.raises(KeyboardInterrupt):
+        original.storage.save_filled(path)
+    monkeypatch.undo()
+    assert not path.exists()
+
+    saved.storage.load_filled(path)
+    assert (saved[:] == expected).all()
+
+
+def test_entries_of_another_save_than_the_state_are_refused(tmp_path: Path) -> None:
+    original = make_buffer()
+    original.extend(transitions(0, 3))
+    state = original.state_dict()
+    original.extend(transitions(3, 5))
+    original.storage.save_filled(tmp_path)
+
+    restored = make_buffer()
+    restored.load_state_dict(state)
+    with pytest.raises(ValueError, match="holds 5 entries and the checkpoint counts 3"):
+        restored.storage.load_filled(tmp_path)
 
 
 def test_empty_buffer_restores_as_empty(tmp_path: Path) -> None:
