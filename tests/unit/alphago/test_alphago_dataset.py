@@ -58,7 +58,7 @@ def test_training_data_is_generated_without_a_dataset_repo() -> None:
     overrides = [f"model.cfg.warm_start_steps={N_STEPS}", f"model.cfg.buffer.batch_size={N_STEPS}"]
     model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
     assert isinstance(model, AlphaGo)
-    assert len(model.train_dataloader()) == N_STEPS
+    assert len(model.train_dataloader().buffer) == N_STEPS
 
 
 def test_generated_dataset_searches_with_the_configured_simulations(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -97,5 +97,5 @@ def test_training_data_is_read_from_the_configured_dataset(tmp_path: Path, monke
     model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
     assert isinstance(model, AlphaGo)
 
-    assert len(model.train_dataloader()) == N_STEPS + 1
+    assert len(model.train_dataloader().buffer) == N_STEPS + 1
     assert requested == [("someone/datasets", DATASET)]
