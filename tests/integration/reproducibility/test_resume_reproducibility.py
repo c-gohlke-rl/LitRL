@@ -90,12 +90,16 @@ def test_resumed_run_continues_its_random_streams(
     monkeypatch.delenv("HF_DATASET_REPO", raising=False)
     cfg = get_config(config_id, overrides=overrides)
     first = make_model(cfg)
-    checkpoint = torch.load(fit(first, tmp_path, max_epochs=1), weights_only=False)
+    checkpoint_path = fit(first, tmp_path, max_epochs=1)
+    checkpoint = torch.load(checkpoint_path, weights_only=False)
     # Nothing draws between the checkpoint of the last epoch and the end of the run.
     expected_draws = [generator.random() for generator in first._generators()]
     expected_torch_draw = torch.rand(4)
 
     resumed = make_model(cfg)
+    # Loading asks the trainer for the checkpoint's path, to find the replay buffer's entries next to it.
+    resumed.trainer = Trainer(logger=False, enable_checkpointing=False, accelerator="cpu")
+    resumed.trainer.ckpt_path = checkpoint_path
     resumed.on_load_checkpoint(checkpoint)
 
     assert [generator.random() for generator in resumed._generators()] == expected_draws

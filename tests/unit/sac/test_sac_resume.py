@@ -8,7 +8,7 @@ from loguru import logger
 from litrl.common.config import ConfigId, get_config
 from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.logger import LitRLLogger
-from litrl.model.base_module import EPISODE, LitRLModule
+from litrl.model.base_module import BUFFER_DIR, EPISODE, LitRLModule
 from litrl.model.make import make_model
 from litrl.model.sac.agents import SacStochasticAgent
 from litrl.model.sac.masac import MaSac
@@ -54,6 +54,18 @@ def test_resumed_sac_run_keeps_its_replay_buffer(tmp_path: Path) -> None:
         assert torch.equal(resumed.buffer[:first_run_steps][key], first.buffer[:first_run_steps][key])
 
 
+def test_sac_checkpoint_leaves_the_entries_of_the_replay_buffer_to_the_files_next_to_it(tmp_path: Path) -> None:
+    model = make_model(get_config(ConfigId.SAC_CARTPOLE, overrides=OVERRIDES))
+    checkpoint = Path(fit(model, tmp_path, max_epochs=1))
+    filled = WARM_START_STEPS + STEPS_PER_EPOCH
+
+    (buffer_state,) = torch.load(checkpoint, weights_only=False)["loops"]["fit_loop"]["state_dict"]["combined_loader"]
+
+    assert buffer_state["_storage"] == {"initialized": True, "_len": filled}
+    saved_obs = checkpoint.parent.joinpath(BUFFER_DIR, "obs.memmap")
+    assert saved_obs.stat().st_size == model.buffer[:]["obs"].nbytes == filled * 4 * torch.float32.itemsize
+
+
 def test_resumed_masac_run_keeps_its_self_play_opponent(tmp_path: Path) -> None:
     cfg = get_config(ConfigId.MASAC_CONNECT_FOUR, overrides=OVERRIDES)
     first = make_model(cfg)
@@ -95,7 +107,7 @@ def test_resumed_masac_run_keeps_its_running_training_reward(tmp_path: Path) -> 
     assert resumed.train_reward_metric.compute() == first.train_reward_metric.compute()
 
 
-def test_resumed_masac_run_continues_its_opponents_random_stream() -> None:
+def test_resumed_masac_run_continues_its_opponents_random_stream(tmp_path: Path) -> None:
     cfg = get_config(ConfigId.MASAC_CONNECT_FOUR, overrides=OVERRIDES)
     first = make_model(cfg)
     assert isinstance(first, MaSac)
@@ -105,6 +117,9 @@ def test_resumed_masac_run_continues_its_opponents_random_stream() -> None:
     for _ in range(3):
         opponent.get_action(board)
     checkpoint: dict[str, Any] = {}
+    # Saving asks the trainer for the directory of the checkpoint.
+    callback = HuggingfaceCallback(upload_model=False, upload_dataset=False, local_path=tmp_path)
+    first.trainer = Trainer(callbacks=[callback], logger=False, accelerator="cpu")
     first.on_save_checkpoint(checkpoint)
 
     resumed = make_model(cfg)

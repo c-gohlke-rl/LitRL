@@ -261,7 +261,10 @@ class RunUploader:
         if self.run.buffer is None:
             return
         dataset_path = self.staging_dir.joinpath("buffer.pt")
-        torch.save(obj=self.run.buffer.state_dict(), f=dataset_path)
+        state = self.run.buffer.state_dict()
+        # Cloned: saving a slice of a memory-mapped tensor writes the whole file it is a view of.
+        state["_storage"]["_storage"] = self.run.buffer[:].clone().state_dict()
+        torch.save(obj=state, f=dataset_path)
         hf_dataset_path = f"{self.hf_data_dir}/buffer.pt"
         logger.info(f"uploading dataset to huggingface at {hf_dataset_path}")
         self.dataset_operations.append(
