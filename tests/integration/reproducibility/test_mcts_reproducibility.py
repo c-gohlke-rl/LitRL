@@ -9,6 +9,7 @@ from litrl.algo.mcts.mcts import MCTS
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.node import ChildNode, Node, Root
 from litrl.algo.mcts.rollout import VanillaRollout
+from litrl.algo.mcts.selection import UcbSelection
 from litrl.algo.mcts.typing import MctsActionType
 from litrl.common.agent import RandomMultiAgent
 
@@ -56,13 +57,17 @@ class TestReproducibility:
         simulations: int = 1,
     ) -> None:
         mcts_config = MCTSConfig(
-            simulations=simulations, evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
+            simulations=simulations,
+            evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
+            selection=UcbSelection(),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         mcts.get_action()
         assert mcts.root.visits == simulations
         new_mcts_config = MCTSConfig(
-            simulations=simulations, evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
+            simulations=simulations,
+            evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
+            selection=UcbSelection(),
         )
         new_mcts = MCTS(env=connect_four, cfg=new_mcts_config)
         new_mcts.get_action()
@@ -71,7 +76,9 @@ class TestReproducibility:
 
     def test_seeded_search(self, connect_four: ConnectFour, simulations: int = 500) -> None:
         mcts_config = MCTSConfig(
-            simulations=simulations, evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
+            simulations=simulations,
+            evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
+            selection=UcbSelection(),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         assert mcts.get_action() == 3
@@ -89,6 +96,7 @@ class TestReproducibility:
             mcts_config = MCTSConfig(
                 simulations=simulations,
                 evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
+                selection=UcbSelection(),
             )
             mcts = MCTS(env=connect_four, cfg=mcts_config)
             mcts.get_action()

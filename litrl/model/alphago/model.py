@@ -12,19 +12,22 @@ from gymnasium.spaces import Box, Discrete
 from huggingface_hub import hf_hub_download
 from torchrl.data.replay_buffers.replay_buffers import TensorDictReplayBuffer
 
+from litrl.algo.mcts.mcts_config import MCTSConfig
+from litrl.algo.mcts.selection import PuctSelection, Selection, UcbSelection
 from litrl.common.dummy_loader import DummyLoader
 from litrl.common.replay_storage import FilledMemmapStorage
 from litrl.env.make import make_env, make_opponent
 from litrl.env.static_opponent import StaticOpponentEnv
 from litrl.env.typing import SingleAgentEnv
 from litrl.model.alphago.actor import Actor
+from litrl.model.alphago.agents import ActorPrior, AlphagoEvaluator
 from litrl.model.alphago.critic import Critic
 from litrl.model.alphago.experience import Experience
 from litrl.model.alphago.gen_dataset import DATASET_REPO_TYPE, gen_dataset
 from litrl.model.alphago.self_play import self_play
 from litrl.model.base_module import LitRLModule
 from litrl.schema.callback import Metric
-from litrl.schema.model import AlphaGoConfigSchema
+from litrl.schema.model import AlphaGoConfigSchema, SelectionRule
 
 if TYPE_CHECKING:
     from lightning.pytorch.utilities.types import OptimizerLRScheduler
@@ -108,12 +111,31 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         """Add the games the critic's search plays against itself to the training data."""
         if self.cfg.self_play_games > 0:
             experience = self_play(
-                copy.deepcopy(self.critic).cpu(),  # the search evaluates one position at a time: faster on the CPU
+                self._self_play_search(),
                 games=self.cfg.self_play_games,
-                simulations=self.cfg.self_play_simulations,
                 np_random=self.self_play_generator,
             )
             self.buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]
+
+    def _self_play_search(self) -> MCTSConfig:
+        """Return the search of the self-play games, on copies of the networks as they are now.
+
+        The copies are on the CPU: the search evaluates one position at a time, which is slower on a GPU.
+        """
+        selection: Selection
+        match self.cfg.self_play_selection:
+            case SelectionRule.UCB:
+                selection = UcbSelection()
+            case SelectionRule.PUCT:
+                selection = PuctSelection(
+                    ActorPrior(copy.deepcopy(self.actor).cpu()),
+                    exploration_coef=self.cfg.self_play_exploration,
+                )
+        return MCTSConfig(
+            simulations=self.cfg.self_play_simulations,
+            evaluation_strategy=AlphagoEvaluator(copy.deepcopy(self.critic).cpu()),
+            selection=selection,
+        )
 
     def training_step(self, tensordict: TensorDictBase, _: int) -> None:
         # The buffer stores plain tensordicts: torchrl can neither sample nor checkpoint tensorclass storage.

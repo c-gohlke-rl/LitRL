@@ -18,6 +18,8 @@ model:
     dataset_simulations: 50 # MCTS simulations per step of the generated dataset
     self_play_games: 50 # games per epoch of an MCTS on the critic against itself, added to the dataset; 0 for none
     self_play_simulations: 50 # MCTS simulations per move of those games
+    self_play_selection: puct # the search follows the actor's probabilities; ucb searches without the actor
+    self_play_exploration: 1.0 # weight of the actor's probabilities in the search
     hidden_size: 64
     n_hidden_layers: 1 # hidden-to-hidden layers, as in SAC
     dataset: null # path of an MCTS dataset in the HF_DATASET_REPO repository; null generates one

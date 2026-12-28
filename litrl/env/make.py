@@ -10,6 +10,7 @@ from loguru import logger
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.rollout import VanillaRollout
+from litrl.algo.mcts.selection import UcbSelection
 from litrl.common.agent import Agent, RandomMultiAgent
 from litrl.env.connect_four import ConnectFour
 from litrl.env.env import Env, GymEnv
@@ -104,6 +105,7 @@ def make_opponent(cfg: OpponentSchema, np_random: np.random.Generator) -> Agent[
                 MCTSConfig(
                     simulations=cfg.simulations,
                     evaluation_strategy=VanillaRollout(RandomMultiAgent(np_random)),
+                    selection=UcbSelection(),
                 ),
             )
 
