@@ -8,6 +8,10 @@ export default defineConfig({
   plugins: [
     react(),
   ],
+  build: {
+    // Ionic's components and react-dom alone make the entry chunk larger than Vite's default limit of 500 kB.
+    chunkSizeWarningLimit: 1000,
+  },
   preview: {
     // The Hugging Face Space serves the app from <space>.hf.space; without this
     // `vite preview` answers every request with "403 Blocked request".
