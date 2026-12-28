@@ -10,6 +10,7 @@ import numpy.typing as npt
 import torch
 from gymnasium.spaces import Box, Discrete
 from huggingface_hub import hf_hub_download
+from torch.distributions import Categorical
 from torchrl.data.replay_buffers.replay_buffers import TensorDictReplayBuffer
 
 from litrl.common.buffer_loader import BufferLoader
@@ -115,6 +116,9 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                 np_random=self.self_play_generator,
             )
             self.buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]
+            # 0 when the search puts every simulation on one move, log(number of moves) when it spreads them evenly.
+            self.log("self_play_visit_entropy", Categorical(probs=experience.visits).entropy().mean(), batch_size=1)
+            self.log("self_play_game_length", len(experience) / self.cfg.self_play_games, batch_size=1)  # type: ignore[arg-type]
 
     def training_step(self, tensordict: TensorDictBase, _: int) -> None:
         # The buffer stores plain tensordicts: torchrl can neither sample nor checkpoint tensorclass storage.
@@ -127,6 +131,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
             target_distribution,
         )
         self.log("actor_loss", value=actor_loss, prog_bar=True)
+        self.log("actor_entropy", Categorical(logits=predicted_distribution.detach()).entropy().mean())
         actor_optimizer.zero_grad()
         self.manual_backward(actor_loss)
         actor_optimizer.step()
