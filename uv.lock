@@ -1344,7 +1344,6 @@ name = "litrl"
 version = "0.0.169"
 source = { editable = "." }
 dependencies = [
-    { name = "ale-py", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "cvxpy", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "gitpython", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "gymnasium", extra = ["box2d"], marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
@@ -1356,7 +1355,6 @@ dependencies = [
     { name = "loguru", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "mlflow", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "numpy", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
-    { name = "opencv-python-headless", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "pettingzoo", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "pillow", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "plotly", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
@@ -1376,17 +1374,23 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+atari = [
+    { name = "ale-py", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
+    { name = "opencv-python-headless", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
+]
 demo = [
     { name = "fastapi", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "uvicorn", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
 ]
 dev = [
+    { name = "ale-py", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "bandit", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "black", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "fastapi", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "httpx", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "mypy", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "nbmake", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
+    { name = "opencv-python-headless", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "pylint", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "pytest", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "pytest-cov", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
@@ -1405,9 +1409,11 @@ lint = [
     { name = "types-pyyaml", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
 ]
 test = [
+    { name = "ale-py", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "fastapi", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "httpx", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "nbmake", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
+    { name = "opencv-python-headless", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "pytest", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "pytest-cov", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "uvicorn", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
@@ -1415,7 +1421,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ale-py", specifier = "==0.12.1" },
+    { name = "ale-py", marker = "extra == 'atari'", specifier = "==0.12.1" },
     { name = "bandit", marker = "extra == 'lint'", specifier = "==1.7.7" },
     { name = "black", marker = "extra == 'lint'", specifier = "==26.10.1" },
     { name = "cvxpy", specifier = "==1.10.0" },
@@ -1428,14 +1434,14 @@ requires-dist = [
     { name = "imageio-ffmpeg", specifier = "==0.6.0" },
     { name = "kaleido", specifier = "==1.5.2" },
     { name = "lightning", specifier = "==2.6.6" },
-    { name = "litrl", extras = ["demo"], marker = "extra == 'test'" },
+    { name = "litrl", extras = ["demo", "atari"], marker = "extra == 'test'" },
     { name = "litrl", extras = ["test", "lint"], marker = "extra == 'dev'" },
     { name = "loguru", specifier = "==0.8.0" },
     { name = "mlflow", specifier = "==3.19.0" },
     { name = "mypy", marker = "extra == 'lint'", specifier = "==2.5.0" },
     { name = "nbmake", marker = "extra == 'test'", specifier = "==1.5.5" },
     { name = "numpy", specifier = "==2.5.5" },
-    { name = "opencv-python-headless", specifier = "==5.1.0.95" },
+    { name = "opencv-python-headless", marker = "extra == 'atari'", specifier = "==5.1.0.95" },
     { name = "pettingzoo", specifier = "==1.28.0" },
     { name = "pillow", specifier = "==13.0.0" },
     { name = "plotly", specifier = "==7.3.0" },
@@ -1460,7 +1466,7 @@ requires-dist = [
     { name = "typing-extensions", specifier = "==4.16.0" },
     { name = "uvicorn", marker = "extra == 'demo'", specifier = "==0.58.0" },
 ]
-provides-extras = ["dev", "lint", "test", "demo"]
+provides-extras = ["dev", "lint", "test", "demo", "atari"]
 
 [[package]]
 name = "logistro"
