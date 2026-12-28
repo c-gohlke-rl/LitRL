@@ -100,9 +100,20 @@ def init_module(
             ],
         )
     layers.append(nn.Linear(hidden_size, int(n_actions)))
-    return nn.Sequential(
+    module = nn.Sequential(
         *layers,
     )
+    if network is NetworkType.CNN:
+        # PyTorch's default weights shrink the signal at every layer: on frames the last convolution starts near zero,
+        # and the first training steps push all its units below zero for good.
+        module.apply(he_init)
+    return module
+
+
+def he_init(layer: nn.Module) -> None:
+    if isinstance(layer, (nn.Conv2d, nn.Linear)):
+        nn.init.kaiming_normal_(layer.weight)
+        nn.init.zeros_(layer.bias)  # type: ignore[arg-type]  # the layers built here all have a bias
 
 
 class Critic(nn.Module):
