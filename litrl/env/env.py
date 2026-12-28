@@ -48,7 +48,7 @@ class Env(gym.Env[ObsType, ActType]):
         self._video_dir: tempfile.TemporaryDirectory[str] | None = None
         self.recording = False
         self._video_name: str
-        self._frames: list[Any] = []
+        self._video_writer: Any
         self._episode_return = 0.0
         self._episode_length = 0
 
@@ -104,7 +104,7 @@ class Env(gym.Env[ObsType, ActType]):
         if terminated or truncated:
             info["episode"] = {"r": self._episode_return, "l": self._episode_length}
         if self.recording:
-            self._frames.append(self.env.render())
+            self._write_frame()
         return obs, reward, terminated, truncated, info
 
     def render(self) -> Any:
@@ -122,25 +122,31 @@ class Env(gym.Env[ObsType, ActType]):
         self.env.close()
 
     def start_recording(self, video_name: str) -> None:
-        """Record the frames of the episode that just started, to be written as `video_name`."""
+        """Record the frames of the episode that just started to the video `video_name`."""
         self.recording = True
         self._video_name = video_name
-        self._frames = [self.env.render()]
-
-    def stop_recording(self) -> None:
-        """Write the recorded frames to the video."""
         # H.264 in yuv420p plays in browsers; it needs an even width and height, hence the block size of 2.
-        iio.imwrite(
-            self.video_folder.joinpath(f"{self._video_name}.mp4"),
-            [pad_to_even_size(frame) for frame in self._frames],
-            plugin="FFMPEG",
+        video = iio.imopen(self._unfinished_video(), "w", plugin="FFMPEG", legacy_mode=True)
+        self._video_writer = video.legacy_get_writer(
             fps=self.metadata["render_fps"],
             codec="libx264",
             pixelformat="yuv420p",
             macro_block_size=2,
         )
-        self._frames = []
+        self._write_frame()
+
+    def stop_recording(self) -> None:
+        """Finish the video and give it its name."""
+        self._video_writer.close()
+        self._unfinished_video().rename(self.video_folder.joinpath(f"{self._video_name}.mp4"))
         self.recording = False
+
+    def _unfinished_video(self) -> Path:
+        """Path of the video while it is recorded, which the search for an epoch's videos does not match."""
+        return self.video_folder.joinpath(f"{self._video_name}.unfinished.mp4")
+
+    def _write_frame(self) -> None:
+        self._video_writer.append_data(pad_to_even_size(self.render()))
 
 
 class GymEnv(Env[ObsType, ActType]):

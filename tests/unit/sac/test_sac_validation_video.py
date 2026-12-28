@@ -97,7 +97,6 @@ def test_one_validation_out_of_the_configured_number_records_a_video(monkeypatch
     for epoch in range(4):
         epoch_holder["epoch"] = epoch
         model.validation_step(batch=None)
-    val_env.stop_recording()
     videos = {path.name for path in Path(val_env.video_folder).glob("*.mp4")}
     model.teardown("fit")
 
