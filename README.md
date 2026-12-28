@@ -15,14 +15,14 @@
     <tr>
         <td>CI</td>
         <td>
-            <a href="https://github.com/c-gohlke/LitRL/actions/workflows/pytest.yaml" target="_blank">
+            <a href="https://github.com/c-gohlke-rl/LitRL/actions/workflows/pytest.yaml" target="_blank">
                 <img
-                src="https://github.com/c-gohlke/LitRL/actions/workflows/pytest.yaml/badge.svg"
+                src="https://github.com/c-gohlke-rl/LitRL/actions/workflows/pytest.yaml/badge.svg"
                 alt="pytest">
             </a>
-            <a href="https://github.com/c-gohlke/LitRL/actions/workflows/lint.yaml" target="_blank">
+            <a href="https://github.com/c-gohlke-rl/LitRL/actions/workflows/lint.yaml" target="_blank">
                 <img
-                src="https://github.com/c-gohlke/LitRL/actions/workflows/lint.yaml/badge.svg"
+                src="https://github.com/c-gohlke-rl/LitRL/actions/workflows/lint.yaml/badge.svg"
                 alt="Lint">
             </a>
             <a href="https://codecov.io/gh/c-gohlke/LitRL" target="_blank">
@@ -56,7 +56,7 @@
                 alt="Demo">
             </a>
             <a
-            href="https://githubtocolab.com/c-gohlke/LitRL/blob/main/notebooks/colab/train_lunar_sac.ipynb"
+            href="https://githubtocolab.com/c-gohlke-rl/LitRL/blob/main/notebooks/colab/train_lunar_sac.ipynb"
             target="_blank">
                 <img
                 src="https://colab.research.google.com/assets/colab-badge.svg"
