@@ -1,4 +1,4 @@
-from typing import Any
+from pathlib import Path
 
 import pytest
 import torch
@@ -10,17 +10,6 @@ from litrl.common.replay_storage import FilledMemmapStorage
 from litrl.model.make import make_model
 
 CAPACITY = 8
-
-
-def leading_dims(state: dict[str, Any]) -> set[int]:
-    """Return the first dimension of every tensor of a tensordict's state dict."""
-    dims: set[int] = set()
-    for value in state.values():
-        if isinstance(value, torch.Tensor):
-            dims.add(value.shape[0])
-        elif isinstance(value, dict):
-            dims |= leading_dims(value)
-    return dims
 
 
 def make_buffer() -> TensorDictReplayBuffer:
@@ -35,27 +24,43 @@ def transitions(start: int, stop: int) -> TensorDict:
     )
 
 
+def restored_from(original: TensorDictReplayBuffer, path: Path) -> TensorDictReplayBuffer:
+    """Return a new buffer with the state of the original and the entries it saved to the directory."""
+    restored = make_buffer()
+    restored.load_state_dict(original.state_dict())
+    restored.storage.load_filled(path)
+    return restored
+
+
 @pytest.mark.parametrize(
     "config_id", [ConfigId.SAC_CARTPOLE, ConfigId.MASAC_CONNECT_FOUR, ConfigId.ALPHAGO_CONNECT_FOUR]
 )
-def test_checkpointed_buffer_holds_only_its_filled_entries(config_id: ConfigId) -> None:
+def test_saved_buffer_holds_only_its_filled_entries(config_id: ConfigId, tmp_path: Path) -> None:
     model = make_model(get_config(config_id))
     assert model.cfg.buffer.max_size == 1_000_000
     filled = 5
     model.buffer.extend(transitions(0, filled))
 
-    state = model.buffer.state_dict()
+    model.buffer.storage.save_filled(tmp_path)
 
-    assert leading_dims(state["_storage"]["_storage"]) == {filled}
+    assert TensorDict.load_memmap(tmp_path).batch_size == (filled,)
+    assert tmp_path.joinpath("obs.memmap").stat().st_size == filled * 3 * torch.float32.itemsize
+
+
+def test_buffer_state_holds_none_of_its_entries() -> None:
+    buffer = make_buffer()
+    buffer.extend(transitions(0, 3))
+
+    assert buffer.state_dict()["_storage"] == {"initialized": True, "_len": 3}
 
 
 @pytest.mark.parametrize("writes", [3, CAPACITY, CAPACITY + 3], ids=["partly filled", "full", "wrapped around"])
-def test_buffer_restored_from_its_state_continues_like_the_original(writes: int) -> None:
+def test_buffer_restored_from_its_state_continues_like_the_original(writes: int, tmp_path: Path) -> None:
     original = make_buffer()
     original.extend(transitions(0, writes))
 
-    restored = make_buffer()
-    restored.load_state_dict(original.state_dict())
+    original.storage.save_filled(tmp_path)
+    restored = restored_from(original, tmp_path)
 
     assert len(restored) == len(original) == min(writes, CAPACITY)
     assert (restored[:] == original[:]).all()
@@ -71,9 +76,23 @@ def test_buffer_restored_from_its_state_continues_like_the_original(writes: int)
     assert (restored[:] == original[:]).all()
 
 
-def test_empty_buffer_restores_as_empty() -> None:
-    restored = make_buffer()
-    restored.load_state_dict(make_buffer().state_dict())
+def test_saving_again_replaces_the_saved_entries(tmp_path: Path) -> None:
+    original = make_buffer()
+    original.extend(transitions(0, 3))
+    original.storage.save_filled(tmp_path)
+    original.extend(transitions(3, CAPACITY + 2))
+
+    original.storage.save_filled(tmp_path)
+    restored = restored_from(original, tmp_path)
+
+    assert len(restored) == CAPACITY
+    assert (restored[:] == original[:]).all()
+
+
+def test_empty_buffer_restores_as_empty(tmp_path: Path) -> None:
+    original = make_buffer()
+    original.storage.save_filled(tmp_path)
+    restored = restored_from(original, tmp_path)
 
     assert len(restored) == 0
     restored.extend(transitions(0, 3))
