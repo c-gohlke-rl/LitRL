@@ -191,7 +191,7 @@ def test_run_without_a_video_of_its_best_epoch_is_not_published(
     mp4_dir = tmp_path.joinpath(video_folder)
     if video_folder == "other_epoch_only":
         mp4_dir.mkdir()
-        mp4_dir.joinpath("rl_video-epoch-0.mp4").touch()
+        mp4_dir.joinpath("rl_video-epoch-0000.mp4").touch()
     monkeypatch.setattr(uploader.run, "mp4_dir", mp4_dir)
 
     with pytest.raises(FileNotFoundError, match="No video of epoch 1"):
