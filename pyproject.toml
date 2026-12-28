@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "litrl"
-version = "0.0.180"
+version = "0.0.183"
 authors = [
   { name="Clement Gohlke"},
 ]
@@ -47,7 +47,6 @@ dependencies = [
   "pydantic==2.14.4",
   "imageio==2.37.2",
   "imageio-ffmpeg==0.6.0",
-  "pyrootutils==1.0.4",
   "torchmetrics==1.9.0",
   "tensordict==0.15.7",
   "torchrl==0.15.0",

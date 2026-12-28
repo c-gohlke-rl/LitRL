@@ -79,8 +79,9 @@ def test_deleting_the_last_run_removes_the_results_files(tmp_path: Path) -> None
     assert deleted == {SAC_RESULTS, ENV_RESULTS}  # the run was listed without a folder
 
 
-def test_unknown_run_changes_nothing(tmp_path: Path) -> None:
-    api = repo(tmp_path, {ENV_RESULTS: {"Sac": 500.0}, SAC_RESULTS: {"old": 500.0}})
-    with pytest.raises(KeyError, match="missing"):
+@pytest.mark.parametrize("sac_results", [{"old": 500.0}, None])
+def test_unknown_run_changes_nothing(tmp_path: Path, sac_results: dict[str, float] | None) -> None:
+    api = repo(tmp_path, {ENV_RESULTS: {"Sac": 500.0}, SAC_RESULTS: sac_results})
+    with pytest.raises(KeyError, match=f"{SAC_RESULTS} of {REPO} does not list the run missing"):
         delete_run(api, REPO, "CartPole-v1", ModelId.SAC, "missing")
     api.create_commit.assert_not_called()
