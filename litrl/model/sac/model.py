@@ -149,7 +149,8 @@ class Actor(nn.Module):
 
     def get_action(self, obs: torch.Tensor, mask: npt.NDArray[np.int8] | torch.Tensor | None) -> int:
         logits = self.masked_logits(obs, mask).flatten()
-        policy_dist = Categorical(logits=logits)
+        # Sampled on the CPU, whose random stream is the one a checkpoint keeps.
+        policy_dist = Categorical(logits=logits.cpu())
         action = policy_dist.sample()
         return action.item()  # type: ignore[no-any-return]
 
