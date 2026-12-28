@@ -50,7 +50,11 @@ class ModelConfigSchema(Generic[EnvType]):
 
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))
 class SacConfigSchema(ModelConfigSchema[EnvType]):
+    # The entropy target as a fraction of the maximum, log(n_actions). It moves linearly from `target_entropy_scale` to
+    # `target_entropy_scale_end` over the first `target_entropy_anneal_steps` training steps, then stays there.
     target_entropy_scale: float
+    target_entropy_scale_end: float
+    target_entropy_anneal_steps: PositiveInt
     epsilon: float  # chance of a random action in place of the actor's
     gamma: float  # discount of future rewards
     tau: float  # share of the critic copied into its target after each training step

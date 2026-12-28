@@ -27,8 +27,8 @@ def train_briefly(model: Sac[Any]) -> dict[str, float]:
     return {name: float(value) for name, value in trainer.logged_metrics.items()}
 
 
-def cartpole_sac() -> Sac[Any]:
-    model = make_model(get_config(ConfigId.SAC_CARTPOLE, overrides=["model.cfg.warm_start_steps=50"]))
+def cartpole_sac(overrides: tuple[str, ...] = ()) -> Sac[Any]:
+    model = make_model(get_config(ConfigId.SAC_CARTPOLE, overrides=["model.cfg.warm_start_steps=50", *overrides]))
     assert isinstance(model, Sac)
     return model
 
@@ -60,3 +60,16 @@ def test_logits_std_is_zero_when_the_policy_ignores_the_state() -> None:
     for parameter in list(model.actor.parameters())[:-1]:
         torch.nn.init.zeros_(parameter)
     assert train_briefly(model)["logits_std"] == 0
+
+
+def test_training_aims_for_the_annealed_target_entropy() -> None:
+    last, trained_batches = 0.4, 5
+    model = cartpole_sac(
+        overrides=(
+            "model.cfg.target_entropy_scale=0.8",
+            f"model.cfg.target_entropy_scale_end={last}",
+            f"model.cfg.target_entropy_anneal_steps={trained_batches - 1}",
+        ),
+    )
+    # The last batch trains with, and logs, the target at the end of the anneal.
+    assert train_briefly(model)["target_entropy"] == pytest.approx(last * math.log(CARTPOLE_ACTIONS))

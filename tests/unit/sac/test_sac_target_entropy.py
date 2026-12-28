@@ -6,7 +6,7 @@ from pydantic import RootModel, ValidationError
 
 from litrl.common.config import ConfigId, get_config
 from litrl.model.make import make_model
-from litrl.model.sac.model import Sac
+from litrl.model.sac.model import Sac, target_entropy_scale
 from litrl.schema.model import SacConfigSchema
 
 CARTPOLE_ACTIONS = 2
@@ -19,16 +19,24 @@ def cartpole_sac(overrides: list[str]) -> Sac[Any]:
     return model
 
 
-def test_default_target_entropy_is_reachable() -> None:
+def test_default_target_entropy_is_constant_and_reachable() -> None:
     model = cartpole_sac(overrides=[])
-    assert model.target_entropy == pytest.approx(DEFAULT_SCALE * math.log(CARTPOLE_ACTIONS))
-    assert 0 < model.target_entropy < math.log(CARTPOLE_ACTIONS)
+    assert model.max_entropy == pytest.approx(math.log(CARTPOLE_ACTIONS))
+    for training_steps in (0, 1, 10**6):
+        assert target_entropy_scale(model.cfg, training_steps) == pytest.approx(DEFAULT_SCALE)
     model.teardown("fit")
 
 
-def test_configured_zero_scale_is_kept() -> None:
-    model = cartpole_sac(overrides=["model.cfg.target_entropy_scale=0"])
-    assert model.target_entropy == 0
+def test_target_entropy_scale_moves_linearly_then_stays() -> None:
+    model = cartpole_sac(
+        overrides=[
+            "model.cfg.target_entropy_scale=0.8",
+            "model.cfg.target_entropy_scale_end=0",
+            "model.cfg.target_entropy_anneal_steps=100",
+        ],
+    )
+    scales = [target_entropy_scale(model.cfg, training_steps) for training_steps in (0, 25, 100, 1000)]
+    assert scales == pytest.approx([0.8, 0.6, 0, 0])
     model.teardown("fit")
 
 
