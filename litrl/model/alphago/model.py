@@ -14,6 +14,7 @@ from torchrl.data.replay_buffers.replay_buffers import TensorDictReplayBuffer
 
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.selection import PuctSelection, Selection, UcbSelection
+from litrl.common.buffer_loader import BufferLoader
 from litrl.common.dummy_loader import DummyLoader
 from litrl.common.replay_storage import FilledMemmapStorage
 from litrl.env.make import make_env, make_opponent
@@ -162,7 +163,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         self.manual_backward(critic_loss)
         critic_optimizer.step()
 
-    def train_dataloader(self) -> DataLoader[Experience]:
+    def train_dataloader(self) -> BufferLoader:
         # A resumed run already holds the dataset of its checkpoint.
         if len(self.buffer) == 0:
             if self.cfg.dataset is None:
@@ -174,7 +175,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
             else:
                 experience = self._published_experience(self.cfg.dataset)
             self.buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]
-        return self.buffer  # type: ignore[no-any-return]
+        return BufferLoader(self.buffer)
 
     @staticmethod
     def _published_experience(dataset: str) -> Experience:

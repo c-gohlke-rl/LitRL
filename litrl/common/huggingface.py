@@ -10,23 +10,22 @@ from lightning.pytorch.loggers import MLFlowLogger
 from loguru import logger
 
 from litrl.common.hub_upload import RunUploader, TrainingRun
-from litrl.schema.callback import CheckpointMode, Metric
 
 if TYPE_CHECKING:
     from lightning import Trainer
 
     from litrl.model.base_module import LitRLModule
+    from litrl.schema.callback import CheckpointMode, Metric
 
 
 class HuggingfaceCallback(ModelCheckpoint):
     def __init__(
         self,
-        mode: CheckpointMode = CheckpointMode.MAX,
-        monitor: Metric = Metric.VAL_REWARD,
+        mode: CheckpointMode,
+        monitor: Metric,
         local_path: Path | None = None,
         *,
         upload_model: bool = True,
-        **kwargs: Any,
     ) -> None:
         super().__init__(
             mode=mode.value,
@@ -34,7 +33,6 @@ class HuggingfaceCallback(ModelCheckpoint):
             dirpath=local_path,
             # Lightning fills the {name} fields from the logged metrics.
             filename="{" + monitor.value + ":.2f}__{epoch}__{step}",
-            **kwargs,
         )
         self.upload_model = upload_model and self._repo_is_configured("HF_MODEL_REPO")
         self.uploader: RunUploader

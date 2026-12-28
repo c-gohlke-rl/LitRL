@@ -13,6 +13,7 @@ from litrl.common.logger import LitRLLogger
 from litrl.model.make import make_model
 from litrl.model.sac.masac import MaSac
 from litrl.model.typing import ModelId
+from litrl.schema.callback import CheckpointMode, Metric
 
 SAC_OVERRIDES = ["model.cfg.warm_start_steps=50", "model.cfg.buffer.batch_size=16", "model.cfg.val_episodes=1"]
 RUNS = [
@@ -50,7 +51,9 @@ def test_published_model_holds_only_what_inference_loads(
     trained: Any = make_model(cfg)  # each model builds its own actor and envs
     if isinstance(trained, MaSac):
         trained.update_actor(trained.env)  # a self-play opponent, as a run that beat its first opponent has
-    callback = HuggingfaceCallback(upload_model=False, local_path=tmp_path)
+    callback = HuggingfaceCallback(
+        mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD, upload_model=False, local_path=tmp_path
+    )
     trainer = Trainer(
         callbacks=[callback],
         logger=LitRLLogger(save_dir=str(tmp_path.joinpath("mlruns"))),

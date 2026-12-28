@@ -1,13 +1,4 @@
-import {
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonMenuButton,
-  IonPage,
-  IonText,
-  IonTitle,
-  IonToolbar,
-} from "@ionic/react";
+import { IonButtons, IonContent, IonHeader, IonMenuButton, IonPage, IonText, IonTitle, IonToolbar } from "@ionic/react";
 import { useParams } from "react-router";
 import EnvContainer from "../components/EnvContainer";
 import ConnectFour from "../games/connect4/components/game/Game";

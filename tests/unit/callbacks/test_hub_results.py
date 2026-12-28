@@ -88,3 +88,15 @@ def test_env_config_reads_back_from_its_upload(uploader: RunUploader) -> None:
     (operation,) = uploader.model_operations
     assert operation.path_in_repo == "models/CartPole-v1/SomeModel/some-run/env_config.yaml"
     assert load_env_config(Path(str(operation.path_or_fileobj))) == uploader.run.env_cfg
+
+
+def test_empty_env_results_list_the_model(uploader: RunUploader, published: dict[str, Path]) -> None:
+    published[ENV_RESULTS].write_text("")
+    uploader.add_env_results(6.0)
+    assert committed(uploader) == {"path": ENV_RESULTS, "results": {"SomeModel": 6.0}}
+
+
+def test_empty_model_results_list_the_run(uploader: RunUploader, published: dict[str, Path]) -> None:
+    published[MODEL_RESULTS].write_text("")
+    uploader.add_model_results(6.0)
+    assert committed(uploader) == {"path": MODEL_RESULTS, "results": {"some-run": 6.0}}

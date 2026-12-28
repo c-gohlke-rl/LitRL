@@ -58,20 +58,13 @@ const Menu: React.FC<MenuProps> = ({ videoEnvs, videoEnvsFailed }) => {
             return (
               <IonMenuToggle key={appPage.url} autoHide={false}>
                 <IonItem
-                  className={
-                    location.pathname === appPage.url ? "selected" : ""
-                  }
+                  className={location.pathname === appPage.url ? "selected" : ""}
                   routerLink={appPage.url}
                   routerDirection="none"
                   lines="none"
                   detail={false}
                 >
-                  <IonIcon
-                    aria-hidden="true"
-                    slot="start"
-                    ios={appPage.iosIcon}
-                    md={appPage.mdIcon}
-                  />
+                  <IonIcon aria-hidden="true" slot="start" ios={appPage.iosIcon} md={appPage.mdIcon} />
                   <IonLabel>{appPage.title}</IonLabel>
                 </IonItem>
               </IonMenuToggle>

@@ -25,6 +25,11 @@ def pad_to_even_size(frame: npt.NDArray[np.uint8]) -> npt.NDArray[np.uint8]:
     return np.pad(frame, ((0, height % 2), (0, width % 2), (0, 0)), mode="edge")
 
 
+def video_stem(name_prefix: str, epoch: int) -> str:
+    """Name of an epoch's video, without its extension. The epoch is zero-padded so that names sort by epoch."""
+    return f"{name_prefix}-epoch-{epoch:04d}"
+
+
 class Env(gym.Env[ObsType, ActType]):
     """Single-agent environment that holds the environment the game is played on.
 
@@ -94,7 +99,7 @@ class Env(gym.Env[ObsType, ActType]):
         self._episode_return = 0.0
         self._episode_length = 0
         if record:
-            self.start_recording(f"{name_prefix}-epoch-{epoch}")
+            self.start_recording(video_stem(name_prefix, epoch))
         return obs, info
 
     def step(self, action: ActType) -> tuple[ObsType, SupportsFloat, bool, bool, dict[str, Any]]:

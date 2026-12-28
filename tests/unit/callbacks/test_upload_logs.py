@@ -8,6 +8,7 @@ from lightning.pytorch import Trainer
 
 from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.logger import LitRLLogger
+from litrl.schema.callback import CheckpointMode, Metric
 from tests.fixtures.lightning.boring import BoringValRewardLoggingActor
 
 
@@ -17,7 +18,7 @@ def test_logs_upload_from_a_store_whose_experiment_is_not_mlflows_default(
     monkeypatch.setenv("HF_MODEL_REPO", "someone/models")
     # MLflow numbers the experiment 0 only in a store directory that it creates itself.
     mlflow_logger = LitRLLogger(save_dir=str(tmp_path))
-    callback = HuggingfaceCallback(upload_model=False)
+    callback = HuggingfaceCallback(mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD, upload_model=False)
     trainer = Trainer(callbacks=[callback], logger=mlflow_logger, max_epochs=1, enable_progress_bar=False)
     trainer.fit(BoringValRewardLoggingActor())
     assert mlflow_logger.experiment_id != "0"
@@ -34,7 +35,7 @@ def test_logs_upload_from_a_store_whose_experiment_is_not_mlflows_default(
 
 def test_logs_upload_leaves_out_the_training_checkpoints(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HF_MODEL_REPO", "someone/models")
-    callback = HuggingfaceCallback(upload_model=False)
+    callback = HuggingfaceCallback(mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD, upload_model=False)
     trainer = Trainer(
         callbacks=[callback], logger=LitRLLogger(save_dir=str(tmp_path)), max_epochs=1, enable_progress_bar=False
     )

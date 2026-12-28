@@ -70,7 +70,7 @@ LitRL is optimized for code readability and expandability. It also provides a st
 
 ## Get Started
 
-LitRL requires Python 3.13 or 3.14 (tested on 3.13).
+LitRL requires Python 3.13.
 
 ```bash
 uv pip install LitRL

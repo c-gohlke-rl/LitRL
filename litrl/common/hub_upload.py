@@ -18,6 +18,7 @@ from loguru import logger
 from pydantic import RootModel
 
 from litrl._version import __version__
+from litrl.env.env import video_stem
 
 if TYPE_CHECKING:
     from litrl.schema.env import EnvSchema
@@ -114,11 +115,11 @@ class RunUploader:
             commit_message="Upload mlruns",
         )
 
-    def _published_results(self, hf_results_path: str) -> dict[str, float]:
-        """Read a results file of the model repository; a file that is not there yet has no results."""
+    def _published_results(self, hf_results_path: str) -> dict[str, float] | None:
+        """Read a results file of the model repository; None for a file that is empty or not there yet."""
         repo_id = os.environ["HF_MODEL_REPO"]
         if hf_results_path not in self.hf_api.list_repo_files(repo_id, repo_type=MODEL_REPO_TYPE):
-            return {}
+            return None
         local_path = self.hf_api.hf_hub_download(repo_id=repo_id, repo_type=MODEL_REPO_TYPE, filename=hf_results_path)
         with Path(local_path).open() as file:
             return yaml.safe_load(file)  # type: ignore[no-any-return]
@@ -136,6 +137,8 @@ class RunUploader:
         """Record the score as this model's best on the env, unless a published run of the model did better."""
         hf_env_results_path = f"{self.hf_env_dir}/{RESULTS_FILE}"
         results = self._published_results(hf_env_results_path)
+        if results is None:
+            results = {}
         best_published = results.get(self.run.model_identifier)
         if best_published is not None and best_published > best_model_score:
             logger.info(f"Trained model score {best_model_score} is less than best found {best_published}")
@@ -147,6 +150,8 @@ class RunUploader:
         """Add the score of this run to the scores of the model's published runs."""
         hf_model_results_path = f"{self.hf_model_dir}/{RESULTS_FILE}"
         results = self._published_results(hf_model_results_path)
+        if results is None:
+            results = {}
         results[self.run.run_id] = best_model_score
         self._add_results(results, hf_model_results_path, "model_results.yaml")
 
@@ -156,8 +161,8 @@ class RunUploader:
             logger.error("mp4_dir is None")
             return
         best_metrics = Path(best_model_path).stem.split("__")  # ['val_reward=-51.24', 'epoch=1', 'step=3000']
-        best_epoch = best_metrics[1].strip("epoch=")
-        videos = sorted(self.run.mp4_dir.glob(f"*-epoch-{best_epoch}.mp4"))
+        best_epoch = int(best_metrics[1].strip("epoch="))
+        videos = sorted(self.run.mp4_dir.glob(f"{video_stem('*', best_epoch)}.mp4"))
         if len(videos) == 0:
             msg = f"No video of epoch {best_epoch} in {self.run.mp4_dir}"
             raise FileNotFoundError(msg)

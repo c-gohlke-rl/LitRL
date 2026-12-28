@@ -21,7 +21,7 @@ def repo(tmp_path: Path, files: dict[str, Any]) -> MagicMock:
     def download(repo_id: str, repo_type: str, filename: str) -> str:
         del repo_id, repo_type
         local_path = tmp_path.joinpath(filename.replace("/", "_"))
-        local_path.write_text(yaml.dump(files[filename]))
+        local_path.write_text(yaml.dump(files[filename], sort_keys=False))
         return str(local_path)
 
     api.hf_hub_download.side_effect = download
@@ -56,6 +56,21 @@ def test_deleting_the_best_run_promotes_the_next_one(tmp_path: Path) -> None:
     assert deleted == {"models/CartPole-v1/Sac/old/"}
 
 
+def test_remaining_runs_keep_their_order(tmp_path: Path) -> None:
+    """Of runs with equal scores the last listed one is the best, so the order of the lines is kept."""
+    api = repo(
+        tmp_path,
+        {
+            ENV_RESULTS: {"Sac": 500.0, "AlphaGo": 1.0},
+            SAC_RESULTS: {"older": 500.0, "deleted": 472.2, "newer": 500.0},
+        },
+    )
+    delete_run(api, REPO, "CartPole-v1", ModelId.SAC, "deleted")
+    written, _ = committed(api)
+    assert list(written[SAC_RESULTS]) == ["older", "newer"]
+    assert list(written[ENV_RESULTS]) == ["Sac", "AlphaGo"]
+
+
 def test_deleting_the_last_run_removes_the_results_files(tmp_path: Path) -> None:
     api = repo(tmp_path, {ENV_RESULTS: {"Sac": 500.0}, SAC_RESULTS: {"old": 500.0}})
     delete_run(api, REPO, "CartPole-v1", ModelId.SAC, "old")
@@ -64,8 +79,9 @@ def test_deleting_the_last_run_removes_the_results_files(tmp_path: Path) -> None
     assert deleted == {SAC_RESULTS, ENV_RESULTS}  # the run was listed without a folder
 
 
-def test_unknown_run_changes_nothing(tmp_path: Path) -> None:
-    api = repo(tmp_path, {ENV_RESULTS: {"Sac": 500.0}, SAC_RESULTS: {"old": 500.0}})
-    with pytest.raises(KeyError, match="missing"):
+@pytest.mark.parametrize("sac_results", [{"old": 500.0}, None])
+def test_unknown_run_changes_nothing(tmp_path: Path, sac_results: dict[str, float] | None) -> None:
+    api = repo(tmp_path, {ENV_RESULTS: {"Sac": 500.0}, SAC_RESULTS: sac_results})
+    with pytest.raises(KeyError, match=f"{SAC_RESULTS} of {REPO} does not list the run missing"):
         delete_run(api, REPO, "CartPole-v1", ModelId.SAC, "missing")
     api.create_commit.assert_not_called()

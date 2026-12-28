@@ -16,7 +16,8 @@ from litrl.common.hub_upload import MODEL_REPO_TYPE, RESULTS_FILE, hub_path
 from litrl.model.typing import ModelId
 
 
-def read_results(api: HfApi, repo_id: str, path: str) -> dict[str, float]:
+def read_results(api: HfApi, repo_id: str, path: str) -> dict[str, float] | None:
+    """Read a results file of the model repository; None for an empty one."""
     local_path = api.hf_hub_download(repo_id=repo_id, repo_type=MODEL_REPO_TYPE, filename=path)
     with Path(local_path).open() as file:
         return yaml.safe_load(file)  # type: ignore[no-any-return]
@@ -26,7 +27,7 @@ def results_operation(path: str, results: dict[str, float]) -> CommitOperationAd
     """Write the results file, or delete it once it lists nothing."""
     if len(results) == 0:
         return CommitOperationDelete(path_in_repo=path)
-    return CommitOperationAdd(path_in_repo=path, path_or_fileobj=yaml.dump(results).encode())
+    return CommitOperationAdd(path_in_repo=path, path_or_fileobj=yaml.dump(results, sort_keys=False).encode())
 
 
 def delete_run(api: HfApi, repo_id: str, env: str, model: ModelId, run_id: str) -> None:
@@ -37,8 +38,13 @@ def delete_run(api: HfApi, repo_id: str, env: str, model: ModelId, run_id: str) 
     run_dir = f"{model_dir}/{run_id}"
 
     model_results = read_results(api, repo_id, model_results_path)
+    if model_results is None or run_id not in model_results:
+        msg = f"{model_results_path} of {repo_id} does not list the run {run_id}"
+        raise KeyError(msg)
     del model_results[run_id]
     env_results = read_results(api, repo_id, env_results_path)
+    if env_results is None:
+        env_results = {}
     if len(model_results) == 0:
         del env_results[model.value]
     else:
