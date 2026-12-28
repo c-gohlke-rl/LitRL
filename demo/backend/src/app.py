@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from loguru import logger
 
 from litrl.algo.mcts.agent import MCTSAgent
-from litrl.env.typing import GymId, PettingZooId  # noqa: TCH001
+from litrl.env.typing import GymId, PettingZooId
 from src.app_state import AppState
 from src.huggingface.huggingface_client import HuggingFaceClient
 from src.typing import BotResponseType, CpuConfig, GridResponseType, ObserveResponseType
@@ -139,6 +139,14 @@ def endpoint_get_huggingface_video(
     hf_client: Annotated[HuggingFaceClient, Depends(dependency=get_hf_client)],
 ) -> StreamingResponse:
     return stream_mp4(mp4_path=hf_client.mp4_paths[env_id.value])
+
+
+@videos_router.get(path="/video_environments", response_model=list[GymId])
+def endpoint_video_environments(
+    hf_client: Annotated[HuggingFaceClient, Depends(dependency=get_hf_client)],
+) -> list[GymId]:
+    """List the environments the demo shows as a video; Connect Four has one too, but the demo lets you play it."""
+    return [GymId(env) for env in hf_client.mp4_paths if env in GymId]
 
 
 def create_app() -> FastAPI:

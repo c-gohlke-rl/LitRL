@@ -5,6 +5,7 @@ from pathlib import Path
 
 import yaml
 from huggingface_hub import HfApi
+from loguru import logger
 from pydantic import TypeAdapter
 
 from litrl.common.huggingface import DEFAULT_MODEL_REPO
@@ -29,6 +30,9 @@ def get_best(env: str) -> Path:
     )
     with Path(local_env_results_path).open() as f:
         env_results = yaml.safe_load(f)
+    for model in [model for model in env_results if model not in ModelId]:
+        logger.warning(f"Skipping models/{env}/{model}: not a model this version knows")
+        del env_results[model]
     best_model_type = max(env_results, key=lambda model: env_results[model])
     env_id = TypeAdapter(GymId | PettingZooId).validate_python(env)  # the env is a folder name
     best_model = best_run_id(env_id, ModelId(best_model_type))

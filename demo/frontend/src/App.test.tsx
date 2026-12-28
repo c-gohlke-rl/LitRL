@@ -1,15 +1,33 @@
 import React from "react";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
 const pending = vi.hoisted(() => () => new Promise(() => {}));
+const get = vi.hoisted(() => vi.fn());
 vi.mock("axios", () => ({
-  default: { create: () => ({ get: pending, post: pending }) },
+  default: { get, create: () => ({ get: pending, post: pending }) },
 }));
 
 import App from "./App";
 
-test("renders without crashing", () => {
-  const { baseElement } = render(<App />);
-  expect(baseElement).toBeDefined();
+function menuTitles(): (string | null)[] {
+  return Array.from(document.querySelectorAll("ion-menu ion-label")).map(
+    (label) => label.textContent
+  );
+}
+
+test("the menu shows only the game until the backend lists its videos", () => {
+  get.mockImplementation(pending);
+  render(<App />);
+  expect(menuTitles()).toEqual(["ConnectFour"]);
+});
+
+test("the menu lists the environments the backend has a video for", async () => {
+  get.mockResolvedValue({ data: ["CartPole-v1", "Acrobot-v1"] });
+  render(<App />);
+  await screen.findByText("Acrobot-v1");
+  expect(get).toHaveBeenCalledWith(
+    expect.stringMatching(/\/video_environments$/)
+  );
+  expect(menuTitles()).toEqual(["CartPole-v1", "Acrobot-v1", "ConnectFour"]);
 });
