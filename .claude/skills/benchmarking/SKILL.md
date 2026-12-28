@@ -86,7 +86,8 @@ A difference counts only when it holds on converged curves and is larger than th
   With 20 games of a win/loss outcome a point moves by about ±0.2 on its own; raise `val_episodes` or average over epochs.
 - **Check the mechanism, not only the score.** When a change is meant to trigger something (an opponent switch, a schedule),
   read the logged metrics of both variants to see when it triggered. The baseline may do it too, only later.
-- **Plot the per-epoch mean over seeds for each variant.** A PR description can carry the curve as a `mermaid` `xychart-beta` block built from the logged values.
+- **Plot the per-epoch mean over seeds for each variant.** Draw it with plotly from the logged values, with a title, axis titles
+  and a legend that names each variant, and upload the image to the PR. Don't use a `mermaid` chart: it cannot name its lines.
 
 ## Traps
 
