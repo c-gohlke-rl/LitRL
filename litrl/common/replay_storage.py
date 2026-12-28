@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +10,7 @@ STACKS = ("obs", "next_obs")  # the keys of a transition that hold stacked frame
 FRAME = "frame"
 TRANSITIONS_DIR = "transitions"
 FRAMES_DIR = "frames"
+PREVIOUS_SUFFIX = ".old"  # of the directory that keeps the saved entries while a save swaps its own in
 
 
 class FilledMemmapStorage(LazyMemmapStorage):  # type: ignore[misc]  # torchrl is untyped
@@ -24,15 +26,48 @@ class FilledMemmapStorage(LazyMemmapStorage):  # type: ignore[misc]  # torchrl i
         self._len = state_dict["_len"]
 
     def save_filled(self, path: Path) -> None:
-        """Write the filled entries to the directory, over the ones it may hold."""
-        if len(self) > 0:
-            self._storage[: len(self)].memmap(path)
+        """Write the filled entries to the directory, in place of the ones it may hold.
+
+        The directory holds the previous entries until the new ones are all written: they are written next to it and
+        swapped in with two renames. A save that stops between the two leaves the previous entries in the
+        directory of that suffix, from which `load_filled` takes them back.
+        """
+        if len(self) == 0:
+            return
+        incoming = path.with_name(path.name + ".tmp")
+        previous = path.with_name(path.name + PREVIOUS_SUFFIX)
+        for leftover in (incoming, previous):
+            shutil.rmtree(leftover, ignore_errors=True)
+        self._write_entries(incoming)
+        if path.exists():
+            path.rename(previous)
+        incoming.rename(path)
+        shutil.rmtree(previous, ignore_errors=True)
 
     def load_filled(self, path: Path) -> None:
         """Read from the directory as many entries as the loaded state dict counts."""
-        if len(self) > 0:
-            # torchrl's own `set`: the entries are read as they were stored, whatever a subclass does to new ones.
-            super().set(slice(0, len(self)), TensorDict.load_memmap(path), set_cursor=False)
+        if len(self) == 0:
+            return
+        previous = path.with_name(path.name + PREVIOUS_SUFFIX)
+        if not path.exists() and previous.exists():
+            previous.rename(path)
+        self._read_entries(path)
+
+    def _write_entries(self, path: Path) -> None:
+        """Write the filled entries to a directory that does not exist yet."""
+        self._storage[: len(self)].memmap(path)
+
+    def _read_entries(self, path: Path) -> None:
+        """Read the entries that `_write_entries` wrote to the directory."""
+        entries = TensorDict.load_memmap(path)
+        if entries.batch_size[0] != len(self):
+            msg = (
+                f"{path} holds {entries.batch_size[0]} entries and the checkpoint counts {len(self)}: "
+                "they are not from the same save."
+            )
+            raise ValueError(msg)
+        # torchrl's own `set`: the entries are read as they were stored, whatever a subclass does to new ones.
+        super().set(slice(0, len(self)), entries, set_cursor=False)
 
 
 class StackedFramesStorage(FilledMemmapStorage):
@@ -107,15 +142,14 @@ class StackedFramesStorage(FilledMemmapStorage):
         super().load_state_dict(state_dict)
         self.frames.load_state_dict(state_dict[FRAMES_DIR])
 
-    def save_filled(self, path: Path) -> None:
-        super().save_filled(path.joinpath(TRANSITIONS_DIR))
+    def _write_entries(self, path: Path) -> None:
+        super()._write_entries(path.joinpath(TRANSITIONS_DIR))
         self.frames.save_filled(path.joinpath(FRAMES_DIR))
 
-    def load_filled(self, path: Path) -> None:
-        super().load_filled(path.joinpath(TRANSITIONS_DIR))
+    def _read_entries(self, path: Path) -> None:
+        super()._read_entries(path.joinpath(TRANSITIONS_DIR))
         self.frames.load_filled(path.joinpath(FRAMES_DIR))
-        if len(self) > 0:
-            pointed = torch.cat([self._storage[key][: len(self)] for key in STACKS]).flatten()
-            self._references = torch.bincount(pointed, minlength=len(self._references))
-            self._free = (self._references[: len(self.frames)] == 0).nonzero().flatten().tolist()
-            self._recent = {}
+        pointed = torch.cat([self._storage[key][: len(self)] for key in STACKS]).flatten()
+        self._references = torch.bincount(pointed, minlength=len(self._references))
+        self._free = (self._references[: len(self.frames)] == 0).nonzero().flatten().tolist()
+        self._recent = {}

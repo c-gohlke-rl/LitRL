@@ -38,7 +38,6 @@ class ConnectFour(ConnectFourRaw, MultiAgentEnv[ConnectFourMaskedObs, ConnectFou
         self.board: FlatBoard
         self.possible_agents: list[ConnectFourAgentID]
         self.episode_steps: int
-        self._last_action: int
 
     @property
     def unwrapped(self) -> Self:  # type: ignore[override]
@@ -61,22 +60,38 @@ class ConnectFour(ConnectFourRaw, MultiAgentEnv[ConnectFourMaskedObs, ConnectFou
         return legal_moves
 
     def step(self, action: int) -> None:
-        """Play a move; `episode_steps` only counts moves that were put on the board."""
-        game_over = self.terminations[self.agent_selection] or self.truncations[self.agent_selection]
-        self._last_action = action
-        super().step(action)  # raises on an illegal move
-        if not game_over:
-            self.episode_steps += 1
+        """Play a move as PettingZoo's `step` does; `episode_steps` only counts moves that were put on the board."""
+        mover = self.agent_selection
+        if self.terminations[mover] or self.truncations[mover]:
+            self._was_dead_step(action)
+            return
+        board = self.board
+        if board[:N_COLUMNS][action]:
+            msg = "played illegal move."
+            raise AssertionError(msg)
+        cell = (N_ROWS - 1) * N_COLUMNS + action  # the cells are in row-major order, top row first
+        while board[cell]:
+            cell -= N_COLUMNS
+        board[cell] = self.agents.index(mover) + 1
+        next_agent = self._agent_selector.next()
+        if self._completes_line(cell):
+            self.rewards[mover] += 1
+            self.rewards[next_agent] -= 1
+            self.terminations = dict.fromkeys(self.agents, True)
+        elif 0 not in board[:N_COLUMNS]:
+            self.terminations = dict.fromkeys(self.agents, True)
+        self.agent_selection = next_agent
+        self._accumulate_rewards()
+        if self.render_mode == "human":
+            self.render()
+        self.episode_steps += 1
 
-    def check_for_winner(self) -> bool:
-        """Return whether the piece `step` just placed completes a line of four.
+    def _completes_line(self, cell: int) -> bool:
+        """Return whether the piece in `cell` is part of a line of four.
 
         A move can only complete a line through its own cell, so the rest of the board is not read.
         """
         board = self.board
-        cell = self._last_action
-        while board[cell] == 0:  # the cells are in row-major order, top row first
-            cell += N_COLUMNS
         piece = board[cell]
         row, column = divmod(cell, N_COLUMNS)
         for row_step, column_step in LINE_DIRECTIONS:

@@ -42,25 +42,21 @@ class TrainingRun:
     model_identifier: str
     log_dir: Path
     mp4_dir: Path | None
-    buffer: Any
 
 
 class RunUploader:
-    """Gathers the files of a training run and commits them to the Hugging Face model and dataset repositories."""
+    """Gathers the files of a training run and commits them to the Hugging Face model repository."""
 
-    def __init__(self, run: TrainingRun, *, upload_model: bool, upload_dataset: bool) -> None:
+    def __init__(self, run: TrainingRun, *, upload_model: bool) -> None:
         self.run = run
         self.upload_model = upload_model
-        self.upload_dataset = upload_dataset
         self.model_operations: list[CommitOperationAdd] = []
-        self.dataset_operations: list[CommitOperationAdd] = []
         self.hf_api = HfApi(token=os.environ.get("HUGGINGFACE_TOKEN"))
         self.staging_dir: Path  # where the files to commit are written, for the time of an upload
         env_identifier = run.env_cfg.id.value
         self.hf_env_dir = f"models/{env_identifier}"
         self.hf_model_dir = f"{self.hf_env_dir}/{run.model_identifier}"
         self.hf_model_run_dir = f"{self.hf_model_dir}/{run.run_id}"
-        self.hf_data_dir = f"datasets/{env_identifier}/{run.model_identifier}/{run.run_id}"
 
     def ensure_repo(self, repo_id: str, repo_type: str) -> None:
         """Create the repository if it does not exist yet."""
@@ -93,16 +89,6 @@ class RunUploader:
             )
             # The logs are a commit of their own, made once the model they belong to is on the Hub.
             self.add_logs()
-
-        if self.upload_dataset:
-            self.ensure_repo(os.environ["HF_DATASET_REPO"], DATASET_REPO_TYPE)
-            self.add_dataset()
-            self.hf_api.create_commit(
-                repo_id=os.environ["HF_DATASET_REPO"],
-                repo_type=DATASET_REPO_TYPE,
-                operations=self.dataset_operations,
-                commit_message="Upload dataset",
-            )
 
     def add_logs(self) -> None:
         hf_log_path = f"{self.hf_model_run_dir}/mlruns"
@@ -258,20 +244,3 @@ class RunUploader:
             litrl_info["commit_hash"] = repo.head.object.hexsha
         metadata["run_info"] = {"litrl": litrl_info}
         metadata_save(local_path=readme_path, data=metadata)
-
-    def add_dataset(self) -> None:
-        if self.run.buffer is None:
-            return
-        dataset_path = self.staging_dir.joinpath("buffer.pt")
-        state = self.run.buffer.state_dict()
-        # Cloned: saving a slice of a memory-mapped tensor writes the whole file it is a view of.
-        state["_storage"]["_storage"] = self.run.buffer[:].clone().state_dict()
-        torch.save(obj=state, f=dataset_path)
-        hf_dataset_path = f"{self.hf_data_dir}/buffer.pt"
-        logger.info(f"uploading dataset to huggingface at {hf_dataset_path}")
-        self.dataset_operations.append(
-            CommitOperationAdd(
-                path_in_repo=hf_dataset_path,
-                path_or_fileobj=dataset_path,
-            ),
-        )

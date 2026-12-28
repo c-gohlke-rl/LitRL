@@ -21,7 +21,6 @@ def test_run_that_skips_validation_videos_is_published_with_a_video_of_its_best_
     api.list_repo_files.return_value = []
     monkeypatch.setattr(hub_upload, "HfApi", MagicMock(return_value=api))
     monkeypatch.setenv("HF_MODEL_REPO", "someone/models")
-    monkeypatch.delenv("HF_DATASET_REPO", raising=False)
     cfg = get_config(
         ConfigId.SAC_CARTPOLE,
         overrides=[

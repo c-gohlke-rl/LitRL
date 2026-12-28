@@ -26,14 +26,30 @@ def new_games() -> tuple[ConnectFour, ConnectFourRaw]:
     return env, reference
 
 
-def step_both(env: ConnectFour, reference: ConnectFourRaw, action: int) -> None:
-    env.step(action)
-    reference.step(action)
+def assert_same_state(env: ConnectFour, reference: ConnectFourRaw) -> None:
     assert env.board == reference.board
+    assert env.agents == reference.agents
     assert env.agent_selection == reference.agent_selection
+    assert env._agent_selector == reference._agent_selector
     assert env.terminations == reference.terminations
+    assert env.truncations == reference.truncations
     assert env.rewards == reference.rewards
     assert env._cumulative_rewards == reference._cumulative_rewards
+    assert env.infos == reference.infos
+
+
+def step_both(env: ConnectFour, reference: ConnectFourRaw, action: int | None) -> None:
+    env.step(action)  # type: ignore[arg-type]  # None is the action of a player whose game is over
+    reference.step(action)
+    assert_same_state(env, reference)
+
+
+def finished_games(actions: list[int]) -> tuple[ConnectFour, ConnectFourRaw]:
+    env, reference = new_games()
+    for action in actions:
+        step_both(env, reference, action)
+    assert all(env.terminations.values())
+    return env, reference
 
 
 def test_random_games_end_as_in_pettingzoo(n_games: int = 500) -> None:
@@ -46,6 +62,7 @@ def test_random_games_end_as_in_pettingzoo(n_games: int = 500) -> None:
             legal_actions = [column for column in range(7) if env.board[column] == 0]
             step_both(env, reference, int(rng.choice(legal_actions)))
             moves += 1
+            assert env.episode_steps == np.count_nonzero(env.board)
         outcomes.add(env.rewards["player_0"])
     assert moves > 10_000
     assert outcomes >= {-1, 1}  # both players win some games
@@ -92,3 +109,65 @@ def test_full_board_without_a_line_is_a_draw() -> None:
     assert 0 not in env.board
     assert all(env.terminations.values())
     assert env.rewards == {"player_0": 0, "player_1": 0}
+
+
+@pytest.mark.parametrize(
+    "actions",
+    [
+        pytest.param([0, 1, 0, 1, 0, 1, 0], id="first player won"),
+        pytest.param([0, 1, 0, 1, 0, 1, 6, 1], id="second player won"),
+        pytest.param(DRAWN_GAME, id="draw"),
+    ],
+)
+def test_steps_after_the_game_ended_are_as_in_pettingzoo(actions: list[int]) -> None:
+    env, reference = finished_games(actions)
+    moves = env.episode_steps
+
+    for game in (env, reference):
+        with pytest.raises(ValueError, match="the only valid action is None"):
+            game.step(3)
+    assert_same_state(env, reference)
+
+    step_both(env, reference, None)
+    assert len(env.agents) == 1
+    step_both(env, reference, None)
+    assert env.agents == []
+    assert env.rewards == {}
+    assert env.episode_steps == moves
+
+
+def test_move_in_a_full_column_is_refused_as_in_pettingzoo() -> None:
+    env, reference = new_games()
+    for _ in range(6):
+        step_both(env, reference, 0)
+
+    for game in (env, reference):
+        with pytest.raises(AssertionError, match="played illegal move"):
+            game.step(0)
+    assert_same_state(env, reference)
+    assert env.episode_steps == 6
+
+    step_both(env, reference, 1)
+    assert env.episode_steps == 7
+
+
+def test_move_right_of_the_board_is_refused_as_in_pettingzoo() -> None:
+    env, reference = new_games()
+    for game in (env, reference):
+        with pytest.raises(IndexError):
+            game.step(7)
+    assert_same_state(env, reference)
+    assert env.episode_steps == 0
+
+
+def test_human_render_mode_draws_after_every_move(monkeypatch: pytest.MonkeyPatch) -> None:
+    env = ConnectFour()
+    env.reset(seed=0)
+    env.render_mode = "human"
+    boards: list[list[int]] = []
+    monkeypatch.setattr(env, "render", lambda: boards.append(env.board.copy()))
+
+    env.step(3)
+    env.step(3)
+
+    assert [sum(board) for board in boards] == [1, 3]

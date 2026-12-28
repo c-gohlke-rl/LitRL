@@ -19,7 +19,6 @@ def test_uploaded_run_only_leaves_files_in_the_mlflow_store(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("HF_MODEL_REPO", "someone/models")
-    monkeypatch.setenv("HF_DATASET_REPO", "someone/datasets")
     committed: dict[str, bool] = {}
 
     def create_commit(*, operations: list[Any], **_: Any) -> None:
@@ -49,7 +48,6 @@ def test_uploaded_run_only_leaves_files_in_the_mlflow_store(
     hub_run_dir = f"models/CartPole-v1/Sac/{run_id}"
     assert all(committed.values())
     assert {f"{hub_run_dir}/{name}" for name in ("video.mp4", "video.gif", "model.pt")} <= set(committed)
-    assert f"datasets/CartPole-v1/Sac/{run_id}/buffer.pt" in committed
     logged_videos = [artifact.path for artifact in trainer_logger.experiment.list_artifacts(run_id, "videos")]
     assert logged_videos == ["videos/rl_video-epoch-0.mp4"]
     assert not video_folder.exists()

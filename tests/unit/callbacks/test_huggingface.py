@@ -121,19 +121,6 @@ class TestHuggingfaceCallback:
         hf_path = Path(commit.path_in_repo)
         assert hf_path.suffix == ".pt"
 
-    def test_update_dataset(
-        self,
-        post_training_huggingface_callback: HuggingfaceCallback,
-    ) -> None:
-        post_training_huggingface_callback.uploader.add_dataset()
-        assert len(post_training_huggingface_callback.uploader.dataset_operations) == 1
-        commit = post_training_huggingface_callback.uploader.dataset_operations[0]
-        local_buffer_path = Path(str(commit.path_or_fileobj))
-        assert local_buffer_path.exists()
-        assert local_buffer_path.suffix == ".pt"
-        hf_path = Path(commit.path_in_repo)
-        assert hf_path.suffix == ".pt"
-
     def test_env_results(
         self,
         post_training_huggingface_callback: HuggingfaceCallback,
@@ -185,16 +172,14 @@ class TestHuggingfaceCallback:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         monkeypatch.setenv("HF_MODEL_REPO", "someone/models")
-        monkeypatch.setenv("HF_DATASET_REPO", "someone/datasets")
         uploader = post_training_huggingface_callback.uploader
         api = empty_repo_api()
         monkeypatch.setattr(uploader, "hf_api", api)
         monkeypatch.setattr(uploader, "upload_model", True)
-        monkeypatch.setattr(uploader, "upload_dataset", True)
 
         uploader.upload(post_training_huggingface_callback.best_model_path, best_model_score=1.0)
 
-        model_commit, dataset_commit = api.create_commit.call_args_list
+        (model_commit,) = api.create_commit.call_args_list
         run_dir = f"models/CartPole-v1/BoringValRewardLoggingActor/{uploader.run.run_id}"
         assert {operation.path_in_repo for operation in model_commit.kwargs["operations"]} == {
             "models/CartPole-v1/results.yaml",
@@ -204,6 +189,3 @@ class TestHuggingfaceCallback:
             f"{run_dir}/model_config.yaml",
             f"{run_dir}/env_config.yaml",
         }
-        assert [operation.path_in_repo for operation in dataset_commit.kwargs["operations"]] == [
-            f"datasets/CartPole-v1/BoringValRewardLoggingActor/{uploader.run.run_id}/buffer.pt",
-        ]
