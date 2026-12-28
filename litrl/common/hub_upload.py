@@ -115,13 +115,13 @@ class RunUploader:
         )
 
     def _published_results(self, hf_results_path: str) -> dict[str, float]:
-        """Read a results file of the model repository; a file that is not there yet has no results."""
+        """Read a results file of the model repository; a file that is empty or not there yet has no results."""
         repo_id = os.environ["HF_MODEL_REPO"]
         if hf_results_path not in self.hf_api.list_repo_files(repo_id, repo_type=MODEL_REPO_TYPE):
             return {}
         local_path = self.hf_api.hf_hub_download(repo_id=repo_id, repo_type=MODEL_REPO_TYPE, filename=hf_results_path)
         with Path(local_path).open() as file:
-            return yaml.safe_load(file)  # type: ignore[no-any-return]
+            return yaml.safe_load(file) or {}
 
     def _add_results(self, results: dict[str, float], hf_results_path: str, local_name: str) -> None:
         local_path = self.staging_dir.joinpath(local_name)
