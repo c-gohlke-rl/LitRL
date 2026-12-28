@@ -1364,7 +1364,6 @@ dependencies = [
     { name = "pyrootutils", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "python-dateutil", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "pyyaml", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
-    { name = "stable-baselines3", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "swig", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "tensordict", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "torch", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
@@ -1377,6 +1376,7 @@ dependencies = [
 atari = [
     { name = "ale-py", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "opencv-python-headless", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
+    { name = "stable-baselines3", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
 ]
 demo = [
     { name = "fastapi", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
@@ -1395,6 +1395,7 @@ dev = [
     { name = "pytest", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "pytest-cov", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "ruff", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
+    { name = "stable-baselines3", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "types-python-dateutil", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "types-pyyaml", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "uvicorn", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
@@ -1416,6 +1417,7 @@ test = [
     { name = "opencv-python-headless", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "pytest", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "pytest-cov", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
+    { name = "stable-baselines3", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "uvicorn", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
 ]
 
@@ -1455,7 +1457,7 @@ requires-dist = [
     { name = "python-dateutil", specifier = "==4.0.0" },
     { name = "pyyaml", specifier = "==6.0.3" },
     { name = "ruff", marker = "extra == 'lint'", specifier = "==0.1.7" },
-    { name = "stable-baselines3", specifier = "==2.9.2" },
+    { name = "stable-baselines3", marker = "extra == 'atari'", specifier = "==2.9.2" },
     { name = "swig", specifier = "==4.5.1" },
     { name = "tensordict", specifier = "==0.15.7" },
     { name = "torch", specifier = "==2.16.0" },

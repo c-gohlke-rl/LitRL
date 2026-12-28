@@ -19,4 +19,5 @@ def test_atari_env_without_the_atari_extra_names_the_install_command(
         "BreakoutNoFrameskip-v4 needs ale-py, opencv and stable-baselines3, which are not all installed. "
         'Install them with: pip install "litrl[atari]"'
     )
-    assert error.value.name == package
+    assert error.value.name is not None
+    assert error.value.name.split(".")[0] == package
