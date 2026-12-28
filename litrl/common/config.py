@@ -28,7 +28,10 @@ def parse_overrides(overrides: list[str]) -> dict[str, Any]:
     """Turn `a.b=value` strings into the nested dict they set; each value is read as YAML."""
     parsed: dict[str, Any] = {}
     for override in overrides:
-        dotted_key, _, value = override.partition("=")
+        dotted_key, separator, value = override.partition("=")
+        if not separator:
+            msg = f"Override '{override}' sets no value: write it as a.b=value"
+            raise ValueError(msg)
         *parents, key = dotted_key.split(".")
         node = parsed
         for parent in parents:
