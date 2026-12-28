@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Generator, List, Optional, cast
@@ -107,7 +108,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         """Add the games the critic's search plays against itself to the training data."""
         if self.cfg.self_play_games > 0:
             experience = self_play(
-                self.critic,
+                copy.deepcopy(self.critic).cpu(),  # the search evaluates one position at a time: faster on the CPU
                 games=self.cfg.self_play_games,
                 simulations=self.cfg.self_play_simulations,
                 np_random=self.self_play_generator,
