@@ -26,7 +26,7 @@ class BoringValRewardLoggingActor(BoringModel):
         network=NetworkType.MLP,
         val_episodes=1,
     )
-    default_env_config = EnvSchema(id=GymId.CARTPOLE, opponent=None, val_opponent=None, render_each_n_episodes=1)
+    default_env_config = EnvSchema(id=GymId.CARTPOLE, opponent=None, val_opponent=None)
 
     def __init__(self, cfg: ModelConfigSchema[Any] = default_config) -> None:
         super().__init__()
