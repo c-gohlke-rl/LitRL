@@ -132,7 +132,7 @@ def test_self_play_searches_with_the_configured_selection(rule: str, selection: 
     model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
     assert isinstance(model, AlphaGo)
 
-    search = model._self_play_search()
+    mcts_config = model._self_play_mcts_config()
 
-    assert isinstance(search.selection, selection)
-    assert search.simulations == 7
+    assert isinstance(mcts_config.selection, selection)
+    assert mcts_config.simulations == 7

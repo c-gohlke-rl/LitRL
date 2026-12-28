@@ -112,14 +112,14 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         """Add the games the critic's search plays against itself to the training data."""
         if self.cfg.self_play_games > 0:
             experience = self_play(
-                self._self_play_search(),
+                self._self_play_mcts_config(),
                 games=self.cfg.self_play_games,
                 np_random=self.self_play_generator,
             )
             self.buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]
 
-    def _self_play_search(self) -> MCTSConfig:
-        """Return the search of the self-play games, on copies of the networks as they are now.
+    def _self_play_mcts_config(self) -> MCTSConfig:
+        """Return the search settings of the self-play games, with copies of the networks as they are now.
 
         The copies are on the CPU: the search evaluates one position at a time, which is slower on a GPU.
         """
