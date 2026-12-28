@@ -194,11 +194,12 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         self.obs, info = self.reset(self.env)
         self.mask = info.get("action_mask")
         self.build_network()
-        storage = StackedFramesStorage if self.cfg.network is NetworkType.CNN else FilledMemmapStorage
-        self.buffer = TensorDictReplayBuffer(
-            storage=storage(max_size=self.cfg.buffer.max_size),
-            batch_size=self.cfg.buffer.batch_size,
-        )
+        storage: FilledMemmapStorage
+        if self.cfg.network is NetworkType.CNN:
+            storage = StackedFramesStorage(max_size=self.cfg.buffer.max_size)
+        else:
+            storage = FilledMemmapStorage(max_size=self.cfg.buffer.max_size)
+        self.buffer = TensorDictReplayBuffer(storage=storage, batch_size=self.cfg.buffer.batch_size)
         self.critic_criterion = MeanSquaredError()
         # fake warning in torchmetrics 1.2.1
         warnings.filterwarnings(
