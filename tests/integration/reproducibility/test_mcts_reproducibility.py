@@ -59,7 +59,7 @@ class TestReproducibility:
         mcts_config = MCTSConfig(
             simulations=simulations,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         mcts.get_action()
@@ -67,7 +67,7 @@ class TestReproducibility:
         new_mcts_config = MCTSConfig(
             simulations=simulations,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         new_mcts = MCTS(env=connect_four, cfg=new_mcts_config)
         new_mcts.get_action()
@@ -78,7 +78,7 @@ class TestReproducibility:
         mcts_config = MCTSConfig(
             simulations=simulations,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         assert mcts.get_action() == 3
@@ -96,7 +96,7 @@ class TestReproducibility:
             mcts_config = MCTSConfig(
                 simulations=simulations,
                 evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-                selection=UcbSelection(),
+                selection=UcbSelection(exploration_coef=1),
             )
             mcts = MCTS(env=connect_four, cfg=mcts_config)
             mcts.get_action()

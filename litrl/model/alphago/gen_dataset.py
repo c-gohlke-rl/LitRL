@@ -69,8 +69,10 @@ def step_and_record(mcts_agent: MCTSAgent, env: ConnectFour, obs: Any, action: i
     )  # pylint: disable=no-member
 
 
-def gen_dataset(buffer_size: int, *, simulations: int, seed: int) -> Experience:
+def gen_dataset(buffer_size: int, *, simulations: int, exploration_coef: float, seed: int) -> Experience:
     """Play `buffer_size` random moves and record the statistics of an MCTS of `simulations` on each position.
+
+    `exploration_coef` weighs the visit counts against the mean outcomes in that search.
 
     `seed` fixes the dataset.
     """
@@ -78,7 +80,7 @@ def gen_dataset(buffer_size: int, *, simulations: int, seed: int) -> Experience:
         MCTSConfig(
             simulations=simulations,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(seed))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=exploration_coef),
         ),
     )
     random_agent = RandomMultiAgent[Any, Any, Any, Any](np.random.default_rng(seed + 1))

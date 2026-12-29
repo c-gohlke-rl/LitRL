@@ -21,7 +21,7 @@ def mcts_config(simulations: int) -> MCTSConfig:
     return MCTSConfig(
         simulations=simulations,
         evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-        selection=UcbSelection(),
+        selection=UcbSelection(exploration_coef=1),
     )
 
 

@@ -141,7 +141,7 @@ def test_puct_search_spends_its_simulations_on_the_actors_move(connect_four: Con
         connect_four,
         MCTSConfig(SIMULATIONS, evaluator, selection=PuctSelection(prior, exploration_coef=1)),
     )
-    ucb = MCTS(connect_four, MCTSConfig(SIMULATIONS, evaluator, selection=UcbSelection()))
+    ucb = MCTS(connect_four, MCTSConfig(SIMULATIONS, evaluator, selection=UcbSelection(exploration_coef=1)))
 
     assert puct.get_action() == FAVOURITE
     assert puct.root.edges[FAVOURITE].visits > SIMULATIONS / 2
@@ -150,11 +150,17 @@ def test_puct_search_spends_its_simulations_on_the_actors_move(connect_four: Con
 
 @pytest.mark.parametrize(("rule", "selection"), [("ucb", UcbSelection), ("puct", PuctSelection)])
 def test_self_play_searches_with_the_configured_selection(rule: str, selection: type) -> None:
-    overrides = [f"model.cfg.self_play_selection={rule}", "model.cfg.self_play_simulations=7"]
+    overrides = [
+        f"model.cfg.self_play_selection={rule}",
+        "model.cfg.self_play_simulations=7",
+        "model.cfg.self_play_exploration=2.5",
+    ]
     model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
     assert isinstance(model, AlphaGo)
 
     mcts_config = model._self_play_mcts_config()
 
     assert isinstance(mcts_config.selection, selection)
+    assert isinstance(mcts_config.selection, (UcbSelection, PuctSelection))
+    assert mcts_config.selection.exploration_coef == 2.5
     assert mcts_config.simulations == 7

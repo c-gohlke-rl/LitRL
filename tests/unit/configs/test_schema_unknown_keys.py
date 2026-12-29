@@ -28,4 +28,6 @@ def test_declared_keys_reach_the_schema() -> None:
     config = get_config(ConfigId.MASAC_CONNECT_FOUR)
     callback = config.trainer.callbacks[0]
     assert (callback.mode, callback.monitor) == (CheckpointMode.MAX, Metric.VAL_REWARD)
-    assert config.env.val_opponent == MCTSOpponentSchema(agent=OpponentAgent.MCTS, simulations=SIMULATIONS)
+    assert config.env.val_opponent == MCTSOpponentSchema(
+        agent=OpponentAgent.MCTS, simulations=SIMULATIONS, exploration=1
+    )
