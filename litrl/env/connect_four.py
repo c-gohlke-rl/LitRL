@@ -31,8 +31,8 @@ LINE_DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))  # (row, column) steps: hori
 class ConnectFour(ConnectFourRaw, MultiAgentEnv[ConnectFourMaskedObs, ConnectFourActType, ConnectFourAgentID]):  # type: ignore[misc]
     """PettingZoo ConnectFour has multiple issues (reproducibility, typing) that we fix here."""
 
-    def __init__(self, render_mode: str | None = None, screen_scaling: int = 9) -> None:
-        super().__init__(render_mode=render_mode, screen_scaling=screen_scaling)
+    def __init__(self, render_mode: str | None = None) -> None:
+        super().__init__(render_mode=render_mode)
         self._agent_selector: agent_selector
         self.agent_selection: ConnectFourAgentID
         self.board: FlatBoard

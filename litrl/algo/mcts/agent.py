@@ -21,15 +21,9 @@ def _board(env: MultiAgentMctsEnv) -> FlatBoard:
 
 
 class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
-    def __init__(
-        self,
-        cfg: MCTSConfig,
-        *,
-        prompt_action: bool = False,
-    ) -> None:
+    def __init__(self, cfg: MCTSConfig) -> None:
         super().__init__()
         self._cfg = cfg
-        self._prompt_action = prompt_action
         self.mcts: MCTS | None = None
 
     def get_action(self, env: MultiAgentMctsEnv) -> int:
@@ -41,10 +35,7 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
                 )
             self.mcts = MCTS(env, self._cfg)
 
-        action = self.mcts.get_action()
-        if self._prompt_action:
-            input("Opponent's turn, press enter to continue")
-        return action
+        return self.mcts.get_action()
 
     def __str__(self) -> str:
         return self.__class__.__name__ + "|" + str(self._cfg)

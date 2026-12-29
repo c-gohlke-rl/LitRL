@@ -39,6 +39,12 @@ def test_sac_setting_cannot_be_left_empty(setting: str) -> None:
         get_config(ConfigId.SAC_CARTPOLE, overrides=[f"model.cfg.{setting}=null"])
 
 
+@pytest.mark.parametrize("steps", ["null", "0"])
+def test_sac_needs_warm_start_steps(steps: str) -> None:
+    with pytest.raises(ValidationError, match="warm_start_steps"):
+        get_config(ConfigId.SAC_CARTPOLE, overrides=[f"model.cfg.warm_start_steps={steps}"])
+
+
 @pytest.mark.parametrize("name", [ConfigId.SAC_CONNECT_FOUR, ConfigId.MASAC_CONNECT_FOUR])
 def test_unknown_model_key_is_rejected(name: ConfigId) -> None:
     with pytest.raises(ValidationError):

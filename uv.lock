@@ -1341,11 +1341,10 @@ wheels = [
 
 [[package]]
 name = "litrl"
-version = "0.0.201"
+version = "0.0.205"
 source = { editable = "." }
 dependencies = [
     { name = "cvxpy", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
-    { name = "gitpython", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "gymnasium", extra = ["box2d"], marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "huggingface-hub", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
     { name = "imageio", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
@@ -1422,7 +1421,6 @@ requires-dist = [
     { name = "black", marker = "extra == 'lint'", specifier = "==26.10.1" },
     { name = "cvxpy", specifier = "==1.10.0" },
     { name = "fastapi", marker = "extra == 'demo'", specifier = "==0.168.4" },
-    { name = "gitpython", specifier = "==3.2.1" },
     { name = "gymnasium", extras = ["box2d"], specifier = "==1.4.0" },
     { name = "httpx", marker = "extra == 'test'", specifier = "==0.29.0" },
     { name = "huggingface-hub", specifier = "==2.8.0" },
