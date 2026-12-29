@@ -5,8 +5,6 @@ on:
       - "**"
       # The merge queue's branches are tested through the merge_group event.
       - "!gh-readonly-queue/**"
-      # A commit reaches main through the merge queue, whose merge_group run has checked it.
-      - "!main"
   merge_group:
 
 permissions:
