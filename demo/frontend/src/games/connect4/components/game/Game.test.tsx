@@ -72,6 +72,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+test("the disks of a board are rendered without a React warning", async () => {
+  const errors = vi.spyOn(console, "error");
+  const grid = EMPTY_GRID.map((row, rowIndex) => row.map((cell) => (rowIndex === 5 ? [0, 1] : cell)));
+  api.get.mockResolvedValue({ data: { grid, outcome: null, turn: "human", busy: false } });
+
+  const { container } = render(<Game />);
+
+  await waitFor(() => expect(container.querySelectorAll("img.disk")).toHaveLength(7));
+  expect(errors).not.toHaveBeenCalled();
+});
+
 test("the bot's move is requested when the page loads on the bot's turn", async () => {
   serverWaitsFor("bot");
   api.post.mockResolvedValue({

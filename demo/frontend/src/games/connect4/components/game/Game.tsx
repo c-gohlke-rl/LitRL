@@ -221,7 +221,7 @@ function hoverMark(human_player: number, hover: number | null) {
   );
 }
 
-function animateDisk(rowIndex: number, colIndex: number, player: number) {
+function animateDisk(rowIndex: number, columnIndex: number, player: number) {
   let disk;
   if (player == 1) {
     disk = PLAYER1DISK;
@@ -234,7 +234,7 @@ function animateDisk(rowIndex: number, colIndex: number, player: number) {
   const width = 11.5;
   const height = 11.5;
 
-  const top = topOffset + colIndex * colOffset + "%";
+  const top = topOffset + rowIndex * colOffset + "%";
 
   return (
     <motion.img
@@ -244,9 +244,9 @@ function animateDisk(rowIndex: number, colIndex: number, player: number) {
         top: ["0%", top],
         transition: { duration: 0.5 },
       }}
-      key={rowIndex + "|" + colIndex}
+      key={rowIndex + "|" + columnIndex}
       style={{
-        left: leftOffset + rowIndex * rowOffset + "%",
+        left: leftOffset + columnIndex * rowOffset + "%",
         width: width + "%",
         height: height + "%",
         position: "absolute",
@@ -260,8 +260,8 @@ function setDisks(grid: number[][][] | null) {
     return null;
   }
 
-  return grid.map((arrayRow, columnIndex) => {
-    return arrayRow.map((array, rowIndex) => {
+  return grid.map((arrayRow, rowIndex) => {
+    return arrayRow.map((array, columnIndex) => {
       let player: number;
       if (array[0] === 1) {
         player = 2;
@@ -270,7 +270,7 @@ function setDisks(grid: number[][][] | null) {
       } else {
         return null;
       }
-      return <div>{animateDisk(rowIndex, columnIndex, player)}</div>;
+      return animateDisk(rowIndex, columnIndex, player);
     });
   });
 }
