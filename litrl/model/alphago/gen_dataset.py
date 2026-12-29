@@ -64,12 +64,12 @@ def step_and_record(
     """
     mcts_agent.step(env, action)
     _, _, terminated, truncated, _ = env.last()
-    experience = Experience(  # type: ignore[call-arg]
+    experience = Experience(
         obs=torch.tensor(obs["observation"]).flatten().unsqueeze(0),
         visits=torch.tensor(stats.visit_distribution).unsqueeze(0),
         root_value=torch.tensor(stats.root_value).unsqueeze(0),
         batch_size=(1,),
-    )  # pylint: disable=no-member
+    )
     return experience, terminated or truncated
 
 
