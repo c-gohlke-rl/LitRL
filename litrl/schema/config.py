@@ -3,15 +3,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Dict, Generic, Literal, Union
 
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.dataclasses import dataclass as pydantic_dataclass
-from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict, YamlConfigSettingsSource
 
 from litrl.env.typing import EnvType
-from litrl.model.typing import ConfigModelId  # noqa: TCH001
-from litrl.schema.env import EnvSchema  # noqa: TCH001
-from litrl.schema.model import AlphaGoConfigSchema, MultiagentConfigSchema, SacConfigSchema  # noqa: TCH001
-from litrl.schema.trainer import TrainerSchema  # noqa: TCH001
+from litrl.model.typing import ConfigModelId
+from litrl.schema.env import EnvSchema
+from litrl.schema.model import AlphaGoConfigSchema, MultiagentConfigSchema, SacConfigSchema
+from litrl.schema.trainer import TrainerSchema
 
 if TYPE_CHECKING:
     from typing_extensions import Self
@@ -42,27 +41,15 @@ ModelSchema = Annotated[
 ]
 
 
-class ConfigSchema(BaseSettings, Generic[EnvType]):
-    model_config = SettingsConfigDict(extra="forbid")
+class ConfigSchema(BaseModel, Generic[EnvType]):
+    model_config = ConfigDict(extra="forbid")
 
     env: EnvSchema
     model: ModelSchema[EnvType]
     trainer: TrainerSchema
-    tags: Dict[str, str]  # noqa: UP006  # MLflow tags of the run, next to its model and env
+    # MLflow tags of the run, next to its model and env. MLflow stores text: a number becomes its text.
+    tags: Dict[str, Annotated[str, Field(coerce_numbers_to_str=True)]]  # noqa: UP006
     load_path: str | None
-
-    @classmethod
-    def settings_customise_sources(  # noqa: PLR0913
-        cls: type[Self],
-        settings_cls: type[BaseSettings],
-        init_settings: PydanticBaseSettingsSource,
-        env_settings: PydanticBaseSettingsSource,
-        dotenv_settings: PydanticBaseSettingsSource,
-        file_secret_settings: PydanticBaseSettingsSource,
-    ) -> tuple[PydanticBaseSettingsSource, ...]:
-        """Read the YAML file of `model_config`, then the keyword arguments on top of it."""
-        del env_settings, dotenv_settings, file_secret_settings
-        return init_settings, YamlConfigSettingsSource(settings_cls)
 
     @field_validator("tags")
     @classmethod

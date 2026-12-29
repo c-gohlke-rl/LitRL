@@ -10,7 +10,7 @@ from pydantic import ConfigDict, NonNegativeInt, PositiveFloat, PositiveInt, fie
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
 from litrl.env.typing import EnvType
-from litrl.schema.agent import OpponentSchema  # noqa: TCH001
+from litrl.schema.agent import OpponentSchema
 
 
 class NetworkType(Enum):
@@ -18,7 +18,7 @@ class NetworkType(Enum):
     CNN = "cnn"  # convolutions on stacked frames of pixels
 
 
-@pydantic_dataclass(frozen=True)
+@pydantic_dataclass(frozen=True, config=ConfigDict(extra="forbid"))
 class BufferSchema:
     batch_size: int
     max_size: int
@@ -49,7 +49,6 @@ class ModelConfigSchema(Generic[EnvType]):
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))
 class SacConfigSchema(ModelConfigSchema[EnvType]):
     target_entropy_scale: float
-    epsilon: float  # chance of a random action in place of the actor's
     gamma: float  # discount of future rewards
     tau: float  # share of the critic copied into its target after each training step
 

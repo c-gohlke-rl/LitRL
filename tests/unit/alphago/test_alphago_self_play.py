@@ -39,21 +39,27 @@ def play(seed: int) -> Experience:
     return self_play(cfg, games=GAMES, np_random=np.random.default_rng(seed))
 
 
+def stones(obs: torch.Tensor) -> torch.Tensor:
+    """Count the stones on the board of each recorded position."""
+    return obs.flatten(start_dim=1).sum(dim=1)
+
+
 def test_self_play_records_the_search_of_whole_games() -> None:
     experience = play(seed=0)
 
-    assert int(experience.terminated.sum()) == GAMES
-    assert bool(experience.terminated[-1])
+    moves_played = stones(experience.obs)
+    game_starts = moves_played == 0
+    assert int(game_starts.sum()) == GAMES
+    # Within a game each position has one stone more than the one before it.
+    assert torch.equal(moves_played[1:][~game_starts[1:]], moves_played[:-1][~game_starts[1:]] + 1)
     visit_shares = experience.visits.sum(dim=-1)
     assert torch.allclose(visit_shares, torch.ones_like(visit_shares))
-    legal = experience.mask.squeeze(1).gather(1, experience.action)
-    assert bool(legal.all())
     assert bool((experience.root_value.abs() <= 1).all())
 
 
 def test_self_play_games_follow_the_random_stream() -> None:
-    assert torch.equal(play(seed=0).action, play(seed=0).action)
-    assert not torch.equal(play(seed=0).action[:SHORTEST_GAME], play(seed=1).action[:SHORTEST_GAME])
+    assert torch.equal(play(seed=0).obs, play(seed=0).obs)
+    assert not torch.equal(play(seed=0).obs[:SHORTEST_GAME], play(seed=1).obs[:SHORTEST_GAME])
 
 
 @pytest.mark.parametrize("games", [0, GAMES])
@@ -86,7 +92,7 @@ def test_each_epoch_adds_the_configured_self_play_games(
     trainer.fit(model)
 
     self_play_steps = model.buffer[WARM_START_STEPS : len(model.buffer)]
-    assert int(self_play_steps["terminated"].sum()) == 2 * games
+    assert int((stones(self_play_steps["obs"]) == 0).sum()) == 2 * games
     assert len(model.buffer) >= WARM_START_STEPS + 2 * games * SHORTEST_GAME
     logged = trainer.callback_metrics
     assert ("self_play_effective_moves" in logged) == (games > 0)

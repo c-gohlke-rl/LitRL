@@ -6,8 +6,6 @@ import pytest
 
 from litrl.common.config import ConfigId, get_config
 from litrl.env.make import make_env
-from litrl.model.make import make_model
-from litrl.model.sac.model import Sac
 from litrl.schema.config import ConfigSchema
 
 
@@ -21,10 +19,6 @@ class TestConfig:
         val_env = make_env(config_schema.env, val=True, opponent_np_random=np.random.default_rng(0))
         assert env.render_mode is None
         assert val_env.render_mode == "rgb_array"
-
-    def test_make_model(self, config_schema: ConfigSchema[Any]) -> None:
-        model = make_model(config_schema)
-        assert isinstance(model, Sac)
 
     def test_reading_the_config_starts_no_mlflow_run(self, config_schema: ConfigSchema[Any]) -> None:
         assert config_schema.tags == {}

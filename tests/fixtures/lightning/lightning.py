@@ -32,11 +32,6 @@ def huggingface_callback(local_path: Path) -> HuggingfaceCallback:
 
 
 @pytest.fixture(scope="class")
-def boring_model() -> BoringValRewardLoggingActor:
-    return BoringValRewardLoggingActor()
-
-
-@pytest.fixture(scope="class")
 def post_training(
     local_path: Path,
     max_epochs: int = 2,
@@ -70,15 +65,6 @@ def mlflow_trainer(
         max_epochs=max_epochs,
         enable_progress_bar=False,
     )
-
-
-@pytest.fixture(scope="class")
-def mlflow_post_training_trainer(
-    mlflow_trainer: Trainer,
-) -> Trainer:
-    boring_model = BoringValRewardLoggingActor()
-    mlflow_trainer.fit(boring_model)
-    return mlflow_trainer
 
 
 @pytest.fixture()

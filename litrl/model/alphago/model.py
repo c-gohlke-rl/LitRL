@@ -117,11 +117,11 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                 games=self.cfg.self_play_games,
                 np_random=self.self_play_generator,
             )
-            self.buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]
+            self.buffer.extend(experience.to_tensordict())
             # The number of moves a search spreads its simulations over: 1 when all go to one move, k when k share them.
             effective_moves = Categorical(probs=experience.visits).entropy().exp().mean()
             self.log("self_play_effective_moves", effective_moves, batch_size=1)
-            self.log("self_play_game_length", len(experience) / self.cfg.self_play_games, batch_size=1)  # type: ignore[arg-type]
+            self.log("self_play_game_length", len(experience) / self.cfg.self_play_games, batch_size=1)
 
     def _self_play_mcts_config(self) -> MCTSConfig:
         """Return the search settings of the self-play games, with copies of the networks as they are now.
@@ -146,7 +146,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
 
     def training_step(self, tensordict: TensorDictBase, _: int) -> None:
         # The buffer stores plain tensordicts: torchrl can neither sample nor checkpoint tensorclass storage.
-        batch = Experience.from_tensordict(tensordict.exclude("index"))  # type: ignore[attr-defined]
+        batch = Experience.from_tensordict(tensordict.exclude("index"))
         actor_optimizer, critic_optimizer = cast(List[torch.optim.Optimizer], self.optimizers())
         predicted_distribution = self.actor(batch.obs.squeeze(1).float())
         target_distribution = batch.visits.squeeze(1)
@@ -182,7 +182,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                 )
             else:
                 experience = self._published_experience(self.cfg.dataset)
-            self.buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]
+            self.buffer.extend(experience.to_tensordict())
         return BufferLoader(self.buffer)
 
     @staticmethod

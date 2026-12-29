@@ -32,7 +32,7 @@ def _no_dataset_repo(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.usefixtures("_no_dataset_repo")
 def test_dataset_is_generated_without_a_dataset_repo() -> None:
     experience = gen_dataset(buffer_size=N_STEPS, simulations=SIMULATIONS, exploration_coef=1, seed=0)
-    assert len(experience.to_tensordict()) == N_STEPS  # type: ignore[attr-defined]
+    assert len(experience.to_tensordict()) == N_STEPS
 
 
 def test_generated_dataset_is_uploaded_without_a_file_in_the_working_directory(monkeypatch: pytest.MonkeyPatch) -> None:

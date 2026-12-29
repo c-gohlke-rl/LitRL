@@ -7,7 +7,6 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import git
 import imageio.v3 as iio
 import numpy as np
 import torch
@@ -92,7 +91,7 @@ class RunUploader:
             # The results files below are read from the repository, so it has to exist first.
             self.ensure_repo(repo_id)
             self.add_checkpoint(best_model_path)
-            self.add_readme()
+            self.add_readme(best_model_score)
             self.add_config()
             self.add_env_config()
             self.add_video(best_model_path)
@@ -243,11 +242,11 @@ class RunUploader:
             ),
         )
 
-    def add_readme(self) -> None:
+    def add_readme(self, best_model_score: float) -> None:
         hf_readme_path = f"{self.hf_model_run_dir}/README.md"
         temp_readme_path = self.staging_dir.joinpath("README.md")
 
-        self.write_readme_metadata(readme_path=temp_readme_path)
+        self.write_readme_metadata(readme_path=temp_readme_path, best_model_score=best_model_score)
         self.model_operations.append(
             CommitOperationAdd(
                 path_in_repo=hf_readme_path,
@@ -255,31 +254,25 @@ class RunUploader:
             ),
         )
 
-    def write_readme_metadata(self, readme_path: Path) -> None:
+    def write_readme_metadata(self, readme_path: Path, best_model_score: float) -> None:
+        env_identifier = self.run.env_cfg.id.value
         metadata: dict[str, str | list[str] | dict[str, Any]] = metadata_eval_result(
-            model_pretty_name="mock",
+            model_pretty_name=self.run.model_identifier,
             task_pretty_name="reinforcement-learning",
             task_id="reinforcement-learning",
             metrics_pretty_name="mean_reward",
             metrics_id="mean_reward",
-            metrics_value="mock +/- mock",
-            dataset_pretty_name="mock",
-            dataset_id="mock",
+            metrics_value=best_model_score,
+            # A reinforcement learning card names the env where another task names its dataset.
+            dataset_pretty_name=env_identifier,
+            dataset_id=env_identifier,
         )
         metadata["tags"] = [
             "reinforcement-learning",
-            "connect-four",
+            env_identifier,
             "pytorch",
             "custom-implementation",
             "generic",
         ]
-        litrl_info = {"version": __version__}
-        try:
-            repo = git.Repo(search_parent_directories=True)
-        except git.InvalidGitRepositoryError:
-            logger.info("Not running from a git checkout, the model card will only carry the litrl version")
-        else:
-            litrl_info["repo_url"] = repo.remotes.origin.url
-            litrl_info["commit_hash"] = repo.head.object.hexsha
-        metadata["run_info"] = {"litrl": litrl_info}
+        metadata["run_info"] = {"litrl": {"version": __version__}}
         metadata_save(local_path=readme_path, data=metadata)
