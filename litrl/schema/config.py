@@ -48,7 +48,8 @@ class ConfigSchema(BaseSettings, Generic[EnvType]):
     env: EnvSchema
     model: ModelSchema[EnvType]
     trainer: TrainerSchema
-    tags: Dict[str, str]  # noqa: UP006  # MLflow tags of the run, next to its model and env
+    # MLflow tags of the run, next to its model and env. MLflow stores text: a number becomes its text.
+    tags: Dict[str, Annotated[str, Field(coerce_numbers_to_str=True)]]  # noqa: UP006
     load_path: str | None
 
     @classmethod
