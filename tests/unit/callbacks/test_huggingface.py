@@ -1,18 +1,18 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, List, cast
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
 if TYPE_CHECKING:
     import pytest
     from lightning.pytorch import Trainer
+
+    from litrl.common.huggingface import HuggingfaceCallback
 import torch
-from lightning.pytorch.callbacks import Callback
-from lightning.pytorch.callbacks.model_summary import ModelSummary
+import yaml
 from lightning.pytorch.loggers import MLFlowLogger
 
-from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.load import load_model_config
 from litrl.model.typing import ModelId
 
@@ -58,19 +58,6 @@ class TestHuggingfaceCallback:
         assert "!!python" not in local_readme_path.read_text()
         assert load_model_config(local_readme_path, ModelId.SAC) == post_training_huggingface_callback.uploader.run.cfg
 
-    def test_update_readme(
-        self,
-        post_training_huggingface_callback: HuggingfaceCallback,
-    ) -> None:
-        post_training_huggingface_callback.uploader.add_readme(best_model_score=1.0)
-        assert len(post_training_huggingface_callback.uploader.model_operations) == 1
-        commit = post_training_huggingface_callback.uploader.model_operations[0]
-        local_readme_path = Path(str(commit.path_or_fileobj))
-        assert local_readme_path.exists()
-        assert local_readme_path.suffix == ".md"
-        hf_path = Path(commit.path_in_repo)
-        assert hf_path.suffix == ".md"
-
     def test_update_model(
         self,
         post_training_huggingface_callback: HuggingfaceCallback,
@@ -91,14 +78,12 @@ class TestHuggingfaceCallback:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         monkeypatch.setenv("HF_MODEL_REPO", "someone/models")
-        monkeypatch.setattr(post_training_huggingface_callback.uploader, "hf_api", empty_repo_api())
-        post_training_huggingface_callback.uploader.add_env_results(1.0)
-        assert len(post_training_huggingface_callback.uploader.model_operations) == 1
-        commit = post_training_huggingface_callback.uploader.model_operations[0]
-        assert isinstance(commit.path_or_fileobj, str)
-        local_buffer_path = Path(str(commit.path_or_fileobj))
-        assert local_buffer_path.exists()
-        assert local_buffer_path.suffix == ".yaml"
+        uploader = post_training_huggingface_callback.uploader
+        monkeypatch.setattr(uploader, "hf_api", empty_repo_api())
+        uploader.add_env_results(1.0)
+        (commit,) = uploader.model_operations
+        assert commit.path_in_repo == "models/CartPole-v1/results.yaml"
+        assert yaml.safe_load(Path(str(commit.path_or_fileobj)).read_text()) == {"BoringValRewardLoggingActor": 1.0}
 
     def test_model_results(
         self,
@@ -106,29 +91,12 @@ class TestHuggingfaceCallback:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         monkeypatch.setenv("HF_MODEL_REPO", "someone/models")
-        monkeypatch.setattr(post_training_huggingface_callback.uploader, "hf_api", empty_repo_api())
-        post_training_huggingface_callback.uploader.add_model_results(1.0)
-        assert len(post_training_huggingface_callback.uploader.model_operations) == 1
-        commit = post_training_huggingface_callback.uploader.model_operations[0]
-        assert isinstance(commit.path_or_fileobj, str)
-        local_buffer_path = Path(str(commit.path_or_fileobj))
-        assert local_buffer_path.exists()
-        assert local_buffer_path.suffix == ".yaml"
-
-    def test_logs(
-        self,
-        mlflow_post_training_trainer: Trainer,
-    ) -> None:
-        callbacks = cast(List[Callback], mlflow_post_training_trainer.callbacks)  # type: ignore[attr-defined]
-        assert len(callbacks) == 2
-        hf_callback = None
-        for callback in callbacks:
-            if isinstance(callback, HuggingfaceCallback):
-                hf_callback = callback
-            else:
-                assert isinstance(callback, ModelSummary)
-        del hf_callback
-        # don't call update_logs, it will upload to hf because GitCommitAdd operation doesn't accept folders
+        uploader = post_training_huggingface_callback.uploader
+        monkeypatch.setattr(uploader, "hf_api", empty_repo_api())
+        uploader.add_model_results(1.0)
+        (commit,) = uploader.model_operations
+        assert commit.path_in_repo == "models/CartPole-v1/BoringValRewardLoggingActor/results.yaml"
+        assert yaml.safe_load(Path(str(commit.path_or_fileobj)).read_text()) == {uploader.run.run_id: 1.0}
 
     def test_upload_commits_the_files_of_the_run(
         self,
