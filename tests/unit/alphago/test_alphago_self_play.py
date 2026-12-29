@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 
 import numpy as np
@@ -100,6 +101,9 @@ def test_each_epoch_adds_the_configured_self_play_games(
     if games > 0:
         assert 1 <= float(logged["self_play_effective_moves"]) <= columns
         assert float(logged["self_play_game_length"]) >= SHORTEST_GAME
+        # Untrained networks: the actor is about as wrong as a uniform guess, the critic within the value range.
+        assert float(logged["fresh_games_actor_loss"]) == pytest.approx(math.log(columns), abs=0.5)
+        assert 0 < float(logged["fresh_games_critic_loss"]) <= 1
     assert 1 <= float(logged["actor_effective_moves"]) <= columns + 1e-4
 
 
