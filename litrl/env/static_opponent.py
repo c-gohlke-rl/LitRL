@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 class StaticOpponentEnv(Env[ObsType, ActType]):
     """Play a two-player environment (e.g. Connect Four) as a single agent: `opponent` answers every move.
 
-    The seat of the agent is drawn at each reset.
+    The seat of the agent is drawn at each reset, unless the `agent_starts` reset option gives it.
     """
 
     env: MultiAgentEnv[Any, Any, str]
@@ -62,9 +62,10 @@ class StaticOpponentEnv(Env[ObsType, ActType]):
         self._play(self.opponent.get_action(self.env))
 
     def _reset(self, seed: int | None, options: dict[str, Any]) -> tuple[ObsType, dict[str, Any]]:
+        agent_starts = options.pop("agent_starts", None)
         self.env.reset(seed=seed, options=options)
         self.opponent.on_reset(self.env)
-        self._agent_started = bool(self.np_random.choice([True, False]))
+        self._agent_started = bool(self.np_random.choice([True, False])) if agent_starts is None else agent_starts
         if not self._agent_started:
             self._opponent_step()
         observation = self.env.observe(self.agent_seat)

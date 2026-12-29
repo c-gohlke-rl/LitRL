@@ -24,7 +24,7 @@ model:
     hidden_size: 64
     n_hidden_layers: 1 # hidden-to-hidden layers, as in SAC
     dataset: null # path of an MCTS dataset in the HF_DATASET_REPO repository; null generates one
-    val_episodes: 10 # games per validation for each (actor or critic, opponent) pair
+    val_episodes: 10 # games per validation for each (actor or critic, opponent) pair, half of them in each seat
     val_opponents:
     - agent: mcts
       simulations: 10

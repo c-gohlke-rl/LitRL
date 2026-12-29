@@ -97,7 +97,7 @@ def test_validation_plays_the_configured_games_per_pairing(monkeypatch: pytest.M
     assert -1 <= logged["val_reward"] <= 1
 
 
-def test_validation_plays_both_seats_in_the_same_order_every_epoch(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_validation_alternates_the_seats_in_every_pairing_and_epoch(monkeypatch: pytest.MonkeyPatch) -> None:
     model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=["model.cfg.val_episodes=6"]))
     assert isinstance(model, AlphaGo)
     monkeypatch.setattr(model, "log", lambda *args, **kwargs: None)
@@ -117,7 +117,8 @@ def test_validation_plays_both_seats_in_the_same_order_every_epoch(monkeypatch: 
     seats.clear()
     model.validation_step(None)
 
-    assert set(first_validation) == {True, False}
+    pairings = len(model.opponents) * 2
+    assert first_validation == [True, False, True, False, True, False] * pairings
     assert seats == first_validation
 
 
@@ -128,8 +129,8 @@ def test_validation_logs_the_win_rate_in_each_seat_and_the_mean_reward(monkeypat
     logged: dict[str, float] = {}
     monkeypatch.setattr(model, "log", lambda name, value, **_: logged.update({name: float(value)}))
     val_env: Any = model.val_env
-    # The agent wins the games it opens and loses the others.
-    monkeypatch.setattr(model, "_play_validation_game", lambda _: 1.0 if val_env.agent_seat == "player_0" else -1.0)
+    # The agent wins the games it opens and draws the others.
+    monkeypatch.setattr(model, "_play_validation_game", lambda _: 1.0 if val_env.agent_seat == "player_0" else 0.0)
 
     model.validation_step(None)
 
@@ -138,7 +139,8 @@ def test_validation_logs_the_win_rate_in_each_seat_and_the_mean_reward(monkeypat
         assert logged[pairing.format("winrate") + "_player_0"] == 1
         assert logged[pairing.format("winrate") + "_player_1"] == 0
     rewards = [logged[pairing.format("reward")] for pairing in pairings]
-    assert logged["val_reward"] == pytest.approx(sum(rewards) / len(rewards))
+    assert rewards == pytest.approx([0.5] * len(pairings))  # half the games are opened
+    assert logged["val_reward"] == pytest.approx(0.5)
 
 
 @pytest.mark.parametrize(

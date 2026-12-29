@@ -222,9 +222,9 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                 wins = {"player_0": 0, "player_1": 0}
                 for game in range(self.cfg.val_episodes):
                     self.val_env.reset(
-                        # Seeded once per pairing: the seats then vary between its games, in the same order every epoch.
-                        seed=self.cfg.seed if game == 0 else None,
+                        seed=self.cfg.seed if game == 0 else None,  # once per pairing: the same games every epoch
                         options={
+                            "agent_starts": game % 2 == 0,  # the seats take turns, so each gets half the games
                             "name_prefix": f"{agent_name}_{opponent_name}",
                             "epoch": self.current_epoch,
                             "record": game == 0,  # one video per pairing
@@ -242,7 +242,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                     batch_size=1,
                 )
                 for seat, played in games.items():
-                    if played > 0:  # the seats are drawn, so a few games can all land on one
+                    if played > 0:  # a single game per pairing leaves the second seat without one
                         winrate = torch.tensor(wins[seat] / played)
                         self.log(f"{agent_name}_winrate_{opponent_name}_{seat}", winrate, batch_size=1)
                 rewards[agent_name] += pairing_reward
