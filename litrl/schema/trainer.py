@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import List
-
 from pydantic import ConfigDict
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
@@ -16,4 +14,4 @@ class TrainerSchema:
     max_epochs: int
     num_sanity_val_steps: int
     logger: LoggerSchema
-    callbacks: List[CallbackSchema]  # noqa: UP006
+    callbacks: list[CallbackSchema]

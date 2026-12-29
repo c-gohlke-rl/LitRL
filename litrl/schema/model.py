@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Generic, List, Type, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
 if TYPE_CHECKING:
     from typing_extensions import Self
@@ -39,7 +39,7 @@ class ModelConfigSchema(Generic[EnvType]):
 
     @field_validator("lr")
     @classmethod
-    def validate_lr(cls: Type[Self], lr: float) -> float:  # noqa: UP006
+    def validate_lr(cls: type[Self], lr: float) -> float:
         if lr < 0:
             msg = f"'lr' can't be less than 0, got: {lr}"
             raise ValueError(msg)
@@ -79,11 +79,11 @@ class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
     self_play_exploration: PositiveFloat  # weight of the actor's probabilities under `puct`; not read under `ucb`
     self_play_prior_temperature: PositiveFloat  # divides the actor's logits under `puct`; not read under `ucb`
     # Validation plays every opponent in turn; metrics and videos carry the opponent's name.
-    val_opponents: List[OpponentSchema]  # noqa: UP006
+    val_opponents: list[OpponentSchema]
 
     @field_validator("network")
     @classmethod
-    def validate_network(cls: Type[Self], network: NetworkType) -> NetworkType:  # noqa: UP006
+    def validate_network(cls: type[Self], network: NetworkType) -> NetworkType:
         if network is not NetworkType.MLP:
             msg = f"AlphaGo only builds an MLP, got network: {network.value}"
             raise ValueError(msg)
@@ -92,9 +92,9 @@ class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
     @field_validator("val_opponents")
     @classmethod
     def validate_val_opponents(
-        cls: Type[Self],  # noqa: UP006
-        val_opponents: List[OpponentSchema],  # noqa: UP006
-    ) -> List[OpponentSchema]:  # noqa: UP006
+        cls: type[Self],
+        val_opponents: list[OpponentSchema],
+    ) -> list[OpponentSchema]:
         names = [opponent.name for opponent in val_opponents]
         if len(set(names)) != len(names):
             msg = f"'val_opponents' name the metrics and videos and must differ, got: {names}"
