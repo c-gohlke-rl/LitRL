@@ -84,7 +84,7 @@ test("the bot's move is requested when the page loads on the bot's turn", async 
   expect(botPlayCalls()[0][1]).toEqual({
     agent_type: "alphago",
     rollout_policy: "random",
-    simulations: 50,
+    simulations: 100,
   });
 });
 
