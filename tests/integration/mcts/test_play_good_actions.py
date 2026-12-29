@@ -47,3 +47,12 @@ class TestPlayGoodActions:
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         action = mcts.get_action()
         assert action == expected_action
+
+    @pytest.mark.parametrize("connect_four", ["board_block_column_5_p1"], indirect=True)
+    @pytest.mark.parametrize("seed", range(10))
+    def test_block_winning_play(self, connect_four: ConnectFour, seed: int) -> None:
+        mcts_config = MCTSConfig(
+            simulations=100, evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(seed)))
+        )
+        mcts = MCTS(env=connect_four, cfg=mcts_config)
+        assert mcts.get_action() == 5

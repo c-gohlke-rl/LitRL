@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from litrl.algo.mcts.backpropagate import backpropagate
 from litrl.algo.mcts.expansion import expand
-from litrl.algo.mcts.node import Root
+from litrl.algo.mcts.node import ChildNode, Root
 from litrl.algo.mcts.select import select_and_step
 
 if TYPE_CHECKING:
@@ -26,6 +26,10 @@ class MCTS:
         temp_env = self.root.env.copy()
         temp_env.render_mode = None
         node = select_and_step(temp_env, self.root)
+        _, leaf_reward, terminated, _, _ = temp_env.last()
+        won_by_last_move = terminated and leaf_reward < 0
+        if won_by_last_move and isinstance(node, ChildNode) and isinstance(node.parent, ChildNode):
+            node.parent.parent_edge.refuted = True
         expand(temp_env, node)
         reward = self.cfg.evaluation_strategy.evaluate(
             temp_env,
@@ -37,4 +41,5 @@ class MCTS:
         for _ in range(self.cfg.simulations):
             self.simulate()
 
-        return max(self.root.edges, key=lambda action: self.root.edges[action].visits)
+        edges = self.root.edges
+        return max(edges, key=lambda action: (not edges[action].refuted, edges[action].visits))
