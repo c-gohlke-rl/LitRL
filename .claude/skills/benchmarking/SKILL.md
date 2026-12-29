@@ -55,10 +55,10 @@ env -u HF_MODEL_REPO uv run python .claude/skills/benchmarking/time_split.py --c
 
 | Phase | What it covers | Share of the time |
 |-------|----------------|-------------------|
-| `training` | the gradient steps and the target network's update | at least 30%, ideally around 90% |
+| `training` | the gradient steps and the target network's update | at least 30%, look into it if below 80% |
 | `self_play` | collecting experience: AlphaGo's search games; in SAC and MASAC the policy's action, the env step and the opponent's move | at most 50% |
 | `validation` | the validation games | at most 10% |
-| `other` | startup, sampling batches, logging, checkpoints, videos | no limit; look into it above 10% |
+| `other` | startup, sampling batches, logging, checkpoints, videos | no limit, look into it if above 10% |
 | `warm_start` | filling the buffer before the first step | left out of the shares: it is paid once |
 
 - **Keep `trainer.limit_train_batches` at the value of the real run.** Validation and AlphaGo's self-play cost the same
