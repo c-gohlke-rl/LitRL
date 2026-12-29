@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     import numpy as np
 
     from litrl.env.connect_four import ConnectFour, ConnectFourAgentID
+    from litrl.model.alphago.actor import Actor
 
 from litrl import make_multiagent
 from litrl.algo.mcts.agent import MCTSAgent
@@ -33,12 +34,20 @@ def best_sac_agent() -> SacDeterministicAgent:
     return SacDeterministicAgent(model.actor)
 
 
+@cache
+def best_alphago_actor() -> Actor:
+    """Load the actor of the best published AlphaGo run once; it plays its most probable move, without a search."""
+    model = load(PettingZooId.CONNECT_FOUR, ModelId.ALPHAGO, best_run_id(PettingZooId.CONNECT_FOUR, ModelId.ALPHAGO))
+    actor: Actor = model.actor
+    return actor
+
+
 class AppState:
     """One visitor's game: its board, its opponent and the opponent's settings."""
 
     env: ConnectFour
     cpu_config: CpuConfig
-    agent: Agent[Any, int] | Agent[Any, np.int64] | None = None
+    agent: Agent[Any, int] | Agent[Any, np.int64] | Actor | None = None
 
     def __init__(self, np_random: np.random.Generator) -> None:
         self.np_random = np_random  # the bot's random rollouts and random moves draw from it
@@ -91,6 +100,8 @@ class AppState:
             self.agent = RandomMultiAgent(self.np_random)
         elif cpu_config.agent_type == AgentType.SAC:
             self.agent = best_sac_agent()
+        elif cpu_config.agent_type == AgentType.ALPHAGO:
+            self.agent = best_alphago_actor()
         else:
             msg = f"cpu_config.name: {cpu_config.agent_type}"
             raise NotImplementedError(msg)

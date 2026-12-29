@@ -12,6 +12,7 @@ from src import app_state
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.common.config import ConfigId, get_config
 from litrl.common.observation import process_obs
+from litrl.model.alphago.model import AlphaGo
 from litrl.model.make import make_model
 from litrl.model.sac.agents import SacDeterministicAgent
 from litrl.model.sac.masac import MaSac
@@ -106,6 +107,22 @@ class TestGames:
 
         assert played.status_code == 200
         assert played.json()["action"] == expected
+
+    def test_alphago_opponent_plays_the_published_actors_best_move(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR))
+        assert isinstance(model, AlphaGo)
+        monkeypatch.setattr(app_state, "best_alphago_actor", lambda: model.actor)
+
+        client.post("/connect_four/play", params={"action": 3}, headers=game("alice"))
+        obs = backend._games["alice"].env.observe("player_1")
+        logits = model.actor(process_obs(obs["observation"], torch.device("cpu"))).flatten()
+
+        played = client.post("/connect_four/bot_play", json={"agent_type": "alphago"}, headers=game("alice"))
+
+        assert played.status_code == 200
+        assert played.json()["action"] == int(logits.argmax())
 
     def test_game_cannot_be_restarted_or_played_while_the_bot_is_thinking(self, client: TestClient) -> None:
         played = client.post("/connect_four/play", params={"action": 3}, headers=game("alice"))

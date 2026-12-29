@@ -93,6 +93,7 @@ function Modal({ cpuConfig, setCpuConfig }: ModalProps) {
                 <IonSelectOption value="random">Random</IonSelectOption>
                 <IonSelectOption value="mcts">MCTS</IonSelectOption>
                 <IonSelectOption value="sac">SAC</IonSelectOption>
+                <IonSelectOption value="alphago">AlphaGo</IonSelectOption>
               </IonSelect>
             </IonItem>
             {cpuConfig.agentType === "mcts" ? MCTSConfig() : null}
