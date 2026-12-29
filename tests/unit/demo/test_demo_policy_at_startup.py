@@ -44,9 +44,9 @@ class TestPolicyAtStartup:
         monkeypatch.setattr(app_state, "best_run_id", lambda *_: "run")
         monkeypatch.setattr(app_module, "get_hf_client", lambda: None)
         app_module._games.clear()
-        app_state.best_sac_agent.cache_clear()
+        app_state.best_sac_actor.cache_clear()
         yield
-        app_state.best_sac_agent.cache_clear()  # do not leave the fake behind for other tests
+        app_state.best_sac_actor.cache_clear()  # do not leave the fake behind for other tests
 
     def test_policy_is_loaded_at_startup_and_not_again_by_the_first_sac_move(self, app: FastAPI) -> None:
         with TestClient(app) as client:

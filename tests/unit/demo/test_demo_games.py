@@ -13,7 +13,6 @@ from litrl.algo.mcts.agent import MCTSAgent
 from litrl.common.config import ConfigId, get_config
 from litrl.common.observation import process_obs
 from litrl.model.make import make_model
-from litrl.model.sac.agents import SacDeterministicAgent
 from litrl.model.sac.masac import MaSac
 
 if TYPE_CHECKING:
@@ -96,7 +95,7 @@ class TestGames:
     def test_sac_opponent_plays_the_published_policy(self, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
         model = make_model(get_config(ConfigId.MASAC_CONNECT_FOUR))
         assert isinstance(model, MaSac)
-        monkeypatch.setattr(app_state, "best_sac_agent", lambda: SacDeterministicAgent(model.actor))
+        monkeypatch.setattr(app_state, "best_sac_actor", lambda: model.actor)
 
         client.post("/connect_four/play", params={"action": 3}, headers=game("alice"))
         obs = backend._games["alice"].env.observe("player_1")

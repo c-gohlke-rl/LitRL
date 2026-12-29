@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     import numpy as np
 
     from litrl.env.connect_four import ConnectFour, ConnectFourAgentID
+    from litrl.model.sac.model import Actor
 
 from litrl import make_multiagent
 from litrl.algo.mcts.agent import MCTSAgent
@@ -27,10 +28,11 @@ DEFAULT_SIMULATIONS = 50
 
 
 @cache
-def best_sac_agent() -> SacDeterministicAgent:
+def best_sac_actor() -> Actor:
     """Load the best published Connect Four policy once; every game shares it, as it keeps no state between moves."""
     model = load(PettingZooId.CONNECT_FOUR, ModelId.MASAC, best_run_id(PettingZooId.CONNECT_FOUR, ModelId.MASAC))
-    return SacDeterministicAgent(model.actor)
+    actor: Actor = model.actor
+    return actor
 
 
 class AppState:
@@ -62,7 +64,7 @@ class AppState:
     def create_rollout(self, rollout_policy: RolloutPolicy | None) -> Agent[Any, Any]:
         if rollout_policy == RolloutPolicy.SAC:
             # Sampled moves: the search averages many rollouts of a position, and greedy ones are all the same game.
-            return SacStochasticAgent(best_sac_agent().actor, self.torch_random)
+            return SacStochasticAgent(best_sac_actor(), self.torch_random)
         return RandomMultiAgent(self.np_random)
 
     def can_reuse_mcts_computations(self, cpu_config: CpuConfig) -> bool:
@@ -91,7 +93,7 @@ class AppState:
         elif cpu_config.agent_type == AgentType.RANDOM:
             self.agent = RandomMultiAgent(self.np_random)
         elif cpu_config.agent_type == AgentType.SAC:
-            self.agent = best_sac_agent()
+            self.agent = SacDeterministicAgent(best_sac_actor())
         else:
             msg = f"cpu_config.name: {cpu_config.agent_type}"
             raise NotImplementedError(msg)

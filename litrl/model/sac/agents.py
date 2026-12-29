@@ -20,10 +20,6 @@ class SacMultiAgent(Agent[SacMultiAgentEnv, SacActionType], ABC):
         super().__init__()
         self._actor = actor
 
-    @property
-    def actor(self) -> Actor:
-        return self._actor
-
     def update(self, actor: Actor) -> None:
         self._actor = actor
 
