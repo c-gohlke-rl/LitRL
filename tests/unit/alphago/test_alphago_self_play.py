@@ -5,7 +5,13 @@ import pytest
 import torch
 from lightning import Trainer
 
+from litrl.algo.mcts.mcts import MCTS
+from litrl.algo.mcts.mcts_config import MCTSConfig
+from litrl.algo.mcts.selection import PuctSelection, UcbSelection
 from litrl.common.config import ConfigId, get_config
+from litrl.env.connect_four import ConnectFour
+from litrl.model.alphago.actor import Actor
+from litrl.model.alphago.agents import ActorPrior, AlphagoEvaluator
 from litrl.model.alphago.critic import Critic
 from litrl.model.alphago.experience import Experience
 from litrl.model.alphago.model import AlphaGo
@@ -13,6 +19,8 @@ from litrl.model.alphago.self_play import self_play
 from litrl.model.make import make_model
 
 OBS_SIZE = 84
+N_ACTIONS = 7
+FAVOURITE = 5
 GAMES = 3
 SIMULATIONS = 10
 WARM_START_STEPS = 8
@@ -21,8 +29,14 @@ SHORTEST_GAME = 7  # moves until the first player can have four in a row
 
 def play(seed: int) -> Experience:
     torch.manual_seed(0)
-    critic = Critic(obs_shape=OBS_SIZE, hidden_size=8)
-    return self_play(critic, games=GAMES, simulations=SIMULATIONS, np_random=np.random.default_rng(seed))
+    cfg = MCTSConfig(
+        simulations=SIMULATIONS,
+        evaluation_strategy=AlphagoEvaluator(Critic(obs_shape=OBS_SIZE, hidden_size=8)),
+        selection=PuctSelection(
+            ActorPrior(Actor(OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS), temperature=1), exploration_coef=1
+        ),
+    )
+    return self_play(cfg, games=GAMES, np_random=np.random.default_rng(seed))
 
 
 def test_self_play_records_the_search_of_whole_games() -> None:
@@ -81,3 +95,66 @@ def test_each_epoch_adds_the_configured_self_play_games(
         assert 1 <= float(logged["self_play_effective_moves"]) <= columns
         assert float(logged["self_play_game_length"]) >= SHORTEST_GAME
     assert 1 <= float(logged["actor_effective_moves"]) <= columns + 1e-4
+
+
+class FavouriteActor(Actor):
+    """Give almost all the probability to one column."""
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        logits = torch.zeros(len(x), N_ACTIONS)
+        logits[:, FAVOURITE] = 5
+        return logits
+
+
+class DrawCritic(Critic):
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return torch.zeros(len(x), 1)
+
+
+def test_actor_prior_is_a_distribution_over_the_legal_moves(connect_four: ConnectFour) -> None:
+    for _ in range(6):  # fill the favourite column
+        connect_four.step(FAVOURITE)
+
+    priors = ActorPrior(FavouriteActor(OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS), temperature=1).priors(
+        connect_four
+    )
+
+    assert list(priors) == [0, 1, 2, 3, 4, 6]
+    assert sum(priors.values()) == pytest.approx(1)
+
+
+def test_a_higher_temperature_evens_out_the_actor_prior(connect_four: ConnectFour) -> None:
+    actor = FavouriteActor(OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS)
+
+    sharp = ActorPrior(actor, temperature=1).priors(connect_four)
+    even = ActorPrior(actor, temperature=5).priors(connect_four)
+
+    # The favourite's logit is 5 above the others: e^5 times their probability, and e^1 times at a temperature of 5.
+    assert sharp[FAVOURITE] / sharp[0] == pytest.approx(np.exp(5), rel=1e-4)
+    assert even[FAVOURITE] / even[0] == pytest.approx(np.exp(1), rel=1e-4)
+
+
+def test_puct_search_spends_its_simulations_on_the_actors_move(connect_four: ConnectFour) -> None:
+    evaluator = AlphagoEvaluator(DrawCritic(obs_shape=OBS_SIZE, hidden_size=8))
+    prior = ActorPrior(FavouriteActor(OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS), temperature=1)
+    puct = MCTS(
+        connect_four,
+        MCTSConfig(SIMULATIONS, evaluator, selection=PuctSelection(prior, exploration_coef=1)),
+    )
+    ucb = MCTS(connect_four, MCTSConfig(SIMULATIONS, evaluator, selection=UcbSelection()))
+
+    assert puct.get_action() == FAVOURITE
+    assert puct.root.edges[FAVOURITE].visits > SIMULATIONS / 2
+    assert ucb.root.edges[FAVOURITE].visits <= SIMULATIONS / N_ACTIONS + 1
+
+
+@pytest.mark.parametrize(("rule", "selection"), [("ucb", UcbSelection), ("puct", PuctSelection)])
+def test_self_play_searches_with_the_configured_selection(rule: str, selection: type) -> None:
+    overrides = [f"model.cfg.self_play_selection={rule}", "model.cfg.self_play_simulations=7"]
+    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
+    assert isinstance(model, AlphaGo)
+
+    mcts_config = model._self_play_mcts_config()
+
+    assert isinstance(mcts_config.selection, selection)
+    assert mcts_config.simulations == 7
