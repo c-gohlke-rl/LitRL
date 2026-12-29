@@ -45,6 +45,16 @@ class ConfigSchema(BaseSettings, Generic[EnvType]):
         del env_settings, dotenv_settings, file_secret_settings
         return init_settings, YamlConfigSettingsSource(settings_cls)
 
+    @field_validator("tags")
+    @classmethod
+    def keep_run_tags(cls: type[Self], tags: Dict[str, str]) -> Dict[str, str]:  # noqa: UP006
+        """Refuse the tags that name the run's model and env: `load_path: latest` finds earlier runs by them."""
+        for tag in ("model", "env"):
+            if tag in tags:
+                msg = f"Tag '{tag}' is set from {tag}.id and cannot be given in 'tags'"
+                raise ValueError(msg)
+        return tags
+
     @field_validator("load_path")
     @classmethod
     def ensure_exists(cls: type[Self], load_path: str | None = None) -> str | None:
