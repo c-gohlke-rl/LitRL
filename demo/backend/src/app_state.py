@@ -119,10 +119,9 @@ class AppState:
         return self.observe()
 
     def reset(self) -> GridResponseType:
+        self.env.reset()
         if isinstance(self.agent, MCTSAgent):
-            self.agent.reset(self.env)
-        else:
-            self.env.reset()
+            self.agent.on_reset(self.env)
         return self.observe()
 
     def observe(self) -> GridResponseType:
