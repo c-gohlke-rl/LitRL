@@ -51,22 +51,26 @@ def upload_to_huggingface(experience: Experience) -> None:
     )
 
 
-def step_and_record(mcts_agent: MCTSAgent, env: ConnectFour, obs: Any, action: int, stats: Stats) -> Experience:
-    """Play `action` on the position of `obs` and return the step, with the `stats` of the search on that position."""
+def step_and_record(
+    mcts_agent: MCTSAgent,
+    env: ConnectFour,
+    obs: Any,
+    action: int,
+    stats: Stats,
+) -> tuple[Experience, bool]:
+    """Play `action` on the position of `obs`.
+
+    Return the position with the `stats` of the search on it, and whether the move ended the game.
+    """
     mcts_agent.step(env, action)
-    next_obs, reward, terminated, truncated, _ = env.last()
-    return Experience(
+    _, _, terminated, truncated, _ = env.last()
+    experience = Experience(
         obs=torch.tensor(obs["observation"]).flatten().unsqueeze(0),
-        mask=torch.tensor(obs["action_mask"]).unsqueeze(0),
-        action=torch.tensor(action).unsqueeze(0),
         visits=torch.tensor(stats.visit_distribution).unsqueeze(0),
         root_value=torch.tensor(stats.root_value).unsqueeze(0),
-        reward=torch.tensor(reward).unsqueeze(0),
-        terminated=torch.tensor(terminated).unsqueeze(0),
-        truncated=torch.tensor(truncated).unsqueeze(0),
-        next_obs=torch.tensor(next_obs["observation"]).flatten().unsqueeze(0),
         batch_size=(1,),
     )
+    return experience, terminated or truncated
 
 
 def gen_dataset(buffer_size: int, *, simulations: int, seed: int) -> Experience:
@@ -103,8 +107,8 @@ def gen_dataset(buffer_size: int, *, simulations: int, seed: int) -> Experience:
         if mcts_agent.mcts is None:
             raise ValueError
         stats = mcts_agent.mcts.root.get_stats(actions)
-        experience_list.append(step_and_record(mcts_agent, env, obs, action, stats))
-        done = bool(experience_list[-1].terminated.item() or experience_list[-1].truncated.item())
+        step_experience, done = step_and_record(mcts_agent, env, obs, action, stats)
+        experience_list.append(step_experience)
         obs = env.observe(env.agent_selection)
     experience: Experience = torch.stack(experience_list)  # type: ignore[assignment,arg-type]
     upload_to_huggingface(experience)
