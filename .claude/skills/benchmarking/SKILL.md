@@ -37,8 +37,9 @@ Do these in order. Each one has cost a run or a night when skipped.
 3. **Smoke-test the exact command.** Run it with `trainer.max_epochs=1 trainer.limit_train_batches=200` and a scratch
    `trainer.logger.save_dir`, and read the result: the run ends without error, logs its metrics, and writes a checkpoint.
    For SAC and MASAC also read `logits_std` over a few thousand steps: at 0 the policy is dead and the long run is pointless.
-4. **Start the new functionality first.** The variant under test runs before any baseline (see `CLAUDE.md`); compare it
-   with the baseline runs that exist.
+4. **Start the new functionality first.** The variant under test runs before any baseline (see `CLAUDE.md`). Until its
+   results are meaningful and the change is a candidate for merging, don't run a comparison: refer to previous runs,
+   a reference that costs no new experiment.
 5. **Time the first epoch, then give the ETA** as steps per hour and hours to the end of the budget.
 
 ## Run
@@ -54,8 +55,8 @@ uv run -m litrl --config=sac_cartpole load_path=null \
 - Any config value can be overridden: `model.cfg.lr=3e-4`, `trainer.limit_train_batches=1000`.
 - One epoch is `trainer.limit_train_batches` steps (default 5000). Validation and `val_reward` come once per epoch.
 - For a comparison, give every variant the same budget and the same set of seeds, and change only the value under test.
-- Queue the variants under test first. Rerun the baseline last, and only when a variant is a candidate for merging
-  (see `CLAUDE.md`); until then compare with the baseline runs that exist.
+- Queue the variants under test first. Rerun the baseline last, and only when the results are meaningful and a variant
+  is a candidate for merging (see `CLAUDE.md`); until then refer to previous runs, which cost no new experiment.
 - Runs are independent processes, so variants can be started in parallel as background commands: at most 5 at a time,
   the rest queued. Watch the load and the memory while they run and stop the newest runs when either gets too high (see `CLAUDE.md`).
   The progress bar floods a log file; pipe it through `tr '\r' '\n' | grep --line-buffered -v "it/s"`.
@@ -67,7 +68,7 @@ Report every 30 minutes without being asked, and at once when the run stops or r
 - **Get woken, don't poll.** Start a background command that sleeps in a loop and exits after 30 minutes or when the
   run's process is gone or the goal is reached, and start it again after each report. Check the process by its pid:
   a `pgrep` pattern also matches the shell that runs it.
-- **Each report gives:** the step and the share of the budget done; the last validations next to the baseline's at
+- **Each report gives:** the step and the share of the budget done; the last validations next to a previous run's at
   the same steps; the best value so far; the health metrics below; the load, the free memory and the power.
 - **Each report ends with a hypothesis:** is the run stable, on which evidence, and if not, what is the likely cause
   and what would address it. Say what the next report should show if the hypothesis holds.
