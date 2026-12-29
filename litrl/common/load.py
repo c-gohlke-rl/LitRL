@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 from huggingface_hub import HfApi
-from pydantic import TypeAdapter
 
 from litrl.common.hub_upload import (
     DEFAULT_MODEL_REPO,
@@ -21,20 +20,24 @@ from litrl.model.sac.masac import MaSac
 from litrl.model.sac.model import Sac
 from litrl.model.typing import ModelId
 from litrl.schema.env import EnvSchema
-from litrl.schema.model import AnyModelConfigSchema, ModelConfigSchema
+from litrl.schema.model import AlphaGoConfigSchema, ModelConfigSchema, MultiagentConfigSchema, SacConfigSchema
 
 if TYPE_CHECKING:
     from litrl.env.typing import GymId, PettingZooId
     from litrl.model.base_module import LitRLModule
 
 MODELS: dict[ModelId, type[LitRLModule[Any]]] = {ModelId.ALPHAGO: AlphaGo, ModelId.SAC: Sac, ModelId.MASAC: MaSac}
+SCHEMAS: dict[ModelId, type[ModelConfigSchema[Any]]] = {
+    ModelId.ALPHAGO: AlphaGoConfigSchema,
+    ModelId.SAC: SacConfigSchema,
+    ModelId.MASAC: MultiagentConfigSchema,
+}
 
 
-def load_model_config(path: Path) -> ModelConfigSchema[Any]:
-    """Read a `model_config.yaml` written by the Hugging Face callback."""
+def load_model_config(path: Path, model: ModelId) -> ModelConfigSchema[Any]:
+    """Read a `model_config.yaml` that the Hugging Face callback wrote for a run of `model`."""
     with path.open("r") as file:
-        fields = yaml.safe_load(file)
-    return TypeAdapter(AnyModelConfigSchema[Any]).validate_python(fields)
+        return SCHEMAS[model](**yaml.safe_load(file))
 
 
 def load_env_config(path: Path) -> EnvSchema:
@@ -71,7 +74,7 @@ def load(
     """Build a published model from its configs and load its checkpoint."""
     run_dir = hub_path(env.value, model.value, run_id)
     model_path = _download(f"{run_dir}/{RUN_CHECKPOINT}")
-    cfg = load_model_config(_download(f"{run_dir}/{RUN_MODEL_CONFIG}"))
+    cfg = load_model_config(_download(f"{run_dir}/{RUN_MODEL_CONFIG}"), model)
     env_cfg = load_env_config(_download(f"{run_dir}/{RUN_ENV_CONFIG}"))
     # The checkpoint comes from our own model repo and holds the pickled config next to the weights.
     return MODELS[model].load_from_checkpoint(model_path, cfg=cfg, env_cfg=env_cfg, weights_only=False)  # nosec B614

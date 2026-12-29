@@ -5,6 +5,8 @@ on:
       - "**"
       # The merge queue's branches are tested through the merge_group event.
       - "!gh-readonly-queue/**"
+      # A commit reaches main through the merge queue, whose merge_group run has checked it.
+      - "!main"
   merge_group:
 
 permissions:
@@ -25,7 +27,7 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
-          enable-cache: true
+          enable-cache: false
       - name: Install python dependencies
         run: |
           make install-test
@@ -49,7 +51,7 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
-          enable-cache: true
+          enable-cache: false
       - name: Install python dependencies
         # The notebook's own `!uv pip install --system litrl` is there for Colab. `--system` skips the
         # uv environment, so that cell cannot replace the checkout: the notebook is tested against this commit,

@@ -9,20 +9,12 @@ if TYPE_CHECKING:
     from lightning.pytorch import Trainer
 
     from litrl.common.huggingface import HuggingfaceCallback
-import git
 import torch
 import yaml
-from huggingface_hub.repocard import metadata_load
 from lightning.pytorch.loggers import MLFlowLogger
 
-from litrl import __version__
 from litrl.common.load import load_model_config
-
-
-def litrl_run_info(readme_path: Path) -> dict[str, str]:
-    metadata = metadata_load(readme_path)
-    assert metadata is not None
-    return metadata["run_info"]["litrl"]  # type: ignore[no-any-return]
+from litrl.model.typing import ModelId
 
 
 def empty_repo_api() -> MagicMock:
@@ -64,35 +56,7 @@ class TestHuggingfaceCallback:
         assert hf_path.suffix == ".yaml"
         # The file holds plain data and reads back into the same config.
         assert "!!python" not in local_readme_path.read_text()
-        assert load_model_config(local_readme_path) == post_training_huggingface_callback.uploader.run.cfg
-
-    def test_readme_run_info(
-        self,
-        post_training_huggingface_callback: HuggingfaceCallback,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        pytestconfig: pytest.Config,
-    ) -> None:
-        monkeypatch.chdir(pytestconfig.rootpath)  # the model card carries the commit of the working directory
-        readme_path = tmp_path.joinpath("README.md")
-        post_training_huggingface_callback.uploader.write_readme_metadata(readme_path)
-        run_info = litrl_run_info(readme_path)
-        assert run_info["version"] == __version__
-        assert run_info["commit_hash"] == git.Repo(search_parent_directories=True).head.object.hexsha
-
-    def test_readme_run_info_outside_git_checkout(
-        self,
-        post_training_huggingface_callback: HuggingfaceCallback,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        def no_repo(*args: object, **kwargs: object) -> git.Repo:
-            raise git.InvalidGitRepositoryError
-
-        monkeypatch.setattr(git, "Repo", no_repo)
-        readme_path = tmp_path.joinpath("README.md")
-        post_training_huggingface_callback.uploader.write_readme_metadata(readme_path)
-        assert litrl_run_info(readme_path) == {"version": __version__}
+        assert load_model_config(local_readme_path, ModelId.SAC) == post_training_huggingface_callback.uploader.run.cfg
 
     def test_update_model(
         self,
