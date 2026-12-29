@@ -31,6 +31,7 @@ jobs:
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         python-version: "3.13"
+        enable-cache: false
     - name: Bump the patch version on main
       id: bump
       # The workflows recognise the bump commit by the start of its message and skip it, this one included.
