@@ -10,16 +10,17 @@ if TYPE_CHECKING:
     import numpy as np
 
     from litrl.env.connect_four import ConnectFour, ConnectFourAgentID
-    from litrl.model.alphago.actor import Actor
 
 from litrl import make_multiagent
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.rollout import VanillaRollout
-from litrl.algo.mcts.selection import UcbSelection
+from litrl.algo.mcts.selection import PuctSelection, UcbSelection
 from litrl.common.agent import Agent, RandomMultiAgent
 from litrl.common.load import best_run_id, load
 from litrl.env.typing import PettingZooId
+from litrl.model.alphago.agents import ActorPrior, AlphagoEvaluator
+from litrl.model.alphago.model import AlphaGo
 from litrl.model.sac.agents import SacDeterministicAgent
 from litrl.model.typing import ModelId
 from src.typing import AgentType, CpuConfig, GridResponseType, Player, RolloutPolicy
@@ -35,11 +36,12 @@ def best_sac_agent() -> SacDeterministicAgent:
 
 
 @cache
-def best_alphago_actor() -> Actor:
-    """Load the actor of the best published AlphaGo run once; it plays its most probable move, without a search."""
+def best_alphago() -> AlphaGo:
+    """Load the best published AlphaGo run once; every game's search shares its networks."""
     model = load(PettingZooId.CONNECT_FOUR, ModelId.ALPHAGO, best_run_id(PettingZooId.CONNECT_FOUR, ModelId.ALPHAGO))
-    actor: Actor = model.actor
-    return actor
+    if not isinstance(model, AlphaGo):
+        raise TypeError(type(model))
+    return model
 
 
 class AppState:
@@ -47,7 +49,7 @@ class AppState:
 
     env: ConnectFour
     cpu_config: CpuConfig
-    agent: Agent[Any, int] | Agent[Any, np.int64] | Actor | None = None
+    agent: Agent[Any, int] | Agent[Any, np.int64] | None = None
 
     def __init__(self, np_random: np.random.Generator) -> None:
         self.np_random = np_random  # the bot's random rollouts and random moves draw from it
@@ -101,7 +103,19 @@ class AppState:
         elif cpu_config.agent_type == AgentType.SAC:
             self.agent = best_sac_agent()
         elif cpu_config.agent_type == AgentType.ALPHAGO:
-            self.agent = best_alphago_actor()
+            model = best_alphago()
+            # The search the model was trained with: the actor says which moves to try, the critic rates the positions.
+            selection = PuctSelection(
+                ActorPrior(model.actor, temperature=model.cfg.self_play_prior_temperature),
+                exploration_coef=model.cfg.self_play_exploration,
+            )
+            self.agent = MCTSAgent(
+                MCTSConfig(
+                    simulations=cpu_config.simulations or DEFAULT_SIMULATIONS,
+                    evaluation_strategy=AlphagoEvaluator(model.critic),
+                    selection=selection,
+                ),
+            )
         else:
             msg = f"cpu_config.name: {cpu_config.agent_type}"
             raise NotImplementedError(msg)

@@ -10,8 +10,12 @@ from src import app as backend
 from src import app_state
 
 from litrl.algo.mcts.agent import MCTSAgent
+from litrl.algo.mcts.mcts import MCTS
+from litrl.algo.mcts.mcts_config import MCTSConfig
+from litrl.algo.mcts.selection import PuctSelection
 from litrl.common.config import ConfigId, get_config
 from litrl.common.observation import process_obs
+from litrl.model.alphago.agents import ActorPrior, AlphagoEvaluator
 from litrl.model.alphago.model import AlphaGo
 from litrl.model.make import make_model
 from litrl.model.sac.agents import SacDeterministicAgent
@@ -108,21 +112,31 @@ class TestGames:
         assert played.status_code == 200
         assert played.json()["action"] == expected
 
-    def test_alphago_opponent_plays_the_published_actors_best_move(
+    def test_alphago_opponent_plays_the_search_guided_by_the_published_networks(
         self, client: TestClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR))
         assert isinstance(model, AlphaGo)
-        monkeypatch.setattr(app_state, "best_alphago_actor", lambda: model.actor)
+        monkeypatch.setattr(app_state, "best_alphago", lambda: model)
+        simulations = 20
+        search = MCTSConfig(
+            simulations,
+            AlphagoEvaluator(model.critic),
+            PuctSelection(
+                ActorPrior(model.actor, temperature=model.cfg.self_play_prior_temperature),
+                exploration_coef=model.cfg.self_play_exploration,
+            ),
+        )
 
         client.post("/connect_four/play", params={"action": 3}, headers=game("alice"))
-        obs = backend._games["alice"].env.observe("player_1")
-        logits = model.actor(process_obs(obs["observation"], torch.device("cpu"))).flatten()
+        expected = MCTS(backend._games["alice"].env.copy(), search).get_action()
 
-        played = client.post("/connect_four/bot_play", json={"agent_type": "alphago"}, headers=game("alice"))
+        played = client.post(
+            "/connect_four/bot_play", json={"agent_type": "alphago", "simulations": simulations}, headers=game("alice")
+        )
 
         assert played.status_code == 200
-        assert played.json()["action"] == int(logits.argmax())
+        assert played.json()["action"] == expected
 
     def test_game_cannot_be_restarted_or_played_while_the_bot_is_thinking(self, client: TestClient) -> None:
         played = client.post("/connect_four/play", params={"action": 3}, headers=game("alice"))
