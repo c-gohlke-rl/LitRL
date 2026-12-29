@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Dict, Generic, Literal, Union
+from typing import TYPE_CHECKING, Annotated, Generic, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.dataclasses import dataclass as pydantic_dataclass
@@ -48,12 +48,12 @@ class ConfigSchema(BaseModel, Generic[EnvType]):
     model: ModelSchema[EnvType]
     trainer: TrainerSchema
     # MLflow tags of the run, next to its model and env. MLflow stores text: a number becomes its text.
-    tags: Dict[str, Annotated[str, Field(coerce_numbers_to_str=True)]]  # noqa: UP006
+    tags: dict[str, Annotated[str, Field(coerce_numbers_to_str=True)]]
     load_path: str | None
 
     @field_validator("tags")
     @classmethod
-    def keep_run_tags(cls: type[Self], tags: Dict[str, str]) -> Dict[str, str]:  # noqa: UP006
+    def keep_run_tags(cls: type[Self], tags: dict[str, str]) -> dict[str, str]:
         """Refuse the tags that name the run's model and env: `load_path: latest` finds earlier runs by them."""
         for tag in ("model", "env"):
             if tag in tags:
