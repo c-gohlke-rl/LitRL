@@ -32,6 +32,6 @@ jobs:
           enable-cache: false
       - name: Install python dependencies
         run: |
-          make install-lint
+          make install-dev
       - name: Run ${{ matrix.tool }}
         run: uv run --no-sync python -m scripts.lint.${{ matrix.tool }} --pipeline
