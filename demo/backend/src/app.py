@@ -15,7 +15,7 @@ from loguru import logger
 
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.env.typing import GymId, PettingZooId
-from src.app_state import AppState, best_sac_actor
+from src.app_state import AppState, best_alphago, best_sac_actor
 from src.huggingface.huggingface_client import HuggingFaceClient
 from src.typing import BotResponseType, CpuConfig, GridResponseType, ObserveResponseType
 
@@ -158,18 +158,22 @@ def endpoint_video_environments(
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
-    """Build the Hub client and load the Connect Four policy before the first request.
+    """Build the Hub client and load the Connect Four models before the first request.
 
-    If either fails, the first request that needs it builds it.
+    If one fails, the first request that needs it builds it.
     """
     try:
         get_hf_client()
-    except Exception:  # noqa: BLE001 pylint: disable=broad-exception-caught  # the game needs no Hub client
+    except Exception:  # noqa: BLE001  # the game needs no Hub client
         logger.exception("Could not build the Hugging Face client at startup")
     try:
         best_sac_actor()
-    except Exception:  # noqa: BLE001 pylint: disable=broad-exception-caught  # the other opponents need no policy
+    except Exception:  # noqa: BLE001  # the other opponents need no policy
         logger.exception("Could not load the Connect Four policy at startup")
+    try:
+        best_alphago()
+    except Exception:  # noqa: BLE001 pylint: disable=broad-exception-caught  # the other opponents need no networks
+        logger.exception("Could not load the AlphaGo networks at startup")
     yield
 
 

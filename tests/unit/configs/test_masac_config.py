@@ -33,7 +33,7 @@ def test_sac_setting_is_rejected_for_alphago() -> None:
         get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=["model.cfg.tau=0.005"])
 
 
-@pytest.mark.parametrize("setting", ["gamma", "tau", "epsilon"])
+@pytest.mark.parametrize("setting", ["gamma", "tau"])
 def test_sac_setting_cannot_be_left_empty(setting: str) -> None:
     with pytest.raises(ValidationError):
         get_config(ConfigId.SAC_CARTPOLE, overrides=[f"model.cfg.{setting}=null"])

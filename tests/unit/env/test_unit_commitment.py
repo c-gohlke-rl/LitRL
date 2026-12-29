@@ -1,3 +1,7 @@
+import subprocess  # nosec B404  # a fresh interpreter is the only way to see what an import loads
+import sys
+
+import kaleido
 import numpy as np
 import numpy.typing as npt
 import pytest
@@ -79,6 +83,27 @@ def test_render_draws_the_played_hours(env: UnitCommitment) -> None:
     assert frame.shape == blank.shape == (600, 800, 3)
     assert frame.dtype == np.uint8
     assert not np.array_equal(frame, blank)
+
+
+def test_close_stops_the_browser_that_render_started(env: UnitCommitment) -> None:
+    env.render()
+    env.close()
+    with pytest.warns(RuntimeWarning, match="Server already closed"):
+        kaleido.stop_sync_server()
+    assert env.render().shape == (600, 800, 3)  # a closed env starts a browser again when it renders
+    env.close()
+
+
+def test_close_without_a_render_does_not_import_kaleido() -> None:
+    """Importing kaleido reads the command line of the running program."""
+    code = (
+        "import sys; from litrl.env.unit_commitment import UnitCommitment; "
+        "env = UnitCommitment(); env.reset(seed=0); env.close(); print('kaleido' in sys.modules)"
+    )
+    result = subprocess.run(  # nosec B603  # fixed command, no outside input
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert result.stdout.strip() == "False"
 
 
 def test_figure_plots_the_played_hours(env: UnitCommitment) -> None:

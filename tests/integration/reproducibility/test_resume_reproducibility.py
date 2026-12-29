@@ -19,7 +19,6 @@ SAC_OVERRIDES = [
     "model.cfg.buffer.batch_size=16",
     "model.cfg.buffer.max_size=1000",
     "model.cfg.val_episodes=2",
-    "model.cfg.epsilon=0.5",
 ]
 RUNS = [
     pytest.param(ConfigId.SAC_CARTPOLE, SAC_OVERRIDES, id="sac"),
@@ -95,7 +94,10 @@ def test_resumed_run_ends_with_the_weights_of_an_uninterrupted_run(
     assert resumed.state_dict().keys() == weights.keys()
     for name, value in resumed.state_dict().items():
         assert torch.equal(value, weights[name]), name
-    assert resumed.trainer.callback_metrics == uninterrupted.trainer.callback_metrics
+    # A trainer holds what it logged itself: the resumed one has an episode reward once an episode ends.
+    metrics = resumed.trainer.callback_metrics
+    assert Metric.VAL_REWARD.value in metrics
+    assert metrics == {name: uninterrupted.trainer.callback_metrics[name] for name in metrics}
     experience = uninterrupted.buffer[: len(uninterrupted.buffer)]
     resumed_experience = resumed.buffer[: len(resumed.buffer)]
     assert resumed_experience.keys() == experience.keys()

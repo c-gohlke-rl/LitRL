@@ -93,9 +93,9 @@ test("the bot's move is requested when the page loads on the bot's turn", async 
 
   await waitFor(() => expect(botPlayCalls()).toHaveLength(1));
   expect(botPlayCalls()[0][1]).toEqual({
-    agent_type: "mcts",
+    agent_type: "alphago",
     rollout_policy: "random",
-    simulations: 500,
+    simulations: 100,
   });
 });
 
@@ -107,6 +107,21 @@ test("the bot's move is not requested on the human's turn", async () => {
   await waitFor(() => expect(api.get).toHaveBeenCalled());
   await new Promise((r) => setTimeout(r, 50));
   expect(botPlayCalls()).toHaveLength(0);
+});
+
+test("a column is a button that plays it", async () => {
+  serverWaitsFor("human");
+  api.post.mockResolvedValue({ data: { grid: EMPTY_GRID, outcome: null, turn: "human" } });
+
+  render(<Game />);
+  await waitFor(() => expect(api.get).toHaveBeenCalled());
+  const columns = screen.getAllByRole("button", { name: /^Play column \d$/ });
+  expect(columns).toHaveLength(7);
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Play column 4" })));
+
+  await waitFor(() =>
+    expect(api.post).toHaveBeenCalledWith(expect.stringMatching(/\/connect_four\/play$/), "", { params: { action: 3 } })
+  );
 });
 
 test("a failed bot move can be retried", async () => {

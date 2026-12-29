@@ -26,11 +26,9 @@ class Node(Generic[EdgeType], ABC):
         self,
         parent_edge: EdgeType,
         depth: int,
-        exploration_coef: float = 1,
     ) -> None:
         self.parent_edge: EdgeType = parent_edge
         self.edges: dict[MctsActionType, Edge] = {}
-        self.exploration_coef = exploration_coef
         self.depth = depth
 
     def add_child(self, action: MctsActionType) -> None:

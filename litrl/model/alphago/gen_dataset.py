@@ -51,26 +51,32 @@ def upload_to_huggingface(experience: Experience) -> None:
     )
 
 
-def step_and_record(mcts_agent: MCTSAgent, env: ConnectFour, obs: Any, action: int, stats: Stats) -> Experience:
-    """Play `action` on the position of `obs` and return the step, with the `stats` of the search on that position."""
+def step_and_record(
+    mcts_agent: MCTSAgent,
+    env: ConnectFour,
+    obs: Any,
+    action: int,
+    stats: Stats,
+) -> tuple[Experience, bool]:
+    """Play `action` on the position of `obs`.
+
+    Return the position with the `stats` of the search on it, and whether the move ended the game.
+    """
     mcts_agent.step(env, action)
-    next_obs, reward, terminated, truncated, _ = env.last()
-    return Experience(  # type: ignore[call-arg]
+    _, _, terminated, truncated, _ = env.last()
+    experience = Experience(
         obs=torch.tensor(obs["observation"]).flatten().unsqueeze(0),
-        mask=torch.tensor(obs["action_mask"]).unsqueeze(0),
-        action=torch.tensor(action).unsqueeze(0),
         visits=torch.tensor(stats.visit_distribution).unsqueeze(0),
         root_value=torch.tensor(stats.root_value).unsqueeze(0),
-        reward=torch.tensor(reward).unsqueeze(0),
-        terminated=torch.tensor(terminated).unsqueeze(0),
-        truncated=torch.tensor(truncated).unsqueeze(0),
-        next_obs=torch.tensor(next_obs["observation"]).flatten().unsqueeze(0),
         batch_size=(1,),
-    )  # pylint: disable=no-member
+    )
+    return experience, terminated or truncated
 
 
-def gen_dataset(buffer_size: int, *, simulations: int, seed: int) -> Experience:
+def gen_dataset(buffer_size: int, *, simulations: int, exploration_coef: float, seed: int) -> Experience:
     """Play `buffer_size` random moves and record the statistics of an MCTS of `simulations` on each position.
+
+    `exploration_coef` weighs the visit counts against the mean outcomes in that search.
 
     `seed` fixes the dataset.
     """
@@ -78,7 +84,7 @@ def gen_dataset(buffer_size: int, *, simulations: int, seed: int) -> Experience:
         MCTSConfig(
             simulations=simulations,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(seed))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=exploration_coef),
         ),
     )
     random_agent = RandomMultiAgent[Any, Any, Any, Any](np.random.default_rng(seed + 1))
@@ -94,7 +100,8 @@ def gen_dataset(buffer_size: int, *, simulations: int, seed: int) -> Experience:
         if step % log_every == 0:
             logger.info(f"Generating the MCTS dataset: step {step} of {buffer_size}")
         if done:
-            mcts_agent.reset(env)
+            env.reset()
+            mcts_agent.on_reset(env)
             obs = env.observe(env.agent_selection)
         # compute
         mcts_agent.get_action(env)
@@ -103,8 +110,8 @@ def gen_dataset(buffer_size: int, *, simulations: int, seed: int) -> Experience:
         if mcts_agent.mcts is None:
             raise ValueError
         stats = mcts_agent.mcts.root.get_stats(actions)
-        experience_list.append(step_and_record(mcts_agent, env, obs, action, stats))
-        done = bool(experience_list[-1].terminated.item() or experience_list[-1].truncated.item())
+        step_experience, done = step_and_record(mcts_agent, env, obs, action, stats)
+        experience_list.append(step_experience)
         obs = env.observe(env.agent_selection)
     experience: Experience = torch.stack(experience_list)  # type: ignore[assignment,arg-type]
     upload_to_huggingface(experience)

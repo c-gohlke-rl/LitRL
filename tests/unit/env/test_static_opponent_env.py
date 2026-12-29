@@ -3,7 +3,8 @@ import pytest
 from gymnasium.spaces import Box, Discrete
 
 from litrl import make
-from litrl.common.agent import RandomMultiAgent
+from litrl.common.agent import Agent, RandomMultiAgent
+from litrl.env.connect_four import ConnectFour
 from litrl.env.typing import PettingZooId
 
 N_COLUMNS = 7
@@ -41,3 +42,19 @@ def test_an_opponent_set_after_construction_plays() -> None:
     obs, _ = env.reset(seed=0)
     next_obs, *_ = env.step(0)
     assert next_obs.sum() == obs.sum() + 2  # the agent's piece and the opponent's
+
+
+class FirstLegalColumn(Agent[ConnectFour, int]):
+    def get_action(self, env: ConnectFour) -> int:
+        return env.legal_actions()[0]
+
+
+def test_a_step_does_not_change_the_info_of_an_earlier_step() -> None:
+    env = make(PettingZooId.CONNECT_FOUR, opponent=FirstLegalColumn())
+    env.reset(seed=0)
+    *_, first_info = env.step(0)
+    assert first_info["action_mask"][0] == 1
+    for _ in range(2):  # the agent and the opponent fill the first column
+        *_, info = env.step(0)
+    assert info["action_mask"][0] == 0
+    assert first_info["action_mask"][0] == 1

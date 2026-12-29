@@ -4,6 +4,8 @@ import pytest
 import torch
 from pydantic import ValidationError
 
+from litrl.algo.mcts.agent import MCTSAgent
+from litrl.algo.mcts.selection import UcbSelection
 from litrl.common.config import ConfigId, get_config
 from litrl.env.env import Env
 from litrl.model.alphago.model import AlphaGo
@@ -41,6 +43,7 @@ def test_alphago_config_sets_the_validation_episodes() -> None:
     [
         "warm_start_steps",
         "dataset_simulations",
+        "dataset_exploration",
         "self_play_games",
         "self_play_simulations",
         "self_play_selection",
@@ -59,11 +62,15 @@ def test_validation_opponents_come_from_the_config() -> None:
     assert isinstance(model, AlphaGo)
     assert list(model.opponents) == ["mcts_10", "random"]
 
-    overrides = ["model.cfg.val_opponents=[{agent: mcts, simulations: 3}]"]
+    overrides = ["model.cfg.val_opponents=[{agent: mcts, simulations: 3, exploration: 2.5}]"]
     model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
     assert isinstance(model, AlphaGo)
     assert list(model.opponents) == ["mcts_3"]
-    assert str(model.opponents["mcts_3"]).startswith("MCTSAgent|simulations=3,")
+    opponent = model.opponents["mcts_3"]
+    assert str(opponent).startswith("MCTSAgent|simulations=3,")
+    assert isinstance(opponent, MCTSAgent)
+    assert isinstance(opponent._cfg.selection, UcbSelection)
+    assert opponent._cfg.selection.exploration_coef == 2.5
 
 
 def test_validation_plays_the_configured_games_per_pairing(monkeypatch: pytest.MonkeyPatch) -> None:

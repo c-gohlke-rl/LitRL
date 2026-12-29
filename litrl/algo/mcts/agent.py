@@ -58,11 +58,6 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
             # was not expanded, probably small simulation count.
             self._cfg.selection.expand(self.mcts.root.env, self.mcts.root)
 
-    def reset(self, env: MultiAgentMctsEnv) -> None:
-        """Reset the environment and start the new game with an empty tree."""
-        env.reset()
-        self.on_reset(env)
-
     def on_reset(self, env: MultiAgentMctsEnv) -> None:
         """Start the new game with an empty tree, so that every game is played at the same strength."""
         del env

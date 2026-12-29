@@ -36,7 +36,7 @@ def self_play(cfg: MCTSConfig, *, games: int, np_random: np.random.Generator) ->
                 raise ValueError
             stats = agent.mcts.root.get_stats(actions)
             action = int(np_random.choice(actions, p=stats.visit_distribution))
-            experience_list.append(step_and_record(agent, env, obs, action, stats))
-            done = bool(experience_list[-1].terminated.item() or experience_list[-1].truncated.item())
+            step_experience, done = step_and_record(agent, env, obs, action, stats)
+            experience_list.append(step_experience)
     experience: Experience = torch.stack(experience_list)  # type: ignore[assignment,arg-type]
     return experience
