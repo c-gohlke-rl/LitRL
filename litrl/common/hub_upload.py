@@ -26,8 +26,8 @@ if TYPE_CHECKING:
 
 DEFAULT_MODEL_REPO = "c-gohlke/LitRL"
 MODEL_REPO_TYPE = "model"
-# The model repository holds models/<env>/<model>/<run id>/<file of the run>,
-# with a results file in each env folder (model: best score) and in each model folder (run id: score).
+# The model repository holds models/<env>/<model>/v<hub version>/<run id>/<file of the run>,
+# with a results file (run id: score) in each version folder.
 MODELS_DIR = "models"
 RESULTS_FILE = "results.yaml"
 RUN_CHECKPOINT = "model.pt"
@@ -42,9 +42,9 @@ PUBLISHED_KEYS = ("state_dict", "pytorch-lightning_version")
 COMMIT_ATTEMPTS = 5
 
 
-def hub_path(*parts: str) -> str:
-    """Name a folder or a file of the model repository by its place under the models folder."""
-    return "/".join((MODELS_DIR, *parts))
+def version_dir(env: str, model: str, hub_version: int) -> str:
+    """Name the folder of the runs that one version of a model published on an env."""
+    return f"{MODELS_DIR}/{env}/{model}/v{hub_version}"
 
 
 @dataclass
@@ -55,6 +55,7 @@ class TrainingRun:
     env_cfg: EnvSchema
     run_id: str
     model_identifier: str
+    hub_version: int
     log_dir: Path
     mp4_dir: Path | None
 
@@ -68,10 +69,8 @@ class RunUploader:
         self.model_operations: list[CommitOperationAdd] = []
         self.hf_api = HfApi(token=os.environ.get("HUGGINGFACE_TOKEN"))
         self.staging_dir: Path  # where the files to commit are written, for the time of an upload
-        env_identifier = run.env_cfg.id.value
-        self.hf_env_dir = hub_path(env_identifier)
-        self.hf_model_dir = f"{self.hf_env_dir}/{run.model_identifier}"
-        self.hf_model_run_dir = f"{self.hf_model_dir}/{run.run_id}"
+        self.hf_version_dir = version_dir(run.env_cfg.id.value, run.model_identifier, run.hub_version)
+        self.hf_model_run_dir = f"{self.hf_version_dir}/{run.run_id}"
 
     def ensure_repo(self, repo_id: str) -> None:
         """Create the model repository if it does not exist yet."""
@@ -88,7 +87,7 @@ class RunUploader:
     def _upload(self, best_model_path: str, best_model_score: float) -> None:
         if self.upload_model:
             repo_id = os.environ["HF_MODEL_REPO"]
-            # The results files below are read from the repository, so it has to exist first.
+            # The results file below is read from the repository, so it has to exist first.
             self.ensure_repo(repo_id)
             self.add_checkpoint(best_model_path)
             self.add_readme(best_model_score)
@@ -100,13 +99,12 @@ class RunUploader:
             self.add_logs()
 
     def commit_with_results(self, repo_id: str, best_model_score: float) -> None:
-        """Commit the files of the run with the results files as they are on the Hub at the time of the commit."""
+        """Commit the files of the run with the results file as it is on the Hub at the time of the commit."""
         # Kept as the same objects over the attempts: the client uploads a large file once per operation.
         run_operations = list(self.model_operations)
         for attempt in range(1, COMMIT_ATTEMPTS + 1):
             self.model_operations = list(run_operations)
             parent_commit = self.hf_api.repo_info(repo_id, repo_type=MODEL_REPO_TYPE).sha
-            self.add_env_results(best_model_score)
             self.add_model_results(best_model_score)
             try:
                 self.hf_api.create_commit(
@@ -154,22 +152,9 @@ class RunUploader:
             CommitOperationAdd(path_in_repo=hf_results_path, path_or_fileobj=str(local_path)),
         )
 
-    def add_env_results(self, best_model_score: float) -> None:
-        """Record the score as this model's best on the env, unless a published run of the model did better."""
-        hf_env_results_path = f"{self.hf_env_dir}/{RESULTS_FILE}"
-        results = self._published_results(hf_env_results_path)
-        if results is None:
-            results = {}
-        best_published = results.get(self.run.model_identifier)
-        if best_published is not None and best_published > best_model_score:
-            logger.info(f"Trained model score {best_model_score} is less than best found {best_published}")
-            return
-        results[self.run.model_identifier] = best_model_score
-        self._add_results(results, hf_env_results_path, "env_results.yaml")
-
     def add_model_results(self, best_model_score: float) -> None:
-        """Add the score of this run to the scores of the model's published runs."""
-        hf_model_results_path = f"{self.hf_model_dir}/{RESULTS_FILE}"
+        """Add the score of this run to the scores of the runs that this version of the model published."""
+        hf_model_results_path = f"{self.hf_version_dir}/{RESULTS_FILE}"
         results = self._published_results(hf_model_results_path)
         if results is None:
             results = {}

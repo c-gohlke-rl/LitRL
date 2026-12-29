@@ -9,15 +9,18 @@ from loguru import logger
 from src import app as app_module
 from src.huggingface import get_files, huggingface_client
 
+from litrl.common import load
+from litrl.model.sac.model import Sac
+
 if TYPE_CHECKING:
     from pathlib import Path
 
     from fastapi.testclient import TestClient
 
 ENV_WITH_VIDEO = "CartPole-v1"
-ENV_OF_UNKNOWN_MODELS = "LunarLander-v3"
+ENV_WITHOUT_RUNS = "LunarLander-v3"
 ENV_WITHOUT_VIDEO = "BreakoutNoFrameskip-v4"
-ENVS = [ENV_OF_UNKNOWN_MODELS, ENV_WITHOUT_VIDEO, ENV_WITH_VIDEO]
+SAC_DIR = f"Sac/v{Sac.hub_version}"
 VIDEO = b"not really a video"
 
 
@@ -31,9 +34,9 @@ class FakeHfApi:
 
     def list_repo_files(self, repo_id: str, repo_type: str) -> list[str]:
         del repo_id, repo_type
-        return [f"models/{env}/results.yaml" for env in ENVS]
+        return [path.relative_to(self.folder).as_posix() for path in self.folder.rglob("*") if path.is_file()]
 
-    def hf_hub_download(self, repo_id: str, repo_type: str, filename: str) -> str:
+    def hf_hub_download(self, repo_id: str, filename: str, repo_type: str = "model") -> str:
         del repo_id, repo_type
         path = self.folder.joinpath(filename)
         if not path.exists():
@@ -51,13 +54,14 @@ def publish(folder: Path, filename: str, content: bytes) -> None:
 def warnings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Generator[list[str], None, None]:
     """Fake a Hub where only one of three environments has a video, and collect the warnings of the backend."""
     FakeHfApi.folder = tmp_path
-    publish(tmp_path, f"models/{ENV_WITH_VIDEO}/results.yaml", yaml.safe_dump({"Sac": 1.0}).encode())
-    publish(tmp_path, f"models/{ENV_WITH_VIDEO}/Sac/run/video.mp4", VIDEO)
-    publish(tmp_path, f"models/{ENV_OF_UNKNOWN_MODELS}/results.yaml", yaml.safe_dump({"Ppo": 1.0}).encode())
-    publish(tmp_path, f"models/{ENV_WITHOUT_VIDEO}/results.yaml", yaml.safe_dump({"Sac": 1.0}).encode())
+    results = yaml.safe_dump({"run": 1.0}).encode()
+    publish(tmp_path, f"models/{ENV_WITH_VIDEO}/{SAC_DIR}/results.yaml", results)
+    publish(tmp_path, f"models/{ENV_WITH_VIDEO}/{SAC_DIR}/run/video.mp4", VIDEO)
+    publish(tmp_path, f"models/{ENV_WITHOUT_VIDEO}/{SAC_DIR}/results.yaml", results)
+    publish(tmp_path, f"models/{ENV_WITHOUT_RUNS}/{SAC_DIR}/results.yaml", b"")
     monkeypatch.setattr(huggingface_client, "HfApi", FakeHfApi)
     monkeypatch.setattr(get_files, "HfApi", FakeHfApi)
-    monkeypatch.setattr(get_files, "best_run_id", lambda *_: "run")
+    monkeypatch.setattr(load, "HfApi", FakeHfApi)
     app_module.get_hf_client.cache_clear()
     messages: list[str] = []
     sink = logger.add(messages.append, level="WARNING", format="{message}")
@@ -80,7 +84,10 @@ def test_envs_without_a_video_are_not_listed(client: TestClient) -> None:
 
 @pytest.mark.parametrize(
     ("env", "reason"),
-    [(ENV_OF_UNKNOWN_MODELS, "none of its models"), (ENV_WITHOUT_VIDEO, "Sac/run has no video.mp4")],
+    [
+        (ENV_WITHOUT_RUNS, "none of its models has a run that this version can load"),
+        (ENV_WITHOUT_VIDEO, f"{SAC_DIR}/run has no video.mp4"),
+    ],
 )
 def test_env_without_a_video_is_not_found_and_is_warned_about(
     client: TestClient,
