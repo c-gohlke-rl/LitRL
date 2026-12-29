@@ -213,8 +213,8 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         del batch
         rewards: dict[str, list[float]] = {"actor": [], "critic": []}
         val_env = cast(StaticOpponentEnv[Any, Any], self.val_env)
-        due = [cfg for cfg in self.cfg.val_opponents if (self.current_epoch + 1) % cfg.every_n_epochs == 0]
-        for opponent_cfg in due:
+        epoch_opponents = [cfg for cfg in self.cfg.val_opponents if (self.current_epoch + 1) % cfg.every_n_epochs == 0]
+        for opponent_cfg in epoch_opponents:
             opponent_name = opponent_cfg.name
             val_env.opponent = self.opponents[opponent_name]
             # eval actor
@@ -247,7 +247,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                         seat_reward = torch.tensor(np.mean(seat_games))
                         self.log(f"{agent_name}_reward_{opponent_name}_{seat}", seat_reward, batch_size=1)
                 rewards[agent_name].append(pairing_reward)
-        if len(due) < len(self.cfg.val_opponents):
+        if len(epoch_opponents) < len(self.cfg.val_opponents):
             return  # a mean over some of the opponents does not compare with the mean over all
         for agent_name, pairing_rewards in rewards.items():
             self.log(
