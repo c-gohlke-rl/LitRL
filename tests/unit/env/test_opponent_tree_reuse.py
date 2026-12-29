@@ -51,7 +51,7 @@ def test_mcts_opponent_builds_one_tree_per_game(trees_built: list[MCTS]) -> None
         MCTSConfig(
             simulations=SIMULATIONS,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
     )
     env = make(env_id=PettingZooId.CONNECT_FOUR, opponent=opponent)
@@ -69,7 +69,7 @@ def test_followed_tree_keeps_the_search_below_the_played_moves() -> None:
         MCTSConfig(
             simulations=SIMULATIONS,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
     )
     env = make(env_id=PettingZooId.CONNECT_FOUR, opponent=opponent)

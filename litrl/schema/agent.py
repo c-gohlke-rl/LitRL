@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Literal, Union
 
-from pydantic import ConfigDict
+from pydantic import ConfigDict, PositiveFloat
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
 
@@ -25,6 +25,7 @@ class RandomOpponentSchema:
 class MCTSOpponentSchema:
     agent: Literal[OpponentAgent.MCTS]
     simulations: int
+    exploration: PositiveFloat  # weight of the visit counts against the mean outcomes in the search (UCB)
 
     @property
     def name(self) -> str:

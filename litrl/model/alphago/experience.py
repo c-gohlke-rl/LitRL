@@ -1,9 +1,8 @@
 import torch
-from tensordict import tensorclass
+from tensordict import TensorClass
 
 
-@tensorclass
-class Experience:
+class Experience(TensorClass):
     obs: torch.Tensor
     visits: torch.Tensor
     root_value: torch.Tensor

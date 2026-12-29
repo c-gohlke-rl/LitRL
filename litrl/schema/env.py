@@ -3,8 +3,8 @@ from __future__ import annotations
 from pydantic import ConfigDict
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
-from litrl.env.typing import GymId, PettingZooId  # noqa: TCH001
-from litrl.schema.agent import OpponentSchema  # noqa: TCH001
+from litrl.env.typing import GymId, PettingZooId
+from litrl.schema.agent import OpponentSchema
 
 
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))

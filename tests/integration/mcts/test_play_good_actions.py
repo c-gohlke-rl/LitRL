@@ -49,7 +49,7 @@ class TestPlayGoodActions:
         mcts_config = MCTSConfig(
             simulations=simulations,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         action = mcts.get_action()
@@ -70,7 +70,7 @@ class TestPlayGoodActions:
         mcts_config = MCTSConfig(
             simulations=simulations,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         action = mcts.get_action()
@@ -82,7 +82,7 @@ class TestPlayGoodActions:
         mcts_config = MCTSConfig(
             simulations=100,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(seed))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         assert mcts.get_action() == 5

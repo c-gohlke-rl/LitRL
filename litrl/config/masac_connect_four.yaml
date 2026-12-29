@@ -10,6 +10,7 @@ env:
   val_opponent:
     agent: mcts
     simulations: 500
+    exploration: 1.0 # weight of the visit counts against the mean outcomes in the search
 
 model:
   id: masac
@@ -21,7 +22,6 @@ model:
     warm_start_steps: 10000
     hidden_size: 64
     n_hidden_layers: 2
-    epsilon: 0
     tau: 0.005
     target_entropy_scale: 0.89 # entropy target as a fraction of the maximum, log(n_actions)
     val_episodes: 10 # episodes per validation

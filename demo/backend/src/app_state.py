@@ -26,6 +26,7 @@ from litrl.model.typing import ModelId
 from src.typing import AgentType, CpuConfig, GridResponseType, Player, RolloutPolicy
 
 DEFAULT_SIMULATIONS = 50
+EXPLORATION_COEF = 1.0  # weight of the visit counts against the mean outcomes in the bot's search
 
 
 @cache
@@ -78,7 +79,7 @@ class AppState:
         mcts_config = MCTSConfig(
             simulations=cpu_config.simulations or DEFAULT_SIMULATIONS,
             evaluation_strategy=VanillaRollout(rollout_agent=self.create_rollout(cpu_config.rollout_policy)),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=EXPLORATION_COEF),
         )
         logger.debug("new MCTSAgent")
         return MCTSAgent(cfg=mcts_config)
@@ -138,10 +139,9 @@ class AppState:
         return self.observe()
 
     def reset(self) -> GridResponseType:
+        self.env.reset()
         if isinstance(self.agent, MCTSAgent):
-            self.agent.reset(self.env)
-        else:
-            self.env.reset()
+            self.agent.on_reset(self.env)
         return self.observe()
 
     def observe(self) -> GridResponseType:
