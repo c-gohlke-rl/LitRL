@@ -122,25 +122,28 @@ def test_validation_alternates_the_seats_in_every_pairing_and_epoch(monkeypatch:
     assert seats == first_validation
 
 
-def test_validation_logs_the_win_rate_in_each_seat_and_the_mean_reward(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_validation_logs_the_reward_in_each_seat_and_the_mean_reward(monkeypatch: pytest.MonkeyPatch) -> None:
     overrides = ["model.cfg.val_episodes=6", "model.cfg.val_opponents=[{agent: random}, {agent: mcts, simulations: 3}]"]
     model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
     assert isinstance(model, AlphaGo)
     logged: dict[str, float] = {}
     monkeypatch.setattr(model, "log", lambda name, value, **_: logged.update({name: float(value)}))
     val_env: Any = model.val_env
-    # The agent wins the games it opens and draws the others.
-    monkeypatch.setattr(model, "_play_validation_game", lambda _: 1.0 if val_env.agent_seat == "player_0" else 0.0)
+    # The agent wins the games it opens; of the others it draws one and loses the rest.
+    replies = iter([0.0, -1.0, -1.0] * 4)
+    monkeypatch.setattr(
+        model, "_play_validation_game", lambda _: 1.0 if val_env.agent_seat == "player_0" else next(replies)
+    )
 
     model.validation_step(None)
 
     pairings = [f"{agent}_{{}}_{opponent}" for agent in ("actor", "critic") for opponent in ("random", "mcts_3")]
     for pairing in pairings:
-        assert logged[pairing.format("winrate") + "_player_0"] == 1
-        assert logged[pairing.format("winrate") + "_player_1"] == 0
+        assert logged[pairing.format("reward") + "_player_0"] == 1
+        assert logged[pairing.format("reward") + "_player_1"] == pytest.approx(-2 / 3)  # a draw counts as 0
     rewards = [logged[pairing.format("reward")] for pairing in pairings]
-    assert rewards == pytest.approx([0.5] * len(pairings))  # half the games are opened
-    assert logged["val_reward"] == pytest.approx(0.5)
+    assert rewards == pytest.approx([1 / 6] * len(pairings))  # the mean of both seats
+    assert logged["val_reward"] == pytest.approx(1 / 6)
 
 
 @pytest.mark.parametrize(

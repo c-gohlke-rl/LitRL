@@ -218,8 +218,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
             agents = {"actor": self.actor, "critic": self.critic}
             for agent_name, agent in agents.items():
                 pairing_reward = 0.0
-                games = {"player_0": 0, "player_1": 0}
-                wins = {"player_0": 0, "player_1": 0}
+                seat_rewards: dict[str, list[float]] = {"player_0": [], "player_1": []}
                 for game in range(self.cfg.val_episodes):
                     self.val_env.reset(
                         seed=self.cfg.seed if game == 0 else None,  # once per pairing: the same games every epoch
@@ -233,18 +232,17 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                     seat = val_env.agent_seat
                     reward = self._play_validation_game(agent)
                     pairing_reward += reward / self.cfg.val_episodes
-                    games[seat] += 1
-                    wins[seat] += reward > 0
+                    seat_rewards[seat].append(reward)
                 self.log(
                     f"{agent_name}_reward_{opponent_name}",
                     torch.tensor(pairing_reward),
                     prog_bar=False,
                     batch_size=1,
                 )
-                for seat, played in games.items():
-                    if played > 0:  # a single game per pairing leaves the second seat without one
-                        winrate = torch.tensor(wins[seat] / played)
-                        self.log(f"{agent_name}_winrate_{opponent_name}_{seat}", winrate, batch_size=1)
+                for seat, seat_games in seat_rewards.items():
+                    if seat_games:  # a single game per pairing leaves the second seat without one
+                        seat_reward = torch.tensor(np.mean(seat_games))
+                        self.log(f"{agent_name}_reward_{opponent_name}_{seat}", seat_reward, batch_size=1)
                 rewards[agent_name] += pairing_reward
         for agent_name, reward in rewards.items():
             self.log(
