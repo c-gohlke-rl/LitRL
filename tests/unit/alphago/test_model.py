@@ -38,7 +38,16 @@ def test_alphago_config_sets_the_validation_episodes() -> None:
 
 @pytest.mark.parametrize(
     "setting",
-    ["warm_start_steps", "dataset_simulations", "self_play_games", "self_play_simulations", "val_opponents"],
+    [
+        "warm_start_steps",
+        "dataset_simulations",
+        "self_play_games",
+        "self_play_simulations",
+        "self_play_selection",
+        "self_play_exploration",
+        "self_play_prior_temperature",
+        "val_opponents",
+    ],
 )
 def test_alphago_setting_cannot_be_left_empty(setting: str) -> None:
     with pytest.raises(ValidationError):

@@ -4,6 +4,7 @@ import pytest
 from litrl.algo.mcts.mcts import MCTS
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.rollout import VanillaRollout
+from litrl.algo.mcts.selection import UcbSelection
 from litrl.common.agent import RandomMultiAgent
 from litrl.env.connect_four import ConnectFour
 
@@ -23,7 +24,9 @@ class TestPlayGoodActions:
         expected_action: int,
     ) -> None:
         mcts_config = MCTSConfig(
-            simulations=simulations, evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
+            simulations=simulations,
+            evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
+            selection=UcbSelection(),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         action = mcts.get_action()
@@ -42,7 +45,9 @@ class TestPlayGoodActions:
         expected_action: int,
     ) -> None:
         mcts_config = MCTSConfig(
-            simulations=simulations, evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
+            simulations=simulations,
+            evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
+            selection=UcbSelection(),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         action = mcts.get_action()

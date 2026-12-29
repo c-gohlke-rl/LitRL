@@ -24,6 +24,7 @@ jobs:
     name: "Deploy model card to huggingface"
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: "ubuntu-latest"
+    timeout-minutes: 5
     env:
       HF_MODEL_REPO: c-gohlke/LitRL
     steps:
@@ -42,6 +43,7 @@ jobs:
     name: "Deploy demo to huggingface"
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: "ubuntu-latest"
+    timeout-minutes: 5
     env:
       HF_BACKEND_REPO: c-gohlke/LitRL-Inference
       HF_MODEL_REPO: c-gohlke/LitRL
