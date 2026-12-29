@@ -72,19 +72,6 @@ class TestHuggingfaceCallback:
         hf_path = Path(commit.path_in_repo)
         assert hf_path.suffix == ".pt"
 
-    def test_env_results(
-        self,
-        post_training_huggingface_callback: HuggingfaceCallback,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setenv("HF_MODEL_REPO", "someone/models")
-        uploader = post_training_huggingface_callback.uploader
-        monkeypatch.setattr(uploader, "hf_api", empty_repo_api())
-        uploader.add_env_results(1.0)
-        (commit,) = uploader.model_operations
-        assert commit.path_in_repo == "models/CartPole-v1/results.yaml"
-        assert yaml.safe_load(Path(str(commit.path_or_fileobj)).read_text()) == {"BoringValRewardLoggingActor": 1.0}
-
     def test_model_results(
         self,
         post_training_huggingface_callback: HuggingfaceCallback,
@@ -95,7 +82,7 @@ class TestHuggingfaceCallback:
         monkeypatch.setattr(uploader, "hf_api", empty_repo_api())
         uploader.add_model_results(1.0)
         (commit,) = uploader.model_operations
-        assert commit.path_in_repo == "models/CartPole-v1/BoringValRewardLoggingActor/results.yaml"
+        assert commit.path_in_repo == "models/CartPole-v1/BoringValRewardLoggingActor/v1/results.yaml"
         assert yaml.safe_load(Path(str(commit.path_or_fileobj)).read_text()) == {uploader.run.run_id: 1.0}
 
     def test_upload_commits_the_files_of_the_run(
@@ -112,10 +99,9 @@ class TestHuggingfaceCallback:
         uploader.upload(post_training_huggingface_callback.best_model_path, best_model_score=1.0)
 
         (model_commit,) = api.create_commit.call_args_list
-        run_dir = f"models/CartPole-v1/BoringValRewardLoggingActor/{uploader.run.run_id}"
+        run_dir = f"models/CartPole-v1/BoringValRewardLoggingActor/v1/{uploader.run.run_id}"
         assert {operation.path_in_repo for operation in model_commit.kwargs["operations"]} == {
-            "models/CartPole-v1/results.yaml",
-            "models/CartPole-v1/BoringValRewardLoggingActor/results.yaml",
+            "models/CartPole-v1/BoringValRewardLoggingActor/v1/results.yaml",
             f"{run_dir}/model.pt",
             f"{run_dir}/README.md",
             f"{run_dir}/model_config.yaml",

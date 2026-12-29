@@ -21,7 +21,11 @@ OVERRIDES = [
 RUNS = [
     pytest.param(ConfigId.SAC_CARTPOLE, OVERRIDES, id="sac"),
     pytest.param(ConfigId.MASAC_CONNECT_FOUR, [*OVERRIDES, "env.val_opponent.simulations=10"], id="masac"),
-    pytest.param(ConfigId.ALPHAGO_CONNECT_FOUR, OVERRIDES, id="alphago"),
+    pytest.param(
+        ConfigId.ALPHAGO_CONNECT_FOUR,
+        [*OVERRIDES, "model.cfg.val_opponents=[{agent: random, every_n_epochs: 1}]"],
+        id="alphago",
+    ),
 ]
 
 

@@ -1,4 +1,4 @@
-"""Remove a published run from the model repository, with its lines in the results files.
+"""Remove a published run of the current model version from the model repository, with its line in the results file.
 
 uv run python -m scripts.huggingface.delete_run --env CartPole-v1 --model Sac --run-id <run id>
 """
@@ -12,7 +12,8 @@ from pathlib import Path
 import yaml
 from huggingface_hub import CommitOperationAdd, CommitOperationDelete, HfApi
 
-from litrl.common.hub_upload import MODEL_REPO_TYPE, RESULTS_FILE, hub_path
+from litrl.common.hub_upload import MODEL_REPO_TYPE, RESULTS_FILE, version_dir
+from litrl.common.load import MODELS
 from litrl.model.typing import ModelId
 
 
@@ -31,9 +32,8 @@ def results_operation(path: str, results: dict[str, float]) -> CommitOperationAd
 
 
 def delete_run(api: HfApi, repo_id: str, env: str, model: ModelId, run_id: str) -> None:
-    """Delete the run's folder and make the results files rank the runs that remain, in one commit."""
-    env_results_path = hub_path(env, RESULTS_FILE)
-    model_dir = hub_path(env, model.value)
+    """Delete the run's folder and its line in the results file, in one commit."""
+    model_dir = version_dir(env, model.value, MODELS[model].hub_version)
     model_results_path = f"{model_dir}/{RESULTS_FILE}"
     run_dir = f"{model_dir}/{run_id}"
 
@@ -44,18 +44,8 @@ def delete_run(api: HfApi, repo_id: str, env: str, model: ModelId, run_id: str) 
         msg = f"{model_results_path} of {repo_id} does not list the run {run_id}"
         raise KeyError(msg)
     del model_results[run_id]
-    env_results = read_results(api, repo_id, env_results_path)
-    if env_results is None:
-        env_results = {}
-    if len(model_results) == 0:
-        del env_results[model.value]
-    else:
-        env_results[model.value] = max(model_results.values())
 
-    operations = [
-        results_operation(model_results_path, model_results),
-        results_operation(env_results_path, env_results),
-    ]
+    operations = [results_operation(model_results_path, model_results)]
     # A run can be listed in the results without a folder.
     if any(file.startswith(f"{run_dir}/") for file in api.list_repo_files(repo_id, repo_type=MODEL_REPO_TYPE)):
         operations.append(CommitOperationDelete(path_in_repo=f"{run_dir}/", is_folder=True))

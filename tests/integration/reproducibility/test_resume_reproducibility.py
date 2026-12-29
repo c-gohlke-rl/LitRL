@@ -33,6 +33,8 @@ RUNS = [
             "model.cfg.buffer.batch_size=4",
             "model.cfg.buffer.max_size=100",
             "model.cfg.val_episodes=2",
+            "model.cfg.val_opponents=[{agent: mcts, simulations: 10, exploration: 1.0, every_n_epochs: 1}, "
+            "{agent: random, every_n_epochs: 1}]",
         ],
         id="alphago",
     ),

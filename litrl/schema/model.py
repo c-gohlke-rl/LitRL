@@ -10,7 +10,7 @@ from pydantic import ConfigDict, NonNegativeInt, PositiveFloat, PositiveInt, fie
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
 from litrl.env.typing import EnvType
-from litrl.schema.agent import OpponentSchema
+from litrl.schema.agent import ValOpponentSchema
 
 
 class NetworkType(Enum):
@@ -79,10 +79,11 @@ class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
     # Weight of the search's exploration term: the actor's probabilities under `puct`, the visit counts under `ucb`.
     self_play_exploration: PositiveFloat
     self_play_prior_temperature: PositiveFloat  # divides the actor's logits under `puct`; not read under `ucb`
-    # Validation plays every opponent in turn; metrics and videos carry the opponent's name.
     # Self-play games per validation that are never trained on; the losses on them are logged. 0 for none.
     val_self_play_games: NonNegativeInt
-    val_opponents: list[OpponentSchema]
+    # Validation plays each opponent every `every_n_epochs` epochs; metrics and videos carry the opponent's name.
+    # `val_reward` is only logged, and a checkpoint only saved, in the epochs that play all of them.
+    val_opponents: list[ValOpponentSchema]
 
     @field_validator("network")
     @classmethod
@@ -96,8 +97,8 @@ class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
     @classmethod
     def validate_val_opponents(
         cls: type[Self],
-        val_opponents: list[OpponentSchema],
-    ) -> list[OpponentSchema]:
+        val_opponents: list[ValOpponentSchema],
+    ) -> list[ValOpponentSchema]:
         names = [opponent.name for opponent in val_opponents]
         if len(set(names)) != len(names):
             msg = f"'val_opponents' name the metrics and videos and must differ, got: {names}"

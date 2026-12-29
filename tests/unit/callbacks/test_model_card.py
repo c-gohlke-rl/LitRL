@@ -26,6 +26,7 @@ def cartpole_sac_uploader(tmp_path: Path) -> RunUploader:
         env_cfg=BoringValRewardLoggingActor.default_env_config,
         run_id="some-run",
         model_identifier="Sac",
+        hub_version=1,
         log_dir=tmp_path,
         mp4_dir=None,
     )
