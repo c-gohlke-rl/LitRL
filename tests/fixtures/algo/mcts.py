@@ -4,6 +4,7 @@ import pytest
 from litrl.algo.mcts.mcts import MCTS
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.rollout import VanillaRollout
+from litrl.algo.mcts.selection import UcbSelection
 from litrl.algo.mcts.typing import MultiAgentMctsEnv
 from litrl.common.agent import RandomMultiAgent
 
@@ -18,7 +19,9 @@ def simulations() -> int:
 @pytest.fixture()
 def mcts_config(simulations: int) -> MCTSConfig:
     return MCTSConfig(
-        simulations=simulations, evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
+        simulations=simulations,
+        evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
+        selection=UcbSelection(),
     )
 
 

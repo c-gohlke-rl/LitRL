@@ -17,6 +17,7 @@ from litrl import make_multiagent
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.rollout import VanillaRollout
+from litrl.algo.mcts.selection import UcbSelection
 from litrl.common.agent import Agent, RandomMultiAgent
 from litrl.common.load import best_run_id, load
 from litrl.env.typing import PettingZooId
@@ -82,6 +83,7 @@ class AppState:
                 mcts_config = MCTSConfig(
                     simulations=cpu_config.simulations or DEFAULT_SIMULATIONS,
                     evaluation_strategy=VanillaRollout(rollout_agent=self.create_rollout(cpu_config.rollout_policy)),
+                    selection=UcbSelection(),
                 )
                 self.agent = MCTSAgent(cfg=mcts_config)
                 logger.debug("set_agent: MCTSAgent")
