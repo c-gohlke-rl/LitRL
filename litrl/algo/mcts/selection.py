@@ -24,12 +24,15 @@ class Selection(ABC):
 class UcbSelection(Selection):
     """Try every move once, then follow the mean outcomes and the visit counts (UCB1)."""
 
+    def __init__(self, exploration_coef: float) -> None:
+        self.exploration_coef = exploration_coef
+
     def expand(self, env: MultiAgentMctsEnv, node: AnyNode) -> None:
         expand(env, node)
 
     def scores(self, node: AnyNode) -> dict[MctsActionType, float]:
         visits = node.visits
-        return {action: edge.ucb(node.exploration_coef, parent_visits=visits) for action, edge in node.edges.items()}
+        return {action: edge.ucb(self.exploration_coef, parent_visits=visits) for action, edge in node.edges.items()}
 
 
 class PriorStrategy(ABC):

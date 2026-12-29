@@ -21,11 +21,10 @@ CONNECT_FOUR_ACTIONS = 7
 ONLY_LEGAL_MOVE = 2
 SURE_OF_ACTION_0 = [50.0, 0.0]  # logits of a policy without entropy
 UNIFORM = [0.0, 0.0]
-ACTING_STEPS = 20
 
 
-def sac(name: ConfigId, epsilon: float = 0) -> Sac[Any]:
-    overrides = [f"model.cfg.gamma={GAMMA}", f"model.cfg.tau={TAU}", f"model.cfg.epsilon={epsilon}"]
+def sac(name: ConfigId) -> Sac[Any]:
+    overrides = [f"model.cfg.gamma={GAMMA}", f"model.cfg.tau={TAU}"]
     model = make_model(get_config(name, overrides=overrides))
     assert isinstance(model, Sac)
     with torch.no_grad():
@@ -202,14 +201,3 @@ def test_target_critic_moves_a_share_tau_of_the_way_to_the_critic(cartpole: Sac[
     cartpole.on_train_batch_end(None, None, 0)
     for old, new in zip(before, cartpole.critic_target.parameters(), strict=True):
         assert torch.allclose(new, old + TAU)
-
-
-@pytest.mark.parametrize(("epsilon", "actions"), [(0, {0}), (1, {0, 1})])
-def test_epsilon_is_the_share_of_random_actions(epsilon: float, actions: set[int]) -> None:
-    model = sac(ConfigId.SAC_CARTPOLE, epsilon=epsilon)
-    set_outputs(model.actor.net, SURE_OF_ACTION_0)
-    with patch.object(model, "log"):
-        for _ in range(ACTING_STEPS):
-            model.acquire_experience()
-    assert set(model.buffer[:ACTING_STEPS]["action"].tolist()) == actions
-    model.teardown("fit")

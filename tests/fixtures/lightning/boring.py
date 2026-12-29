@@ -9,26 +9,29 @@ from torchrl.data import LazyMemmapStorage, TensorDictReplayBuffer
 from litrl.env.typing import GymId
 from litrl.schema.callback import Metric
 from litrl.schema.env import EnvSchema
-from litrl.schema.model import BufferSchema, ModelConfigSchema, NetworkType
+from litrl.schema.model import BufferSchema, NetworkType, SacConfigSchema
 
 
 class BoringValRewardLoggingActor(BoringModel):
-    default_config = ModelConfigSchema[Any](
+    default_config = SacConfigSchema[Any](
         seed=123,
         lr=0.001,
         n_hidden_layers=2,
         hidden_size=32,
-        warm_start_steps=0,
+        warm_start_steps=1,
         buffer=BufferSchema(
             batch_size=2,
             max_size=2,
         ),
         network=NetworkType.MLP,
         val_episodes=1,
+        target_entropy_scale=0.5,
+        gamma=0.99,
+        tau=0.005,
     )
     default_env_config = EnvSchema(id=GymId.CARTPOLE, opponent=None, val_opponent=None)
 
-    def __init__(self, cfg: ModelConfigSchema[Any] = default_config) -> None:
+    def __init__(self, cfg: SacConfigSchema[Any] = default_config) -> None:
         super().__init__()
         self.cfg = cfg
         self.env_cfg = self.default_env_config

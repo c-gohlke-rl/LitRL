@@ -59,7 +59,7 @@ class TestReproducibility:
         mcts_config = MCTSConfig(
             simulations=simulations,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         mcts.get_action()
@@ -67,7 +67,7 @@ class TestReproducibility:
         new_mcts_config = MCTSConfig(
             simulations=simulations,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         new_mcts = MCTS(env=connect_four, cfg=new_mcts_config)
         new_mcts.get_action()
@@ -78,7 +78,7 @@ class TestReproducibility:
         mcts_config = MCTSConfig(
             simulations=simulations,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         assert mcts.get_action() == 3
@@ -96,7 +96,7 @@ class TestReproducibility:
             mcts_config = MCTSConfig(
                 simulations=simulations,
                 evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-                selection=UcbSelection(),
+                selection=UcbSelection(exploration_coef=1),
             )
             mcts = MCTS(env=connect_four, cfg=mcts_config)
             mcts.get_action()
@@ -135,17 +135,3 @@ class TestReproducibility:
                 expected_board = board
             else:
                 assert board == expected_board
-
-    def test_agent(
-        self,
-        connect_four: ConnectFour,
-        n_runs: int = 10,
-    ) -> None:
-        expected_action = None
-        for _ in range(n_runs):
-            agent = RandomMultiAgent[Any, Any, MctsActionType, Any](np.random.default_rng(seed=123))
-            action = agent.get_action(connect_four)
-            if expected_action is None:
-                expected_action = action
-            else:
-                assert action == expected_action

@@ -68,6 +68,19 @@ def board_block_fork_23_p1() -> Board:
 
 
 @pytest.fixture()
+def board_block_column_5_p1() -> Board:
+    """Player 1 must place at column 5, or player 0 wins there."""
+    return [
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 1, 0],
+        [0, 0, 0, 1, 0, 1, 0],
+        [0, 0, 1, 2, 0, 1, 0],
+        [2, 1, 2, 1, 0, 2, 0],
+        [2, 2, 1, 1, 2, 2, 0],
+    ]
+
+
+@pytest.fixture()
 def full_board0_p0() -> Board:
     return [
         [2, 0, 0, 0, 0, 0, 0],
