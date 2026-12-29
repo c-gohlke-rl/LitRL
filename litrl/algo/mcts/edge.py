@@ -36,6 +36,8 @@ class Edge:
 
         An edge without visits counts as a draw. The prior weighs less with each visit of the edge.
         """
+        if self.refuted:
+            return float("-inf")
         outcome = self.reward_sum / self.visits if self.visits > 0 else 0.0
         exploration = self.prior * sqrt(parent_visits + 1) / (1 + self.visits)
         return outcome_to_value(outcome) + exploration_coef * exploration
