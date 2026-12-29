@@ -11,6 +11,7 @@ from litrl.algo.mcts.agent import MCTSAgent
 from litrl.algo.mcts.mcts import MCTS
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.rollout import VanillaRollout
+from litrl.algo.mcts.selection import UcbSelection
 from litrl.common.agent import RandomMultiAgent
 from litrl.env.typing import PettingZooId
 
@@ -48,7 +49,9 @@ def play_game(env: Any, rng: np.random.Generator) -> int:
 def test_mcts_opponent_builds_one_tree_per_game(trees_built: list[MCTS]) -> None:
     opponent = MCTSAgent(
         MCTSConfig(
-            simulations=SIMULATIONS, evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
+            simulations=SIMULATIONS,
+            evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
+            selection=UcbSelection(),
         )
     )
     env = make(env_id=PettingZooId.CONNECT_FOUR, opponent=opponent)
@@ -64,7 +67,9 @@ def test_mcts_opponent_builds_one_tree_per_game(trees_built: list[MCTS]) -> None
 def test_followed_tree_keeps_the_search_below_the_played_moves() -> None:
     opponent = MCTSAgent(
         MCTSConfig(
-            simulations=SIMULATIONS, evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
+            simulations=SIMULATIONS,
+            evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
+            selection=UcbSelection(),
         )
     )
     env = make(env_id=PettingZooId.CONNECT_FOUR, opponent=opponent)

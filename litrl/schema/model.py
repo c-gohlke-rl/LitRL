@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, Generic, List, Type, TypeVar
 if TYPE_CHECKING:
     from typing_extensions import Self
 
-from pydantic import ConfigDict, NonNegativeInt, PositiveInt, field_validator
+from pydantic import ConfigDict, NonNegativeInt, PositiveFloat, PositiveInt, field_validator
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
 from litrl.env.typing import EnvType
@@ -61,6 +61,11 @@ class MultiagentConfigSchema(SacConfigSchema[EnvType]):
     update_opponent_score: float
 
 
+class SelectionRule(Enum):
+    UCB = "ucb"  # tries every move once, then follows the outcomes and the visit counts
+    PUCT = "puct"  # follows the outcomes and the actor's probability of each move
+
+
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))
 class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
     # Path of an MCTS dataset in the HF_DATASET_REPO repository to train on; None generates a dataset.
@@ -70,6 +75,9 @@ class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
     # Games per epoch that an MCTS on the critic plays against itself and adds to the dataset; 0 for none.
     self_play_games: NonNegativeInt
     self_play_simulations: PositiveInt  # MCTS simulations per move of those games
+    self_play_selection: SelectionRule  # how the search of those games picks the moves it explores
+    self_play_exploration: PositiveFloat  # weight of the actor's probabilities under `puct`; not read under `ucb`
+    self_play_prior_temperature: PositiveFloat  # divides the actor's logits under `puct`; not read under `ucb`
     # Validation plays every opponent in turn; metrics and videos carry the opponent's name.
     val_opponents: List[OpponentSchema]  # noqa: UP006
 

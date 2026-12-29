@@ -13,6 +13,7 @@ from loguru import logger
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.rollout import VanillaRollout
+from litrl.algo.mcts.selection import UcbSelection
 from litrl.common.agent import RandomMultiAgent
 from litrl.env.make import make_multiagent
 from litrl.model.alphago.experience import Experience
@@ -77,6 +78,7 @@ def gen_dataset(buffer_size: int, *, simulations: int, seed: int) -> Experience:
         MCTSConfig(
             simulations=simulations,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(seed))),
+            selection=UcbSelection(),
         ),
     )
     random_agent = RandomMultiAgent[Any, Any, Any, Any](np.random.default_rng(seed + 1))
