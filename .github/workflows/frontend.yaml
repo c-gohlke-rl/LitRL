@@ -3,15 +3,17 @@ on:
   push:
     branches:
       - "**"
-    paths:
-      - "demo/frontend/**"
-      - ".github/workflows/frontend.yaml"
+      # The merge queue's branches are tested through the merge_group event.
+      - "!gh-readonly-queue/**"
+  merge_group:
 
 permissions:
   contents: read
 
 jobs:
   test:
+    # The release workflow pushes this commit itself; it needs no checks.
+    if: "!startsWith(github.event.head_commit.message, 'Bump version to ')"
     name: "Test the demo frontend"
     runs-on: "ubuntu-latest"
     timeout-minutes: 5
