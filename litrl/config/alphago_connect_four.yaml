@@ -19,7 +19,6 @@ model:
     dataset_exploration: 1.0 # weight of the visit counts against the mean outcomes in that search
     self_play_games: 50 # games per epoch of an MCTS on the critic against itself, added to the dataset; 0 for none
     self_play_simulations: 50 # MCTS simulations per move of those games
-    held_out_games: 10 # games per epoch of the same search that are never trained on, to log the losses on them; 0 for none
     self_play_selection: puct # the search follows the actor's probabilities; ucb searches without the actor
     self_play_exploration: 1.0 # weight of the actor's probabilities in the search; of the visit counts under ucb
     self_play_prior_temperature: 4.0 # divides the actor's logits: above 1 the search also tries moves the actor rates low
@@ -27,6 +26,7 @@ model:
     n_hidden_layers: 1 # hidden-to-hidden layers, as in SAC
     dataset: null # path of an MCTS dataset in the HF_DATASET_REPO repository; null generates one
     val_episodes: 25 # games per validation for each (actor or critic, opponent) pair, half of them in each seat
+    val_self_play_games: 10 # self-play games per validation that are never trained on, to log the losses on them; 0 for none
     val_opponents:
     - agent: mcts
       simulations: 10
