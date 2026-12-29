@@ -371,8 +371,10 @@ const Game = () => {
         <IonImg src={WHITE_BOARD} className="board white-board" />
         <IonImg src={BLACK_BOARD} className="board black-board" />
         {Array.from({ length: 7 }).map((_, index) => (
-          <svg
+          <button
             key={index}
+            type="button"
+            aria-label={`Play column ${index + 1}`}
             className={`column`}
             style={{
               left: leftOffset + index * rowOffset + "%",
@@ -380,6 +382,8 @@ const Game = () => {
             }}
             onMouseLeave={() => setHover(null)}
             onMouseOver={() => turn === Player.Human && setHover(index)}
+            onFocus={() => setHover(index)}
+            onBlur={() => setHover(null)}
             onClick={() => {
               if (turn !== Player.Human || playRequested.current) {
                 return;
@@ -389,7 +393,7 @@ const Game = () => {
                 playRequested.current = false;
               });
             }}
-          ></svg>
+          ></button>
         ))}
         {turn === Player.Human && hoverMark(human_player, hover)}
         <>{setDisks(grid)}</>

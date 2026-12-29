@@ -3,4 +3,12 @@
   height: 100%;
   top: 0;
   z-index: 1; /* so the column is clickable */
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.column:focus-visible {
+  outline: 3px solid var(--ion-color-primary);
+  outline-offset: -3px;
 }

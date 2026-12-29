@@ -228,3 +228,18 @@ test("the bot's progress is no longer read when the page is left", async () => {
   await advance(1000);
   expect(api.get.mock.calls.length).toBe(requests);
 });
+
+test("a column is a button that plays it", async () => {
+  serverWaitsFor("human");
+  api.post.mockResolvedValue({ data: { grid: EMPTY_GRID, outcome: null, turn: "human" } });
+
+  render(<Game />);
+  await waitFor(() => expect(api.get).toHaveBeenCalled());
+  const columns = screen.getAllByRole("button", { name: /^Play column \d$/ });
+  expect(columns).toHaveLength(7);
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Play column 4" })));
+
+  await waitFor(() =>
+    expect(api.post).toHaveBeenCalledWith(expect.stringMatching(/\/connect_four\/play$/), "", { params: { action: 3 } })
+  );
+});
