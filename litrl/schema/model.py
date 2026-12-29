@@ -75,13 +75,13 @@ class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
     # Games per epoch that an MCTS on the critic plays against itself and adds to the dataset; 0 for none.
     self_play_games: NonNegativeInt
     self_play_simulations: PositiveInt  # MCTS simulations per move of those games
-    # Games per epoch of the same search that are never trained on; the losses on them are logged. 0 for none.
-    held_out_games: NonNegativeInt
     self_play_selection: SelectionRule  # how the search of those games picks the moves it explores
     # Weight of the search's exploration term: the actor's probabilities under `puct`, the visit counts under `ucb`.
     self_play_exploration: PositiveFloat
     self_play_prior_temperature: PositiveFloat  # divides the actor's logits under `puct`; not read under `ucb`
     # Validation plays every opponent in turn; metrics and videos carry the opponent's name.
+    # Self-play games per validation that are never trained on; the losses on them are logged. 0 for none.
+    val_self_play_games: NonNegativeInt
     val_opponents: list[OpponentSchema]
 
     @field_validator("network")

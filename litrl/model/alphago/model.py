@@ -122,27 +122,6 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
             effective_moves = Categorical(probs=experience.visits).entropy().exp().mean()
             self.log("self_play_effective_moves", effective_moves, batch_size=1)
             self.log("self_play_game_length", len(experience) / self.cfg.self_play_games, batch_size=1)
-        if self.cfg.held_out_games > 0:
-            held_out = self_play(
-                self._self_play_mcts_config(),
-                games=self.cfg.held_out_games,
-                np_random=self.self_play_generator,
-            )
-            self._log_held_out_loss(held_out)
-
-    @torch.no_grad()
-    def _log_held_out_loss(self, experience: Experience) -> None:
-        """Log the losses on games that are never trained on.
-
-        Next to `actor_loss` and `critic_loss` of the training batches, they tell memorising the buffer from learning
-        the game: the training losses fall in both cases, these only in the second.
-        """
-        experience = experience.to(self.device)
-        obs = experience.obs.squeeze(1).float()
-        actor_loss = self.actor_criterion(self.actor(obs), experience.visits.squeeze(1))
-        critic_loss = self.critic_criterion(self.critic(obs), experience.root_value.float())
-        self.log("held_out_actor_loss", actor_loss, batch_size=1)
-        self.log("held_out_critic_loss", critic_loss, batch_size=1)
 
     def _self_play_mcts_config(self) -> MCTSConfig:
         """Return the search settings of the self-play games, with copies of the networks as they are now.
@@ -228,10 +207,29 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
             _, _, terminated, truncated, info = self.val_env.step(action)
         return float(info["episode"]["r"])
 
+    def _log_validation_losses(self) -> None:
+        """Log the losses on self-play games that are never trained on.
+
+        Next to `actor_loss` and `critic_loss` of the training batches, they tell memorising the buffer from learning
+        the game: the training losses fall in both cases, these only in the second.
+        """
+        experience = self_play(
+            self._self_play_mcts_config(),
+            games=self.cfg.val_self_play_games,
+            np_random=self.self_play_generator,
+        ).to(self.device)
+        obs = experience.obs.squeeze(1).float()
+        actor_loss = self.actor_criterion(self.actor(obs), experience.visits.squeeze(1))
+        critic_loss = self.critic_criterion(self.critic(obs), experience.root_value.float())
+        self.log("val_actor_loss", actor_loss, batch_size=1)
+        self.log("val_critic_loss", critic_loss, batch_size=1)
+
     @torch.no_grad()
     def validation_step(self, batch: Any) -> None:
         """Play against benchmark static opponent."""
         del batch
+        if self.cfg.val_self_play_games > 0:
+            self._log_validation_losses()
         rewards = {"actor": 0.0, "critic": 0.0}
         val_env = cast(StaticOpponentEnv[Any, Any], self.val_env)
         for opponent_name, opponent in self.opponents.items():

@@ -1,3 +1,4 @@
+import math
 from typing import Any
 
 import pytest
@@ -46,7 +47,7 @@ def test_alphago_config_sets_the_validation_episodes() -> None:
         "dataset_exploration",
         "self_play_games",
         "self_play_simulations",
-        "held_out_games",
+        "val_self_play_games",
         "self_play_selection",
         "self_play_exploration",
         "self_play_prior_temperature",
@@ -103,6 +104,26 @@ def test_validation_plays_the_configured_games_per_pairing(monkeypatch: pytest.M
     assert len(games) == pairings * VAL_EPISODES
     assert len(videos) == len(set(videos)) == pairings
     assert -1 <= logged["val_reward"] <= 1
+
+
+def test_validation_logs_the_losses_on_self_play_games_it_does_not_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    overrides = [
+        "model.cfg.val_self_play_games=2",
+        "model.cfg.self_play_simulations=10",
+        "model.cfg.val_episodes=1",
+        "model.cfg.val_opponents=[{agent: random}]",
+    ]
+    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
+    assert isinstance(model, AlphaGo)
+    logged: dict[str, float] = {}
+    monkeypatch.setattr(model, "log", lambda name, value, **_: logged.update({name: float(value)}))
+
+    model.validation_step(None)
+
+    # Untrained networks: the actor is about as wrong as a uniform guess over 7 columns, the critic in the value range.
+    assert logged["val_actor_loss"] == pytest.approx(math.log(7), abs=0.5)
+    assert 0 < logged["val_critic_loss"] <= 1
+    assert len(model.buffer) == 0
 
 
 def test_validation_alternates_the_seats_in_every_pairing_and_epoch(monkeypatch: pytest.MonkeyPatch) -> None:
