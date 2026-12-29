@@ -13,7 +13,7 @@ from litrl.model.make import make_model
 from litrl.schema.config import ConfigSchema
 
 LEARNING_RATE = 0.0123
-DEFAULT_VAL_EPISODES = 10
+DEFAULT_VAL_EPISODES = 25
 VAL_EPISODES = 3
 
 
