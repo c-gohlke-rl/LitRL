@@ -5,6 +5,8 @@ on:
       - "**"
       # The merge queue's branches are tested through the merge_group event.
       - "!gh-readonly-queue/**"
+      # A commit reaches main through the merge queue, whose merge_group run has checked it.
+      - "!main"
   merge_group:
 
 permissions:
@@ -31,15 +33,13 @@ jobs:
           make install-test
       - name: Run tests
         run: uv run --no-sync python -m scripts.test.test_pipeline
-      # The run on main repeats the merge_group run for this upload: Codecov files a report under the branch of its run.
       - name: Upload coverage reports to Codecov
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
   colab:
-    # A commit reaches main through the merge queue, whose merge_group run has checked it.
     # The release workflow pushes this commit itself; it needs no checks and must not start another release.
-    if: "github.ref != 'refs/heads/main' && !startsWith(github.event.head_commit.message, 'Bump version to ')"
+    if: "!startsWith(github.event.head_commit.message, 'Bump version to ')"
     name: "Test Colab notebooks Python"
     runs-on: "ubuntu-latest"
     timeout-minutes: 5

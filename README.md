@@ -17,7 +17,7 @@
         <td>
             <a href="https://github.com/c-gohlke-rl/LitRL/actions/workflows/pytest.yaml" target="_blank">
                 <img
-                src="https://github.com/c-gohlke-rl/LitRL/actions/workflows/pytest.yaml/badge.svg"
+                src="https://github.com/c-gohlke-rl/LitRL/actions/workflows/pytest.yaml/badge.svg?event=merge_group"
                 alt="pytest">
             </a>
             <a href="https://github.com/c-gohlke-rl/LitRL/actions/workflows/lint.yaml" target="_blank">
