@@ -117,8 +117,6 @@ def he_init(layer: nn.Module) -> None:
 
 def target_entropy_scale(cfg: SacConfigSchema[Any], training_steps: float) -> float:
     """Share of the maximum entropy to aim for: it moves linearly from the first configured scale to the last."""
-    if cfg.target_entropy_scale_end is None:
-        return cfg.target_entropy_scale
     progress = min(training_steps / cfg.target_entropy_anneal_steps, 1)
     return cfg.target_entropy_scale + progress * (cfg.target_entropy_scale_end - cfg.target_entropy_scale)
 

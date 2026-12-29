@@ -52,10 +52,10 @@ class ModelConfigSchema(Generic[EnvType]):
 class SacConfigSchema(ModelConfigSchema[EnvType]):
     # The entropy target as a fraction of the maximum, log(n_actions). It moves linearly from `target_entropy_scale` to
     # `target_entropy_scale_end` over the first `target_entropy_anneal_steps` training steps, then stays there.
-    # Left out, the end is the same as the start: a constant target.
+    # An end equal to the start keeps the target constant.
     target_entropy_scale: float
-    target_entropy_scale_end: float | None = None
-    target_entropy_anneal_steps: PositiveInt = 1
+    target_entropy_scale_end: float
+    target_entropy_anneal_steps: PositiveInt
     epsilon: float  # chance of a random action in place of the actor's
     gamma: float  # discount of future rewards
     tau: float  # share of the critic copied into its target after each training step

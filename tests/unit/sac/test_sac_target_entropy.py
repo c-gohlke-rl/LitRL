@@ -40,8 +40,9 @@ def test_target_entropy_scale_moves_linearly_then_stays() -> None:
     model.teardown("fit")
 
 
-def test_target_entropy_scale_is_required() -> None:
+@pytest.mark.parametrize("name", ["target_entropy_scale", "target_entropy_scale_end", "target_entropy_anneal_steps"])
+def test_target_entropy_values_are_required(name: str) -> None:
     fields = RootModel(get_config(ConfigId.SAC_CARTPOLE).model.cfg).model_dump()
-    del fields["target_entropy_scale"]
-    with pytest.raises(ValidationError, match="target_entropy_scale"):
+    del fields[name]
+    with pytest.raises(ValidationError, match=f"{name}\\n"):
         SacConfigSchema[Any](**fields)
