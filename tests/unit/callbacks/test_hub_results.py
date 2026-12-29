@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -11,16 +12,14 @@ from litrl.common.hub_upload import RunUploader, TrainingRun
 from litrl.common.load import load_env_config
 from tests.fixtures.lightning.boring import BoringValRewardLoggingActor
 
-ENV_RESULTS = "models/CartPole-v1/results.yaml"
-MODEL_RESULTS = "models/CartPole-v1/SomeModel/results.yaml"
+MODEL_RESULTS = "models/CartPole-v1/SomeModel/v1/results.yaml"
 
 
 @pytest.fixture()
 def published(tmp_path: Path) -> dict[str, Path]:
     """Results files as the Hub client downloads them into its cache."""
-    files = {ENV_RESULTS: tmp_path / "cache" / "env.yaml", MODEL_RESULTS: tmp_path / "cache" / "model.yaml"}
-    files[ENV_RESULTS].parent.mkdir()
-    files[ENV_RESULTS].write_text(yaml.dump({"SomeModel": 5.0, "OtherModel": 7.0}))
+    files = {MODEL_RESULTS: tmp_path / "cache" / "model.yaml"}
+    files[MODEL_RESULTS].parent.mkdir()
     files[MODEL_RESULTS].write_text(yaml.dump({"older-run": 5.0}))
     return files
 
@@ -33,6 +32,7 @@ def uploader(tmp_path: Path, published: dict[str, Path], monkeypatch: pytest.Mon
         env_cfg=BoringValRewardLoggingActor.default_env_config,
         run_id="some-run",
         model_identifier="SomeModel",
+        hub_version=1,
         log_dir=tmp_path / "mlruns",
         mp4_dir=None,
     )
@@ -55,16 +55,6 @@ def committed(run_uploader: RunUploader) -> dict[str, Any]:
         return {"path": operation.path_in_repo, "results": yaml.safe_load(file)}
 
 
-def test_better_score_replaces_the_models_best_and_keeps_other_models(uploader: RunUploader) -> None:
-    uploader.add_env_results(6.0)
-    assert committed(uploader) == {"path": ENV_RESULTS, "results": {"SomeModel": 6.0, "OtherModel": 7.0}}
-
-
-def test_worse_score_leaves_the_env_results_alone(uploader: RunUploader) -> None:
-    uploader.add_env_results(4.0)
-    assert not uploader.model_operations
-
-
 def test_run_score_is_added_to_the_models_runs(uploader: RunUploader) -> None:
     uploader.add_model_results(6.0)
     assert committed(uploader) == {"path": MODEL_RESULTS, "results": {"older-run": 5.0, "some-run": 6.0}}
@@ -78,22 +68,26 @@ def test_new_run_is_listed_after_the_published_ones(uploader: RunUploader, publi
 
 def test_downloaded_results_are_not_modified(uploader: RunUploader, published: dict[str, Path]) -> None:
     before = {name: path.read_text() for name, path in published.items()}
-    uploader.add_env_results(6.0)
     uploader.add_model_results(6.0)
     assert {name: path.read_text() for name, path in published.items()} == before
+
+
+def test_run_of_a_new_hub_version_starts_its_own_results(uploader: RunUploader) -> None:
+    new_version = RunUploader(dataclasses.replace(uploader.run, hub_version=2), upload_model=True)
+    new_version.staging_dir = uploader.staging_dir
+    new_version.hf_api = uploader.hf_api
+    new_version.add_model_results(1.0)
+    assert committed(new_version) == {
+        "path": "models/CartPole-v1/SomeModel/v2/results.yaml",
+        "results": {"some-run": 1.0},
+    }
 
 
 def test_env_config_reads_back_from_its_upload(uploader: RunUploader) -> None:
     uploader.add_env_config()
     (operation,) = uploader.model_operations
-    assert operation.path_in_repo == "models/CartPole-v1/SomeModel/some-run/env_config.yaml"
+    assert operation.path_in_repo == "models/CartPole-v1/SomeModel/v1/some-run/env_config.yaml"
     assert load_env_config(Path(str(operation.path_or_fileobj))) == uploader.run.env_cfg
-
-
-def test_empty_env_results_list_the_model(uploader: RunUploader, published: dict[str, Path]) -> None:
-    published[ENV_RESULTS].write_text("")
-    uploader.add_env_results(6.0)
-    assert committed(uploader) == {"path": ENV_RESULTS, "results": {"SomeModel": 6.0}}
 
 
 def test_empty_model_results_list_the_run(uploader: RunUploader, published: dict[str, Path]) -> None:

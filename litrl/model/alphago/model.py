@@ -49,6 +49,8 @@ EnvType = SingleAgentEnv[Any, Any]
 
 
 class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
+    hub_version = 1
+
     def __init__(
         self,
         cfg: AlphaGoConfigSchema[EnvType],

@@ -20,7 +20,8 @@ from litrl.schema.callback import CheckpointMode, Metric
 
 PREFERRED_ACTION = 5
 N_ROWS = 6
-RUN_DIR = "models/ConnectFour-v3/MaSac/best-run"
+VERSION_DIR = f"models/ConnectFour-v3/MaSac/v{MaSac.hub_version}"
+RUN_DIR = f"{VERSION_DIR}/best-run"
 
 
 def masac() -> MaSac:
@@ -41,14 +42,14 @@ def serve(monkeypatch: pytest.MonkeyPatch, files: dict[str, Path]) -> None:
 def test_best_run_is_the_one_with_the_highest_score(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     results_path = tmp_path.joinpath("results.yaml")
     results_path.write_text("worse-run: 0.5\nbest-run: 1.0\n")
-    serve(monkeypatch, {"models/ConnectFour-v3/MaSac/results.yaml": results_path})
+    serve(monkeypatch, {f"{VERSION_DIR}/results.yaml": results_path})
     assert best_run_id(PettingZooId.CONNECT_FOUR, ModelId.MASAC) == "best-run"
 
 
 def test_newest_run_is_the_best_of_equal_scores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     results_path = tmp_path.joinpath("results.yaml")
     results_path.write_text("older-run: 1.0\nworse-run: 0.5\nnewer-run: 1.0\n")
-    serve(monkeypatch, {"models/ConnectFour-v3/MaSac/results.yaml": results_path})
+    serve(monkeypatch, {f"{VERSION_DIR}/results.yaml": results_path})
     assert best_run_id(PettingZooId.CONNECT_FOUR, ModelId.MASAC) == "newer-run"
 
 
