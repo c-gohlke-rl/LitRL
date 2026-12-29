@@ -1,6 +1,6 @@
 ---
 name: benchmarking
-description: Use when asked to benchmark, retrain or compare LitRL models (e.g. "benchmark SAC on CartPole", "compare these two configs", "how does lr affect LunarLander"). Covers what to check before a run, how to launch runs, how to watch and report on them while they train, how to read the results back from MLflow by filtering on the config, and the traps that make results wrong or incomparable.
+description: Use when asked to benchmark, retrain or compare LitRL models (e.g. "benchmark SAC on CartPole", "compare these two configs", "how does lr affect LunarLander"). Covers what to check before a run, how to measure the time spent on self-play, training and validation, how to launch runs, how to watch and report on them while they train, how to read the results back from MLflow by filtering on the config, and the traps that make results wrong or incomparable.
 ---
 
 # Benchmarking LitRL models
@@ -41,7 +41,47 @@ Do these in order. Each one has cost a run or a night when skipped.
 4. **Start the new functionality first.** The variant under test runs before any baseline (see `CLAUDE.md`). Until its
    results are meaningful and the change is a candidate for merging, don't run a comparison: refer to previous runs,
    a reference that costs no new experiment.
-5. **Time the first epoch, then give the ETA** as steps per hour and hours to the end of the budget.
+5. **Check where the time goes** (next section) for every config that has no measured split yet.
+6. **Time the first epoch, then give the ETA** as steps per hour and hours to the end of the budget.
+
+## Check where the time goes
+
+`time_split.py`, next to this file, takes the arguments of `python -m litrl`, trains, and prints the time spent in each phase:
+
+```bash
+env -u HF_MODEL_REPO uv run python .claude/skills/benchmarking/time_split.py --config=alphago_connect_four load_path=null \
+  trainer.max_epochs=1 trainer.num_sanity_val_steps=0 trainer.logger.save_dir=<scratch dir>
+```
+
+| Phase | What it covers | Share of the time |
+|-------|----------------|-------------------|
+| `training` | the gradient steps and the target network's update | at least 30%, ideally around 90% |
+| `self_play` | collecting experience: AlphaGo's search games; in SAC and MASAC the policy's action, the env step and the opponent's move | at most 50% |
+| `validation` | the validation games | at most 10% |
+| `other` | startup, sampling batches, logging, checkpoints, videos | no limit; look into it above 10% |
+| `warm_start` | filling the buffer before the first step | left out of the shares: it is paid once |
+
+- **Keep `trainer.limit_train_batches` at the value of the real run.** Validation and AlphaGo's self-play cost the same
+  however short the epoch is, so a short epoch overstates them.
+- **Time one run at a time.** Runs side by side slow each other's phases down unevenly.
+- **Measure again once the policy is good.** Validation grows with the episodes: CartPole's last 10 steps at first and 500 when solved.
+  Pass `load_path=<checkpoint>` and a `trainer.max_epochs` two above the epoch in the checkpoint's name.
+- **Outside the limits, report the split and propose a change before the long run.** Validation: fewer `val_episodes`, a
+  cheaper opponent in `val_opponents`, or longer epochs. Self-play: fewer `self_play_games` or `self_play_simulations`, or
+  longer epochs. These change the results or their noise, so they need the evidence that `CLAUDE.md` asks for, and all
+  variants of a comparison get the same value. Making the search or the env itself faster changes neither.
+- **Don't add gradient steps only to raise the training share.** More updates per new position reuse the same data more
+  and can overfit; judge them on `val_reward`.
+
+The limits are this project's targets for one process that does everything in turn. Published practice differs:
+
+- Validation: CleanRL's `sac_atari.py` has none during training. Dopamine's DQN evaluates for 125,000 steps after every 250,000
+  training steps, a third of all agent steps, though those steps have no gradient update.
+- Collecting experience, without a search: CleanRL's SAC and DQN and Dopamine's DQN do one update per 4 env steps on Atari. LitRL's
+  SAC does one per env step, so its training share should be higher than theirs.
+- Self-play with a search: far above 50% of the compute. MuZero used 32 TPUs for self-play and 8 for training on Atari, 1000 and 16
+  on board games; AlphaZero 5000 and 64 (the 5000 of an older generation). They run in parallel, so self-play does not hold up the training there.
+  A split above 50% is therefore normal for AlphaGo-like models, and the limit is a choice in favour of fast iterations.
 
 ## Run
 
