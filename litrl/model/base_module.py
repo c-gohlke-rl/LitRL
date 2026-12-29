@@ -22,8 +22,8 @@ BUFFER_DIR = "buffer"  # directory of the replay buffer's entries, in the direct
 
 
 class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
-    # Runs are published to the folder of this version, and only runs of that folder are loaded. Raise it in a change
-    # after which published runs no longer load, or after which their `val_reward` no longer compares with new runs.
+    # Runs are published to the folder of this version, and only runs of that folder are loaded.
+    # Raise it when making a backwards-incompatible change.
     hub_version: ClassVar[int]
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
