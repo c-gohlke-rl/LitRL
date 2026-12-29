@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 class StaticOpponentEnv(Env[ObsType, ActType]):
     """Play a two-player environment (e.g. Connect Four) as a single agent: `opponent` answers every move.
 
-    The seat of the agent is drawn at each reset.
+    The seat of the agent is drawn at each reset, unless the `agent_starts` reset option gives it.
     """
 
     env: MultiAgentEnv[Any, Any, str]
@@ -50,7 +50,8 @@ class StaticOpponentEnv(Env[ObsType, ActType]):
         return "player_1" if self._agent_started else "player_0"
 
     @property
-    def _agent_name(self) -> str:
+    def agent_seat(self) -> str:
+        """The seat the agent plays in the current episode; `player_0` moves first."""
         return "player_0" if self._agent_started else "player_1"
 
     def _play(self, action: ActType) -> None:
@@ -61,26 +62,27 @@ class StaticOpponentEnv(Env[ObsType, ActType]):
         self._play(self.opponent.get_action(self.env))
 
     def _reset(self, seed: int | None, options: dict[str, Any]) -> tuple[ObsType, dict[str, Any]]:
+        agent_starts = options.pop("agent_starts", None)
         self.env.reset(seed=seed, options=options)
         self.opponent.on_reset(self.env)
-        self._agent_started = bool(self.np_random.choice([True, False]))
+        self._agent_started = bool(self.np_random.choice([True, False])) if agent_starts is None else agent_starts
         if not self._agent_started:
             self._opponent_step()
-        observation = self.env.observe(self._agent_name)
+        observation = self.env.observe(self.agent_seat)
         return observation["observation"], {"action_mask": observation["action_mask"]}
 
     def _step(self, action: ActType) -> tuple[ObsType, float, bool, bool, dict[str, Any]]:
         self._play(action)
-        terminated = bool(self.env.terminations[self._agent_name])
-        truncated = bool(self.env.truncations[self._agent_name])
+        terminated = bool(self.env.terminations[self.agent_seat])
+        truncated = bool(self.env.truncations[self.agent_seat])
         if not (terminated or truncated):
             self._opponent_step()
             terminated = terminated or bool(self.env.terminations[self._opponent_name])
             truncated = truncated or bool(self.env.truncations[self._opponent_name])
-        observation = self.env.observe(self._agent_name)
+        observation = self.env.observe(self.agent_seat)
         return (
             observation["observation"],
-            self.env._cumulative_rewards[self._agent_name],  # noqa: SLF001
+            self.env._cumulative_rewards[self.agent_seat],  # noqa: SLF001
             terminated,
             truncated,
             {**self.env.infos[self.env.agent_selection], "action_mask": observation["action_mask"]},
