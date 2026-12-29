@@ -79,6 +79,11 @@ class HuggingfaceCallback(ModelCheckpoint):
             upload_model=self.upload_model,
         )
 
+    def on_train_epoch_end(self, trainer: Trainer, pl_module: LitRLModule[Any]) -> None:  # type: ignore[override]
+        """Save the epoch if it is the best; one whose validation did not log the monitored metric is no candidate."""
+        if self.monitor in trainer.callback_metrics:
+            super().on_train_epoch_end(trainer, pl_module)
+
     def load_state_dict(self, state_dict: dict[str, Any]) -> None:
         """Restore the best score of the run a checkpoint comes from, so that a resumed run has to beat it."""
         super().load_state_dict(state_dict)

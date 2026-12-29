@@ -209,13 +209,12 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
 
     @torch.no_grad()
     def validation_step(self, batch: Any) -> None:
-        """Play the opponents that are due this epoch; the mean reward against those of every epoch is `val_reward`."""
+        """Play the opponents that are due this epoch, and log the mean rewards when that is all of them."""
         del batch
         rewards: dict[str, list[float]] = {"actor": [], "critic": []}
         val_env = cast(StaticOpponentEnv[Any, Any], self.val_env)
-        for opponent_cfg in self.cfg.val_opponents:
-            if (self.current_epoch + 1) % opponent_cfg.every_n_epochs != 0:
-                continue
+        due = [cfg for cfg in self.cfg.val_opponents if (self.current_epoch + 1) % cfg.every_n_epochs == 0]
+        for opponent_cfg in due:
             opponent_name = opponent_cfg.name
             val_env.opponent = self.opponents[opponent_name]
             # eval actor
@@ -247,8 +246,9 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                     if seat_games:  # a single game per pairing leaves the second seat without one
                         seat_reward = torch.tensor(np.mean(seat_games))
                         self.log(f"{agent_name}_reward_{opponent_name}_{seat}", seat_reward, batch_size=1)
-                if opponent_cfg.every_n_epochs == 1:
-                    rewards[agent_name].append(pairing_reward)
+                rewards[agent_name].append(pairing_reward)
+        if len(due) < len(self.cfg.val_opponents):
+            return  # a mean over some of the opponents does not compare with the mean over all
         for agent_name, pairing_rewards in rewards.items():
             self.log(
                 f"{agent_name}_reward",

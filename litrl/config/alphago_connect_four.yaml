@@ -26,7 +26,7 @@ model:
     n_hidden_layers: 1 # hidden-to-hidden layers, as in SAC
     dataset: null # path of an MCTS dataset in the HF_DATASET_REPO repository; null generates one
     val_episodes: 25 # games per validation for each (actor or critic, opponent) pair, half of them in each seat
-    val_opponents: # val_reward, which picks the best checkpoint, is the mean over the opponents of every epoch
+    val_opponents: # val_reward, which picks the best checkpoint, is only logged in epochs that play all of them
     - agent: mcts
       every_n_epochs: 1
       simulations: 10
