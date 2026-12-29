@@ -212,29 +212,38 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         """Play against benchmark static opponent."""
         del batch
         rewards = {"actor": 0.0, "critic": 0.0}
+        val_env = cast(StaticOpponentEnv[Any, Any], self.val_env)
         for opponent_name, opponent in self.opponents.items():
-            cast(StaticOpponentEnv[Any, Any], self.val_env).opponent = opponent
+            val_env.opponent = opponent
             # eval actor
             agents = {"actor": self.actor, "critic": self.critic}
             for agent_name, agent in agents.items():
                 pairing_reward = 0.0
+                seat_rewards: dict[str, list[float]] = {"player_0": [], "player_1": []}
                 for game in range(self.cfg.val_episodes):
                     self.val_env.reset(
-                        # Seeded once per pairing: the seats then vary between its games, in the same order every epoch.
-                        seed=self.cfg.seed if game == 0 else None,
+                        seed=self.cfg.seed if game == 0 else None,  # once per pairing: the same games every epoch
                         options={
+                            "agent_starts": game % 2 == 0,  # the seats take turns, so each gets half the games
                             "name_prefix": f"{agent_name}_{opponent_name}",
                             "epoch": self.current_epoch,
                             "record": game == 0,  # one video per pairing
                         },
                     )
-                    pairing_reward += self._play_validation_game(agent) / self.cfg.val_episodes
+                    seat = val_env.agent_seat
+                    reward = self._play_validation_game(agent)
+                    pairing_reward += reward / self.cfg.val_episodes
+                    seat_rewards[seat].append(reward)
                 self.log(
                     f"{agent_name}_reward_{opponent_name}",
                     torch.tensor(pairing_reward),
                     prog_bar=False,
                     batch_size=1,
                 )
+                for seat, seat_games in seat_rewards.items():
+                    if seat_games:  # a single game per pairing leaves the second seat without one
+                        seat_reward = torch.tensor(np.mean(seat_games))
+                        self.log(f"{agent_name}_reward_{opponent_name}_{seat}", seat_reward, batch_size=1)
                 rewards[agent_name] += pairing_reward
         for agent_name, reward in rewards.items():
             self.log(
