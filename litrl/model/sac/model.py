@@ -248,11 +248,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
                 setattr(self.train_reward_metric, name, value)
             self.train_reward_metric._num_vals_seen = checkpoint[TRAIN_REWARD]["num_vals_seen"]  # noqa: SLF001
 
-    def _generators(self) -> list[np.random.Generator]:
-        return [self.np_random, *super()._generators()]
-
     def seed_all(self) -> None:
-        self.np_random = np.random.default_rng(self.cfg.seed)
         torch.manual_seed(self.cfg.seed)
         self.env.reset(seed=self.cfg.seed)
         # Resetting an env does not seed its action space, which the warm start samples from.
@@ -328,11 +324,8 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         return n_actions, observation_shape
 
     def acquire_experience(self) -> None:
-        if self.np_random.random() < self.cfg.epsilon:
-            action = self.random_action(self.mask)
-        else:
-            # Observations are kept on the CPU for the replay buffer, the networks may be elsewhere.
-            action = np.int64(self.actor.get_action(self.obs.to(self.device), self.mask))
+        # Observations are kept on the CPU for the replay buffer, the networks may be elsewhere.
+        action = np.int64(self.actor.get_action(self.obs.to(self.device), self.mask))
         episode_reward = self.experience_step(action)
         if episode_reward is not None:
             self.train_reward_metric.update(episode_reward)

@@ -26,7 +26,6 @@ class BoringValRewardLoggingActor(BoringModel):
         network=NetworkType.MLP,
         val_episodes=1,
         target_entropy_scale=0.5,
-        epsilon=0,
         gamma=0.99,
         tau=0.005,
     )
