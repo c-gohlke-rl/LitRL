@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import sys
 from typing import TYPE_CHECKING, Any
 
 import gymnasium as gym
@@ -167,3 +168,10 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         kaleido.start_sync_server(silence_warnings=True)
         png = kaleido.calc_fig_sync(self.figure(), opts={"format": "png"})
         return np.asarray(Image.open(io.BytesIO(png)).convert("RGB"))
+
+    def close(self) -> None:
+        """Stop the browser that `render` started."""
+        # Only a program that rendered has imported kaleido; the browser is shared by every env of the program.
+        kaleido = sys.modules.get("kaleido")
+        if kaleido is not None:
+            kaleido.stop_sync_server(silence_warnings=True)
