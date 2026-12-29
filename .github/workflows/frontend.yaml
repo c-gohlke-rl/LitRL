@@ -14,6 +14,7 @@ jobs:
   test:
     name: "Test the demo frontend"
     runs-on: "ubuntu-latest"
+    timeout-minutes: 5
     defaults:
       run:
         working-directory: demo/frontend
