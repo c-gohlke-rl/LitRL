@@ -15,10 +15,12 @@ from litrl import make_multiagent
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.rollout import VanillaRollout
-from litrl.algo.mcts.selection import UcbSelection
+from litrl.algo.mcts.selection import PuctSelection, UcbSelection
 from litrl.common.agent import Agent, RandomMultiAgent
 from litrl.common.load import best_run_id, load
 from litrl.env.typing import PettingZooId
+from litrl.model.alphago.agents import ActorPrior, AlphagoEvaluator
+from litrl.model.alphago.model import AlphaGo
 from litrl.model.sac.agents import SacDeterministicAgent
 from litrl.model.typing import ModelId
 from src.typing import AgentType, CpuConfig, GridResponseType, Player, RolloutPolicy
@@ -33,12 +35,21 @@ def best_sac_agent() -> SacDeterministicAgent:
     return SacDeterministicAgent(model.actor)
 
 
+@cache
+def best_alphago() -> AlphaGo:
+    """Load the best published AlphaGo run once; every game's search shares its networks."""
+    model = load(PettingZooId.CONNECT_FOUR, ModelId.ALPHAGO, best_run_id(PettingZooId.CONNECT_FOUR, ModelId.ALPHAGO))
+    if not isinstance(model, AlphaGo):
+        raise TypeError(type(model))
+    return model
+
+
 class AppState:
     """One visitor's game: its board, its opponent and the opponent's settings."""
 
     env: ConnectFour
     cpu_config: CpuConfig
-    agent: Agent[Any, int] | Agent[Any, np.int64] | None = None
+    agent: Agent[Any, int] | Agent[Any, np.int64]
 
     def __init__(self, np_random: np.random.Generator) -> None:
         self.np_random = np_random  # the bot's random rollouts and random moves draw from it
@@ -48,7 +59,7 @@ class AppState:
         self.human: ConnectFourAgentID = "player_0"  # the visitor opens every game, the bot replies
 
         self.cpu_config: CpuConfig = CpuConfig(agent_type=AgentType.MCTS, simulations=500)
-        self.set_agent(self.cpu_config)
+        self.agent = self.create_mcts_agent(self.cpu_config)
 
     def set_config(self, cpu_config: CpuConfig) -> None:
         logger.info(f"new cpu_config: {cpu_config}")
@@ -63,41 +74,49 @@ class AppState:
             return best_sac_agent()
         return RandomMultiAgent(self.np_random)
 
-    def can_reuse_mcts_computations(self, cpu_config: CpuConfig) -> bool:
-        return (
-            self.agent is not None
-            and isinstance(self.agent, MCTSAgent)
-            and self.agent.mcts is not None
-            and self.cpu_config.agent_type == AgentType.MCTS
-            and self.cpu_config.rollout_policy == cpu_config.rollout_policy
+    def create_mcts_agent(self, cpu_config: CpuConfig) -> MCTSAgent:
+        mcts_config = MCTSConfig(
+            simulations=cpu_config.simulations or DEFAULT_SIMULATIONS,
+            evaluation_strategy=VanillaRollout(rollout_agent=self.create_rollout(cpu_config.rollout_policy)),
+            selection=UcbSelection(),
         )
+        logger.debug("new MCTSAgent")
+        return MCTSAgent(cfg=mcts_config)
 
     def set_agent(self, cpu_config: CpuConfig) -> None:
         if cpu_config.agent_type == AgentType.MCTS:
-            if not self.can_reuse_mcts_computations(cpu_config):
-                mcts_config = MCTSConfig(
-                    simulations=cpu_config.simulations or DEFAULT_SIMULATIONS,
-                    evaluation_strategy=VanillaRollout(rollout_agent=self.create_rollout(cpu_config.rollout_policy)),
-                    selection=UcbSelection(),
-                )
-                self.agent = MCTSAgent(cfg=mcts_config)
-                logger.debug("set_agent: MCTSAgent")
-            else:
-                if self.agent is None or not isinstance(self.agent, MCTSAgent) or self.agent.mcts is None:
-                    raise ValueError
+            if (
+                isinstance(self.agent, MCTSAgent)
+                and self.agent.mcts is not None
+                and self.cpu_config.rollout_policy == cpu_config.rollout_policy
+            ):
                 # same rollout policy: keep the search tree, only the budget changes
                 self.agent.mcts.cfg.simulations = cpu_config.simulations or DEFAULT_SIMULATIONS
+            else:
+                self.agent = self.create_mcts_agent(cpu_config)
         elif cpu_config.agent_type == AgentType.RANDOM:
             self.agent = RandomMultiAgent(self.np_random)
         elif cpu_config.agent_type == AgentType.SAC:
             self.agent = best_sac_agent()
+        elif cpu_config.agent_type == AgentType.ALPHAGO:
+            model = best_alphago()
+            # The search the model was trained with: the actor says which moves to try, the critic rates the positions.
+            selection = PuctSelection(
+                ActorPrior(model.actor, temperature=model.cfg.self_play_prior_temperature),
+                exploration_coef=model.cfg.self_play_exploration,
+            )
+            self.agent = MCTSAgent(
+                MCTSConfig(
+                    simulations=cpu_config.simulations or DEFAULT_SIMULATIONS,
+                    evaluation_strategy=AlphagoEvaluator(model.critic),
+                    selection=selection,
+                ),
+            )
         else:
             msg = f"cpu_config.name: {cpu_config.agent_type}"
             raise NotImplementedError(msg)
 
     def get_action(self) -> int:
-        if self.agent is None:
-            raise ValueError
         return int(self.agent.get_action(env=self.env))
 
     def is_over(self) -> bool:
@@ -119,10 +138,9 @@ class AppState:
         return self.observe()
 
     def reset(self) -> GridResponseType:
+        self.env.reset()
         if isinstance(self.agent, MCTSAgent):
-            self.agent.reset(self.env)
-        else:
-            self.env.reset()
+            self.agent.on_reset(self.env)
         return self.observe()
 
     def observe(self) -> GridResponseType:

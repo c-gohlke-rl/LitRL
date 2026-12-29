@@ -3,9 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Generic, Literal, Union
 
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.dataclasses import dataclass as pydantic_dataclass
-from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict, YamlConfigSettingsSource
 
 from litrl.env.typing import EnvType
 from litrl.model.typing import ConfigModelId  # noqa: TCH001
@@ -42,27 +41,15 @@ ModelSchema = Annotated[
 ]
 
 
-class ConfigSchema(BaseSettings, Generic[EnvType]):
-    model_config = SettingsConfigDict(extra="forbid")
+class ConfigSchema(BaseModel, Generic[EnvType]):
+    model_config = ConfigDict(extra="forbid")
 
     env: EnvSchema
     model: ModelSchema[EnvType]
     trainer: TrainerSchema
-    tags: dict[str, str]  # MLflow tags of the run, next to its model and env
+    # MLflow tags of the run, next to its model and env. MLflow stores text: a number becomes its text.
+    tags: dict[str, Annotated[str, Field(coerce_numbers_to_str=True)]]
     load_path: str | None
-
-    @classmethod
-    def settings_customise_sources(  # noqa: PLR0913
-        cls: type[Self],
-        settings_cls: type[BaseSettings],
-        init_settings: PydanticBaseSettingsSource,
-        env_settings: PydanticBaseSettingsSource,
-        dotenv_settings: PydanticBaseSettingsSource,
-        file_secret_settings: PydanticBaseSettingsSource,
-    ) -> tuple[PydanticBaseSettingsSource, ...]:
-        """Read the YAML file of `model_config`, then the keyword arguments on top of it."""
-        del env_settings, dotenv_settings, file_secret_settings
-        return init_settings, YamlConfigSettingsSource(settings_cls)
 
     @field_validator("tags")
     @classmethod

@@ -21,41 +21,44 @@ function Modal({ cpuConfig, setCpuConfig }: ModalProps) {
     modal.current?.dismiss();
   }
 
-  function MCTSConfig() {
+  function SimulationsSetting() {
     const simulations = cpuConfig.simulations ?? DEFAULT_CPU_CONFIG.simulations!;
     return (
-      <>
-        <IonItem>
-          <IonRange
-            min={50}
-            max={5000}
-            value={simulations}
-            label={`Simulations per move: ${simulations}`}
-            onIonInput={(event) => {
-              setCpuConfig((prev: CpuConfig) => ({
-                ...prev,
-                simulations: Number(event.detail.value),
-              }));
-            }}
-          />
-        </IonItem>
-        <IonItem>
-          <IonSelect
-            label="Rollout policy"
-            value={cpuConfig.rolloutPolicy}
-            interface="popover"
-            onIonChange={(e: IonSelectCustomEvent<SelectChangeEventDetail>) => {
-              setCpuConfig((prev: CpuConfig) => ({
-                ...prev,
-                rolloutPolicy: e.detail.value,
-              }));
-            }}
-          >
-            <IonSelectOption value="random">Random</IonSelectOption>
-            <IonSelectOption value="sac">SAC</IonSelectOption>
-          </IonSelect>
-        </IonItem>
-      </>
+      <IonItem>
+        <IonRange
+          min={50}
+          max={5000}
+          value={simulations}
+          label={`Simulations per move: ${simulations}`}
+          onIonInput={(event) => {
+            setCpuConfig((prev: CpuConfig) => ({
+              ...prev,
+              simulations: Number(event.detail.value),
+            }));
+          }}
+        />
+      </IonItem>
+    );
+  }
+
+  function RolloutSetting() {
+    return (
+      <IonItem>
+        <IonSelect
+          label="Rollout policy"
+          value={cpuConfig.rolloutPolicy}
+          interface="popover"
+          onIonChange={(e: IonSelectCustomEvent<SelectChangeEventDetail>) => {
+            setCpuConfig((prev: CpuConfig) => ({
+              ...prev,
+              rolloutPolicy: e.detail.value,
+            }));
+          }}
+        >
+          <IonSelectOption value="random">Random</IonSelectOption>
+          <IonSelectOption value="sac">SAC</IonSelectOption>
+        </IonSelect>
+      </IonItem>
     );
   }
 
@@ -93,9 +96,11 @@ function Modal({ cpuConfig, setCpuConfig }: ModalProps) {
                 <IonSelectOption value="random">Random</IonSelectOption>
                 <IonSelectOption value="mcts">MCTS</IonSelectOption>
                 <IonSelectOption value="sac">SAC</IonSelectOption>
+                <IonSelectOption value="alphago">AlphaGo</IonSelectOption>
               </IonSelect>
             </IonItem>
-            {cpuConfig.agentType === "mcts" ? MCTSConfig() : null}
+            {cpuConfig.agentType === "mcts" || cpuConfig.agentType === "alphago" ? SimulationsSetting() : null}
+            {cpuConfig.agentType === "mcts" ? RolloutSetting() : null}
           </IonList>
         </div>
       </IonModal>
