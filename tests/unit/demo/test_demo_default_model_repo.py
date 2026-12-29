@@ -4,10 +4,13 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 import yaml
+from huggingface_hub.errors import EntryNotFoundError
 from src.huggingface import get_files
 from src.huggingface.get_environments import get_environments
 
+from litrl.common import load
 from litrl.common.hub_upload import DEFAULT_MODEL_REPO
+from litrl.model.sac.model import Sac
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -15,6 +18,7 @@ if TYPE_CHECKING:
     from huggingface_hub import HfApi
 
 ENV_ID = "CartPole-v1"
+RESULTS = f"models/{ENV_ID}/Sac/v{Sac.hub_version}/results.yaml"
 
 
 class FakeHfApi:
@@ -29,11 +33,13 @@ class FakeHfApi:
     def list_repo_files(self, repo_id: str, repo_type: str) -> list[str]:
         del repo_type
         self.repo_ids.append(repo_id)
-        return [f"models/{ENV_ID}/results.yaml"]
+        return [RESULTS]
 
-    def hf_hub_download(self, repo_id: str, repo_type: str, filename: str) -> str:
-        del repo_type, filename
+    def hf_hub_download(self, repo_id: str, filename: str, repo_type: str = "model") -> str:
+        del repo_type
         self.repo_ids.append(repo_id)
+        if filename.endswith("results.yaml") and filename != RESULTS:
+            raise EntryNotFoundError(filename)
         return str(self.results_path)
 
 
@@ -41,9 +47,9 @@ class FakeHfApi:
 def hf_api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeHfApi:
     FakeHfApi.repo_ids = []
     FakeHfApi.results_path = tmp_path.joinpath("results.yaml")
-    FakeHfApi.results_path.write_text(yaml.safe_dump({"Sac": 1.0}))
+    FakeHfApi.results_path.write_text(yaml.safe_dump({"run": 1.0}))
     monkeypatch.setattr(get_files, "HfApi", FakeHfApi)
-    monkeypatch.setattr(get_files, "best_run_id", lambda *_: "run")
+    monkeypatch.setattr(load, "HfApi", FakeHfApi)
     return FakeHfApi()
 
 
@@ -61,4 +67,4 @@ def test_backend_reads_the_configured_repo_or_the_published_one(
     assert get_environments(cast("HfApi", hf_api)) == [ENV_ID]
     get_files.get_best(ENV_ID)
 
-    assert hf_api.repo_ids == [configured or DEFAULT_MODEL_REPO] * 3
+    assert set(hf_api.repo_ids) == {configured or DEFAULT_MODEL_REPO}

@@ -72,12 +72,18 @@ class HuggingfaceCallback(ModelCheckpoint):
                 env_cfg=pl_module.env_cfg,
                 run_id=run_id,
                 model_identifier=pl_module.__class__.__name__,
+                hub_version=pl_module.hub_version,
                 # An MLflow logger's name is the experiment id and its version the run id.
                 log_dir=Path(trainer.logger.save_dir, str(trainer.logger.name), str(trainer.logger.version)),
                 mp4_dir=mp4_dir,
             ),
             upload_model=self.upload_model,
         )
+
+    def on_train_epoch_end(self, trainer: Trainer, pl_module: LitRLModule[Any]) -> None:  # type: ignore[override]
+        """Save the epoch if it is the best; one whose validation did not log the monitored metric is no candidate."""
+        if self.monitor in trainer.callback_metrics:
+            super().on_train_epoch_end(trainer, pl_module)
 
     def load_state_dict(self, state_dict: dict[str, Any]) -> None:
         """Restore the best score of the run a checkpoint comes from, so that a resumed run has to beat it."""

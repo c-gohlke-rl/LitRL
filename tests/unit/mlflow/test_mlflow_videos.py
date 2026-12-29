@@ -49,13 +49,11 @@ def test_alphago_validation_videos_are_logged_to_the_run(tmp_path: Path, monkeyp
     trainer.fit(model)
 
     videos = mlflow_logger.experiment.list_artifacts(mlflow_logger.run_id, "videos")
-    # One video per agent (actor, critic) and opponent (mcts_10, mcts_250, random), and nothing else.
+    # One video per agent (actor, critic) and opponent that plays in the first epoch, and nothing else.
     assert sorted(Path(video.path).name for video in videos) == [
         "actor_mcts_10-epoch-0000.mp4",
-        "actor_mcts_250-epoch-0000.mp4",
         "actor_random-epoch-0000.mp4",
         "critic_mcts_10-epoch-0000.mp4",
-        "critic_mcts_250-epoch-0000.mp4",
         "critic_random-epoch-0000.mp4",
     ]
     assert all(video.file_size > 0 for video in videos)
