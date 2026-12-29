@@ -60,7 +60,8 @@ def test_game_after_a_reset_is_searched_from_an_empty_tree(agent: MCTSAgent, con
     for _ in range(MOVES):
         agent.step(connect_four, agent.get_action(connect_four))
 
-    agent.reset(connect_four)
+    connect_four.reset()
+    agent.on_reset(connect_four)
     agent.get_action(connect_four)
 
     assert agent.mcts is not None

@@ -98,7 +98,8 @@ def gen_dataset(buffer_size: int, *, simulations: int, seed: int) -> Experience:
         if step % log_every == 0:
             logger.info(f"Generating the MCTS dataset: step {step} of {buffer_size}")
         if done:
-            mcts_agent.reset(env)
+            env.reset()
+            mcts_agent.on_reset(env)
             obs = env.observe(env.agent_selection)
         # compute
         mcts_agent.get_action(env)
