@@ -10,6 +10,7 @@ env:
   val_opponent:
     agent: mcts
     simulations: 500
+    exploration: 1.0 # weight of the visit counts against the mean outcomes in the search
 
 model:
   id: masac

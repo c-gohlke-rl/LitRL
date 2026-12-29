@@ -38,7 +38,7 @@ class TestMCTS:
         mcts_config = MCTSConfig(
             simulations=1,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         steer(mcts.root, action=3)
@@ -51,7 +51,7 @@ class TestMCTS:
         mcts_config = MCTSConfig(
             simulations=1,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         steer_after(mcts, connect_four, first_action=2, second_action=4)
@@ -66,7 +66,7 @@ class TestMCTS:
         mcts_config = MCTSConfig(
             simulations=1,
             evaluation_strategy=VanillaRollout(rollout_agent=HardcodedRolloutAgent(actions=iter([3]))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         steer_after(mcts, connect_four, first_action=2, second_action=2)
@@ -81,7 +81,7 @@ class TestMCTS:
         mcts_config = MCTSConfig(
             simulations=1,
             evaluation_strategy=VanillaRollout(rollout_agent=HardcodedRolloutAgent(actions=iter([2, 4]))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         steer_after(mcts, connect_four, first_action=2, second_action=2)
@@ -99,7 +99,7 @@ class TestMCTS:
         mcts_config = MCTSConfig(
             simulations=simulations,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         mcts.get_action()
@@ -114,7 +114,7 @@ class TestMCTS:
         mcts_config = MCTSConfig(
             simulations=simulations,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         mcts = MCTS(env=connect_four, cfg=mcts_config)
         mcts.get_action()
@@ -128,7 +128,7 @@ class TestMCTS:
         mcts_config = MCTSConfig(
             simulations=simulations,
             evaluation_strategy=VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED))),
-            selection=UcbSelection(),
+            selection=UcbSelection(exploration_coef=1),
         )
         agent = MCTSAgent(mcts_config)
         action = agent.get_action(connect_four)

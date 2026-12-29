@@ -132,7 +132,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         selection: Selection
         match self.cfg.self_play_selection:
             case SelectionRule.UCB:
-                selection = UcbSelection()
+                selection = UcbSelection(exploration_coef=self.cfg.self_play_exploration)
             case SelectionRule.PUCT:
                 selection = PuctSelection(
                     ActorPrior(copy.deepcopy(self.actor).cpu(), temperature=self.cfg.self_play_prior_temperature),
@@ -177,6 +177,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                 experience = gen_dataset(
                     buffer_size=self.cfg.warm_start_steps,
                     simulations=self.cfg.dataset_simulations,
+                    exploration_coef=self.cfg.dataset_exploration,
                     seed=self.cfg.seed + 3,
                 )
             else:
