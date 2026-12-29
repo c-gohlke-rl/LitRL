@@ -55,7 +55,6 @@ dependencies = [
   "PyYAML==6.0.3",
   "typing-extensions==4.16.0",
   "GitPython==3.2.1",
-  "pydantic-settings==2.16.4",
   "cvxpy==1.10.0",
   "plotly==7.3.0",
   "kaleido==1.5.2",
