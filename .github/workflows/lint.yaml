@@ -29,9 +29,9 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
-          enable-cache: true
+          enable-cache: false
       - name: Install python dependencies
         run: |
-          make install-lint
+          make install-dev
       - name: Run ${{ matrix.tool }}
         run: uv run --no-sync python -m scripts.lint.${{ matrix.tool }} --pipeline
