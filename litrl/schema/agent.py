@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Literal, Union
 
-from pydantic import ConfigDict, PositiveFloat
+from pydantic import ConfigDict, PositiveFloat, PositiveInt
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
 
@@ -33,3 +33,16 @@ class MCTSOpponentSchema:
 
 
 OpponentSchema = Union[RandomOpponentSchema, MCTSOpponentSchema]
+
+
+@pydantic_dataclass(frozen=True, config=ConfigDict(extra="forbid"))
+class RandomValOpponentSchema(RandomOpponentSchema):
+    every_n_epochs: PositiveInt
+
+
+@pydantic_dataclass(frozen=True, config=ConfigDict(extra="forbid"))
+class MCTSValOpponentSchema(MCTSOpponentSchema):
+    every_n_epochs: PositiveInt
+
+
+ValOpponentSchema = Union[RandomValOpponentSchema, MCTSValOpponentSchema]

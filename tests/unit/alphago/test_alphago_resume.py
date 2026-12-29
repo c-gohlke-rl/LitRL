@@ -16,7 +16,7 @@ OVERRIDES = [
     "model.cfg.warm_start_steps=20",
     "model.cfg.buffer.batch_size=4",
     "model.cfg.val_episodes=1",
-    "model.cfg.val_opponents=[{agent: random}]",
+    "model.cfg.val_opponents=[{agent: random, every_n_epochs: 1}]",
 ]
 
 
@@ -52,3 +52,25 @@ def test_resumed_alphago_run_keeps_its_dataset(tmp_path: Path, monkeypatch: pyte
 
     kept = len(first.buffer)  # the resumed run adds the self-play games of its own epoch after them
     assert torch.equal(resumed.buffer[:kept]["visits"], first.buffer[:kept]["visits"])
+
+
+def test_only_an_epoch_that_plays_every_opponent_saves_a_checkpoint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("HF_DATASET_REPO", raising=False)
+    overrides = [
+        *OVERRIDES,
+        "model.cfg.self_play_games=0",
+        "model.cfg.val_opponents=[{agent: random, every_n_epochs: 1}, "
+        "{agent: mcts, simulations: 3, exploration: 1.0, every_n_epochs: 2}]",
+    ]
+    cfg = get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides)
+    first, second, resumed = (make_model(cfg) for _ in range(3))
+    assert isinstance(first, AlphaGo)
+    assert isinstance(second, AlphaGo)
+    assert isinstance(resumed, AlphaGo)
+
+    assert fit(first, tmp_path.joinpath("one_epoch"), max_epochs=1) == ""
+    checkpoint = fit(second, tmp_path.joinpath("three_epochs"), max_epochs=3)
+    assert "epoch=1" in Path(checkpoint).name
+    assert fit(resumed, tmp_path.joinpath("resumed"), max_epochs=3, ckpt_path=checkpoint) == checkpoint

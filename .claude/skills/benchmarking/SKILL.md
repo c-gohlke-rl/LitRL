@@ -12,7 +12,7 @@ There is no separate benchmark script: a run is `python -m litrl` with `key=valu
 ## How results are recorded
 
 - **Store**: a file-based MLflow store at `~/mlflow` (`trainer.logger.save_dir` in the config), shared by every checkout and worktree.
-- **Metrics**: `val_reward` (once per epoch) and `epoch` for every model. SAC and MASAC add `episode_reward`,
+- **Metrics**: `val_reward` (once per epoch; for AlphaGo only in the epochs that play all `val_opponents`, every 10th by default) and `epoch` for every model. SAC and MASAC add `episode_reward`,
   `critic_loss`, `td_error_q1` and `td_error_q2` (each critic's mean absolute TD error, in Q units), `actor_loss`, `alpha`,
   `entropy`, `q` and `logits_std` (0 when the policy no longer looks at the state),
   AlphaGo `actor_loss`, `critic_loss`, `actor_effective_moves`, one reward per validation pairing (`actor_reward_mcts_250`), the same reward in each seat
@@ -37,6 +37,7 @@ Do these in order. Each one has cost a run or a night when skipped.
    Don't start when the load is above the number of cores, free memory is below 15%, or the laptop is on battery; say why instead.
 3. **Smoke-test the exact command.** Run it with `trainer.max_epochs=1 trainer.limit_train_batches=200` and a scratch
    `trainer.logger.save_dir`, and read the result: the run ends without error, logs its metrics, and writes a checkpoint.
+   AlphaGo logs `val_reward` and writes a checkpoint only every 10th epoch: smoke-test it with `trainer.max_epochs=10`.
    For SAC and MASAC also read `logits_std` over a few thousand steps: at 0 the policy is dead and the long run is pointless.
 4. **Start the new functionality first.** The variant under test runs before any baseline (see `CLAUDE.md`). Until its
    results are meaningful and the change is a candidate for merging, don't run a comparison: refer to previous runs,
