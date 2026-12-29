@@ -140,7 +140,7 @@ def test_a_higher_temperature_evens_out_the_actor_prior(connect_four: ConnectFou
     assert even[FAVOURITE] / even[0] == pytest.approx(np.exp(1), rel=1e-4)
 
 
-def test_puct_search_spends_its_simulations_on_the_actors_move(connect_four: ConnectFour) -> None:
+def test_puct_search_tries_every_move_once_then_follows_the_actor(connect_four: ConnectFour) -> None:
     evaluator = AlphagoEvaluator(DrawCritic(obs_shape=OBS_SIZE, hidden_size=8))
     prior = ActorPrior(FavouriteActor(OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS), temperature=1)
     puct = MCTS(
@@ -150,7 +150,7 @@ def test_puct_search_spends_its_simulations_on_the_actors_move(connect_four: Con
     ucb = MCTS(connect_four, MCTSConfig(SIMULATIONS, evaluator, selection=UcbSelection()))
 
     assert puct.get_action() == FAVOURITE
-    assert puct.root.edges[FAVOURITE].visits > SIMULATIONS / 2
+    assert puct.root.edges[FAVOURITE].visits == SIMULATIONS - (N_ACTIONS - 1)
     assert ucb.root.edges[FAVOURITE].visits <= SIMULATIONS / N_ACTIONS + 1
 
 
