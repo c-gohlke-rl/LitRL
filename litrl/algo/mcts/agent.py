@@ -4,7 +4,6 @@ from typing import TYPE_CHECKING
 
 from loguru import logger
 
-from litrl.algo.mcts.expansion import expand
 from litrl.algo.mcts.mcts import MCTS
 from litrl.algo.mcts.typing import MultiAgentMctsEnv
 from litrl.common.agent import Agent
@@ -66,7 +65,7 @@ class MCTSAgent(Agent[MultiAgentMctsEnv, int]):
         self.mcts.root = self.mcts.root.new_root(action)
         if len(self.mcts.root.edges) == 0:
             # was not expanded, probably small simulation count.
-            expand(self.mcts.root.env, self.mcts.root)
+            self._cfg.selection.expand(self.mcts.root.env, self.mcts.root)
 
     def reset(self, env: MultiAgentMctsEnv) -> None:
         """Reset the environment and start the new game with an empty tree."""
