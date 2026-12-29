@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-from litrl.algo.mcts.rollout import EvaluationStrategy  # noqa: TCH001
-from litrl.algo.mcts.selection import Selection  # noqa: TCH001
+if TYPE_CHECKING:
+    from litrl.algo.mcts.rollout import EvaluationStrategy
+    from litrl.algo.mcts.selection import Selection
 
 
 @dataclass
