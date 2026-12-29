@@ -10,7 +10,7 @@ from pydantic import ConfigDict, NonNegativeInt, PositiveFloat, PositiveInt, fie
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
 from litrl.env.typing import EnvType
-from litrl.schema.agent import OpponentSchema  # noqa: TCH001
+from litrl.schema.agent import OpponentSchema
 
 
 class NetworkType(Enum):
@@ -49,7 +49,6 @@ class ModelConfigSchema(Generic[EnvType]):
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))
 class SacConfigSchema(ModelConfigSchema[EnvType]):
     target_entropy_scale: float
-    epsilon: float  # chance of a random action in place of the actor's
     gamma: float  # discount of future rewards
     tau: float  # share of the critic copied into its target after each training step
 
@@ -72,11 +71,13 @@ class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
     dataset: str | None
     warm_start_steps: PositiveInt  # steps of the generated dataset; not read when `dataset` is set
     dataset_simulations: PositiveInt  # MCTS simulations per step of the generated dataset; not read either
+    dataset_exploration: PositiveFloat  # weight of the visit counts in that search; not read either
     # Games per epoch that an MCTS on the critic plays against itself and adds to the dataset; 0 for none.
     self_play_games: NonNegativeInt
     self_play_simulations: PositiveInt  # MCTS simulations per move of those games
     self_play_selection: SelectionRule  # how the search of those games picks the moves it explores
-    self_play_exploration: PositiveFloat  # weight of the actor's probabilities under `puct`; not read under `ucb`
+    # Weight of the search's exploration term: the actor's probabilities under `puct`, the visit counts under `ucb`.
+    self_play_exploration: PositiveFloat
     self_play_prior_temperature: PositiveFloat  # divides the actor's logits under `puct`; not read under `ucb`
     # Validation plays every opponent in turn; metrics and videos carry the opponent's name.
     val_opponents: list[OpponentSchema]

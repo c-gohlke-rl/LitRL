@@ -3,8 +3,8 @@ from __future__ import annotations
 from pydantic import ConfigDict
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
-from litrl.schema.callback import CallbackSchema  # noqa: TCH001
-from litrl.schema.logger import LoggerSchema  # noqa: TCH001
+from litrl.schema.callback import CallbackSchema
+from litrl.schema.logger import LoggerSchema
 
 
 @pydantic_dataclass(frozen=True, config=ConfigDict(extra="forbid"))

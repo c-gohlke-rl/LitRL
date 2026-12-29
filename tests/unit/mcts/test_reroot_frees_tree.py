@@ -24,7 +24,9 @@ MOVES = 3
 @pytest.fixture()
 def agent() -> MCTSAgent:
     rollout = VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
-    return MCTSAgent(MCTSConfig(simulations=SIMULATIONS, evaluation_strategy=rollout, selection=UcbSelection()))
+    return MCTSAgent(
+        MCTSConfig(simulations=SIMULATIONS, evaluation_strategy=rollout, selection=UcbSelection(exploration_coef=1))
+    )
 
 
 def test_moving_the_root_frees_the_moves_not_played(agent: MCTSAgent, connect_four: ConnectFour) -> None:

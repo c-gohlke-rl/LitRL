@@ -20,7 +20,9 @@ STACKED = [0, 0, 0, 0, 0, 0]  # six moves that fill column 0
 @pytest.fixture()
 def agent() -> MCTSAgent:
     rollout = VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
-    return MCTSAgent(MCTSConfig(simulations=SIMULATIONS, evaluation_strategy=rollout, selection=UcbSelection()))
+    return MCTSAgent(
+        MCTSConfig(simulations=SIMULATIONS, evaluation_strategy=rollout, selection=UcbSelection(exploration_coef=1))
+    )
 
 
 def game_at(moves: list[int]) -> ConnectFour:
