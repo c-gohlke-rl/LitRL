@@ -443,9 +443,9 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
 
     def train_dataloader(self) -> BufferLoader:
         # A resumed run already holds the experience of its checkpoint.
-        if self.cfg.warm_start_steps is not None and len(self.buffer) == 0:
-            logger.info(f"Warm start, collecting {int(self.cfg.warm_start_steps)} steps with a random policy")
-            for _ in range(int(self.cfg.warm_start_steps)):
+        if len(self.buffer) == 0:
+            logger.info(f"Warm start, collecting {self.cfg.warm_start_steps} steps with a random policy")
+            for _ in range(self.cfg.warm_start_steps):
                 action = self.random_action(self.mask)
                 self.experience_step(action)
         return BufferLoader(self.buffer)

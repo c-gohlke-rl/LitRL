@@ -35,7 +35,7 @@ class ModelConfigSchema(Generic[EnvType]):
     buffer: BufferSchema
     network: NetworkType
     val_episodes: PositiveInt  # episodes per validation; their mean reward picks the best checkpoint
-    warm_start_steps: int | None = None
+    warm_start_steps: PositiveInt  # steps of experience collected before the first training step
 
     @field_validator("lr")
     @classmethod
