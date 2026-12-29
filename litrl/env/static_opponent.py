@@ -77,13 +77,11 @@ class StaticOpponentEnv(Env[ObsType, ActType]):
             self._opponent_step()
             terminated = terminated or bool(self.env.terminations[self._opponent_name])
             truncated = truncated or bool(self.env.truncations[self._opponent_name])
-        info = self.env.infos[self.env.agent_selection]
         observation = self.env.observe(self._agent_name)
-        info["action_mask"] = observation["action_mask"]
         return (
             observation["observation"],
             self.env._cumulative_rewards[self._agent_name],  # noqa: SLF001
             terminated,
             truncated,
-            info,
+            {**self.env.infos[self.env.agent_selection], "action_mask": observation["action_mask"]},
         )
