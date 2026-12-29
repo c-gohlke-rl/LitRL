@@ -85,8 +85,6 @@ Signs that a SAC or MASAC run is unstable, and what addressed them on Breakout:
 | `entropy` far from `target_entropy` for a long time | the temperature cannot reach its target | another target, then the learning rate |
 | `episode_reward` rising, `val_reward` flat | validation is noisy or lags | more `val_episodes`, more steps before judging |
 
-`actor_loss` is minus the value the policy expects, about `-(q + alpha * entropy) / n_actions`: it has no floor and is not a sign of health.
-
 ## Read the results
 
 Filter on the config. Param values are strings and keys with a slash need backticks.
