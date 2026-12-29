@@ -6,8 +6,6 @@ from typing import TYPE_CHECKING, Any, Generic, List, Type, TypeVar
 if TYPE_CHECKING:
     from typing_extensions import Self
 
-from typing import Union
-
 from pydantic import ConfigDict, NonNegativeInt, PositiveFloat, PositiveInt, field_validator
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
@@ -104,10 +102,4 @@ class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
         return val_opponents
 
 
-AnyModelConfigSchema = Union[
-    MultiagentConfigSchema[EnvType],
-    SacConfigSchema[EnvType],
-    AlphaGoConfigSchema[EnvType],
-    ModelConfigSchema[EnvType],
-]
 ModelConfigSchemaType = TypeVar("ModelConfigSchemaType", bound=ModelConfigSchema[Any])
