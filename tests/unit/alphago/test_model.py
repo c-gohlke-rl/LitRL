@@ -46,6 +46,7 @@ def test_alphago_config_sets_the_validation_episodes() -> None:
         "dataset_exploration",
         "self_play_games",
         "self_play_simulations",
+        "held_out_games",
         "self_play_selection",
         "self_play_exploration",
         "self_play_prior_temperature",

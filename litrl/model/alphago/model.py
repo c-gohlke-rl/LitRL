@@ -117,16 +117,22 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                 games=self.cfg.self_play_games,
                 np_random=self.self_play_generator,
             )
-            self._log_fresh_games_loss(experience)
             self.buffer.extend(experience.to_tensordict())
             # The number of moves a search spreads its simulations over: 1 when all go to one move, k when k share them.
             effective_moves = Categorical(probs=experience.visits).entropy().exp().mean()
             self.log("self_play_effective_moves", effective_moves, batch_size=1)
             self.log("self_play_game_length", len(experience) / self.cfg.self_play_games, batch_size=1)
+        if self.cfg.held_out_games > 0:
+            held_out = self_play(
+                self._self_play_mcts_config(),
+                games=self.cfg.held_out_games,
+                np_random=self.self_play_generator,
+            )
+            self._log_held_out_loss(held_out)
 
     @torch.no_grad()
-    def _log_fresh_games_loss(self, experience: Experience) -> None:
-        """Log the losses on games the networks have not trained on yet.
+    def _log_held_out_loss(self, experience: Experience) -> None:
+        """Log the losses on games that are never trained on.
 
         Next to `actor_loss` and `critic_loss` of the training batches, they tell memorising the buffer from learning
         the game: the training losses fall in both cases, these only in the second.
@@ -135,8 +141,8 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         obs = experience.obs.squeeze(1).float()
         actor_loss = self.actor_criterion(self.actor(obs), experience.visits.squeeze(1))
         critic_loss = self.critic_criterion(self.critic(obs), experience.root_value.float())
-        self.log("fresh_games_actor_loss", actor_loss, batch_size=1)
-        self.log("fresh_games_critic_loss", critic_loss, batch_size=1)
+        self.log("held_out_actor_loss", actor_loss, batch_size=1)
+        self.log("held_out_critic_loss", critic_loss, batch_size=1)
 
     def _self_play_mcts_config(self) -> MCTSConfig:
         """Return the search settings of the self-play games, with copies of the networks as they are now.

@@ -23,6 +23,7 @@ OBS_SIZE = 84
 N_ACTIONS = 7
 FAVOURITE = 5
 GAMES = 3
+HELD_OUT_GAMES = 2
 SIMULATIONS = 10
 WARM_START_STEPS = 8
 SHORTEST_GAME = 7  # moves until the first player can have four in a row
@@ -75,6 +76,7 @@ def test_each_epoch_adds_the_configured_self_play_games(
         "model.cfg.dataset_simulations=1",
         f"model.cfg.self_play_games={games}",
         f"model.cfg.self_play_simulations={SIMULATIONS}",
+        f"model.cfg.held_out_games={HELD_OUT_GAMES}",
         "model.cfg.buffer.batch_size=4",
     ]
     model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
@@ -101,10 +103,11 @@ def test_each_epoch_adds_the_configured_self_play_games(
     if games > 0:
         assert 1 <= float(logged["self_play_effective_moves"]) <= columns
         assert float(logged["self_play_game_length"]) >= SHORTEST_GAME
-        # Untrained networks: the actor is about as wrong as a uniform guess, the critic within the value range.
-        assert float(logged["fresh_games_actor_loss"]) == pytest.approx(math.log(columns), abs=0.5)
-        assert 0 < float(logged["fresh_games_critic_loss"]) <= 1
     assert 1 <= float(logged["actor_effective_moves"]) <= columns + 1e-4
+    # The held-out games are played but not stored: the buffer holds the starts of the self-play games only (above).
+    # Untrained networks: the actor is about as wrong as a uniform guess, the critic within the value range.
+    assert float(logged["held_out_actor_loss"]) == pytest.approx(math.log(columns), abs=0.5)
+    assert 0 < float(logged["held_out_critic_loss"]) <= 1
 
 
 class FavouriteActor(Actor):
