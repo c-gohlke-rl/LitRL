@@ -89,9 +89,10 @@ follow-ups) goes below in foldable `<details>` sections, one per topic, each wit
 - **Enums over strings.** A value that is one of a fixed set of names (a model, a network type) is an `Enum`, not a
   `str` or a `Literal`. Use `.value` only where the name leaves Python, such as a path or a config file.
 - **Published models.** Runs are published to `models/<env>/<model>/v<hub_version>/` on the Hub, and only that folder is
-  read. Raise `hub_version` of the model class in a change after which published runs no longer load, or after which their
-  `val_reward` no longer compares with new runs. The same change needs a run in the new folder before it is merged: a
-  retrained one, or a converted one when its score still holds. Old folders stay until the deployed demo has moved on.
+  read. Increment `hub_version` of the model class in a change after which published runs no longer load, or after
+  which their `val_reward` no longer compares with new runs. The same change needs a run in the new folder before it is
+  merged: a retrained one, or a converted one when its score still holds. Old folders stay until the deployed demo has
+  moved on.
 - **Logging.** `loguru` only, no `print` in the library.
 - **Tests.** Assert on outputs, not only that nothing raised. Don't add a test for a trivial change. Test file
   basenames are unique across the repo: test directories are not packages, so a duplicate breaks collection for the
