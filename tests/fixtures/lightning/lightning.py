@@ -55,7 +55,6 @@ def post_training(
         enable_progress_bar=False,
     )
     trainer.fit(boring_model)
-    callback.uploader.staging_dir = local_path
     return boring_model, callback
 
 
@@ -85,7 +84,10 @@ def mlflow_post_training_trainer(
 @pytest.fixture()
 def post_training_huggingface_callback(
     post_training: tuple[BoringValRewardLoggingActor, HuggingfaceCallback],
+    tmp_path: Path,
 ) -> Generator[HuggingfaceCallback, None, None]:
     callback = post_training[1]
+    # An upload leaves the uploader pointing at a staging directory that is gone.
+    callback.uploader.staging_dir = tmp_path
     yield post_training[1]
     callback.uploader.model_operations = []

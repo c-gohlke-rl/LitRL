@@ -16,6 +16,7 @@ jobs:
     if: "!startsWith(github.event.head_commit.message, 'Bump version to ')"
     name: "Test Python 3.13 on ubuntu-latest"
     runs-on: "ubuntu-latest"
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,7 +25,7 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
-          enable-cache: true
+          enable-cache: false
       - name: Install python dependencies
         run: |
           make install-test
@@ -39,6 +40,7 @@ jobs:
     if: "!startsWith(github.event.head_commit.message, 'Bump version to ')"
     name: "Test Colab notebooks Python"
     runs-on: "ubuntu-latest"
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,7 +49,7 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
-          enable-cache: true
+          enable-cache: false
       - name: Install python dependencies
         # The notebook's own `!uv pip install --system litrl` is there for Colab. `--system` skips the
         # uv environment, so that cell cannot replace the checkout: the notebook is tested against this commit,

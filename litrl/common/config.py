@@ -6,7 +6,6 @@ from typing import Any
 
 import yaml
 from loguru import logger
-from pydantic_settings import SettingsConfigDict
 
 from litrl.schema.config import ConfigSchema
 
@@ -24,25 +23,27 @@ class ConfigId(Enum):
     ALPHAGO_CONNECT_FOUR = "alphago_connect_four"
 
 
-def parse_overrides(overrides: list[str]) -> dict[str, Any]:
-    """Turn `a.b=value` strings into the nested dict they set; each value is read as YAML."""
-    parsed: dict[str, Any] = {}
+def apply_overrides(fields: dict[str, Any], overrides: list[str]) -> None:
+    """Set each `a.b=value` in the nested `fields`: the value is read as YAML and replaces what `a.b` held."""
     for override in overrides:
-        dotted_key, _, value = override.partition("=")
+        dotted_key, separator, value = override.partition("=")
+        if not separator:
+            msg = f"Override '{override}' sets no value: write it as a.b=value"
+            raise ValueError(msg)
         *parents, key = dotted_key.split(".")
-        node = parsed
+        node = fields
         for parent in parents:
-            node = node.setdefault(parent, {})
+            if not isinstance(node.get(parent), dict):
+                node[parent] = {}
+            node = node[parent]
         node[key] = yaml.safe_load(value)
-    return parsed
 
 
 def get_config(name: ConfigId, overrides: list[str] | None = None) -> ConfigSchema[Any]:
     """Read `litrl/config/<name>.yaml` and apply `a.b=value` overrides on top of it."""
-
-    class Config(ConfigSchema[Any]):
-        model_config = SettingsConfigDict(yaml_file=CONFIG_DIR.joinpath(f"{name.value}.yaml"))
-
-    cfg = Config(**parse_overrides(overrides or []))
+    with CONFIG_DIR.joinpath(f"{name.value}.yaml").open() as file:
+        fields = yaml.safe_load(file)
+    apply_overrides(fields, overrides or [])
+    cfg = ConfigSchema[Any](**fields)
     logger.info(f"config is \n{yaml.safe_dump(cfg.model_dump(mode='json'))}")
     return cfg
