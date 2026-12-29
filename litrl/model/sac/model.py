@@ -210,7 +210,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         else:
             storage = FilledMemmapStorage(max_size=self.cfg.buffer.max_size)
         self.buffer = TensorDictReplayBuffer(storage=storage, batch_size=self.cfg.buffer.batch_size)
-        # fake warning in torchmetrics 1.2.1
+        # A running mean that is read while its window is empty warns: MaSac reads it at the end of every epoch.
         warnings.filterwarnings(
             "ignore",
             message=".*The ``compute`` method of metric MeanMetric was*",
