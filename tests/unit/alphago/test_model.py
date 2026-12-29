@@ -62,7 +62,7 @@ def test_validation_opponents_come_from_the_config() -> None:
     assert isinstance(model, AlphaGo)
     assert list(model.opponents) == ["mcts_10", "mcts_250", "random"]
 
-    overrides = ["model.cfg.val_opponents=[{agent: mcts, simulations: 3, exploration: 2.5}]"]
+    overrides = ["model.cfg.val_opponents=[{agent: mcts, every_n_epochs: 1, simulations: 3, exploration: 2.5}]"]
     model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
     assert isinstance(model, AlphaGo)
     assert list(model.opponents) == ["mcts_3"]
@@ -98,7 +98,7 @@ def test_validation_plays_the_configured_games_per_pairing(monkeypatch: pytest.M
 
     model.validation_step(None)
 
-    pairings = len(model.opponents) * 2  # the actor and the critic each meet every opponent
+    pairings = 2 * 2  # the actor and the critic each meet the two opponents of every epoch
     assert len(games) == pairings * VAL_EPISODES
     assert len(videos) == len(set(videos)) == pairings
     assert -1 <= logged["val_reward"] <= 1
@@ -124,7 +124,7 @@ def test_validation_alternates_the_seats_in_every_pairing_and_epoch(monkeypatch:
     seats.clear()
     model.validation_step(None)
 
-    pairings = len(model.opponents) * 2
+    pairings = 2 * 2
     assert first_validation == [True, False, True, False, True, False] * pairings
     assert seats == first_validation
 
@@ -132,7 +132,8 @@ def test_validation_alternates_the_seats_in_every_pairing_and_epoch(monkeypatch:
 def test_validation_logs_the_reward_in_each_seat_and_the_mean_reward(monkeypatch: pytest.MonkeyPatch) -> None:
     overrides = [
         "model.cfg.val_episodes=6",
-        "model.cfg.val_opponents=[{agent: random}, {agent: mcts, simulations: 3, exploration: 1.0}]",
+        "model.cfg.val_opponents=[{agent: random, every_n_epochs: 1}, "
+        "{agent: mcts, every_n_epochs: 1, simulations: 3, exploration: 1.0}]",
     ]
     model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
     assert isinstance(model, AlphaGo)
@@ -156,9 +157,39 @@ def test_validation_logs_the_reward_in_each_seat_and_the_mean_reward(monkeypatch
     assert logged["val_reward"] == pytest.approx(1 / 6)
 
 
+def test_an_opponent_of_every_third_epoch_is_logged_apart_from_val_reward(monkeypatch: pytest.MonkeyPatch) -> None:
+    random_opponent = "{agent: random, every_n_epochs: 1}"
+    mcts_opponent = "{agent: mcts, every_n_epochs: 3, simulations: 3, exploration: 1.0}"
+    overrides = ["model.cfg.val_episodes=2", f"model.cfg.val_opponents=[{random_opponent}, {mcts_opponent}]"]
+    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
+    assert isinstance(model, AlphaGo)
+    val_env: Any = model.val_env
+    monkeypatch.setattr(
+        model, "_play_validation_game", lambda _: 1.0 if val_env.opponent is model.opponents["random"] else -1.0
+    )
+    epochs_with_mcts = []
+    for epoch in range(6):
+        logged: dict[str, float] = {}
+        monkeypatch.setattr(AlphaGo, "current_epoch", epoch)
+        monkeypatch.setattr(model, "log", lambda name, value, logged=logged, **_: logged.update({name: float(value)}))
+
+        model.validation_step(None)
+
+        assert logged["val_reward"] == logged["actor_reward"] == logged["critic_reward"] == 1
+        if "actor_reward_mcts_3" in logged:
+            assert logged["actor_reward_mcts_3"] == logged["critic_reward_mcts_3"] == -1
+            epochs_with_mcts.append(epoch)
+    assert epochs_with_mcts == [2, 5]
+
+
 @pytest.mark.parametrize(
     "override",
-    ["model.cfg.network=cnn", "model.cfg.val_opponents=[{agent: random}, {agent: random}]"],
+    [
+        "model.cfg.network=cnn",
+        "model.cfg.val_opponents=[{agent: random, every_n_epochs: 1}, {agent: random, every_n_epochs: 1}]",
+        "model.cfg.val_opponents=[{agent: random, every_n_epochs: 2}]",
+        "model.cfg.val_opponents=[{agent: random}]",
+    ],
 )
 def test_alphago_rejects_a_setting_it_cannot_honour(override: str) -> None:
     with pytest.raises(ValidationError):

@@ -209,12 +209,15 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
 
     @torch.no_grad()
     def validation_step(self, batch: Any) -> None:
-        """Play against benchmark static opponent."""
+        """Play the opponents that are due this epoch; the mean reward against those of every epoch is `val_reward`."""
         del batch
-        rewards = {"actor": 0.0, "critic": 0.0}
+        rewards: dict[str, list[float]] = {"actor": [], "critic": []}
         val_env = cast(StaticOpponentEnv[Any, Any], self.val_env)
-        for opponent_name, opponent in self.opponents.items():
-            val_env.opponent = opponent
+        for opponent_cfg in self.cfg.val_opponents:
+            if (self.current_epoch + 1) % opponent_cfg.every_n_epochs != 0:
+                continue
+            opponent_name = opponent_cfg.name
+            val_env.opponent = self.opponents[opponent_name]
             # eval actor
             agents = {"actor": self.actor, "critic": self.critic}
             for agent_name, agent in agents.items():
@@ -244,17 +247,18 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                     if seat_games:  # a single game per pairing leaves the second seat without one
                         seat_reward = torch.tensor(np.mean(seat_games))
                         self.log(f"{agent_name}_reward_{opponent_name}_{seat}", seat_reward, batch_size=1)
-                rewards[agent_name] += pairing_reward
-        for agent_name, reward in rewards.items():
+                if opponent_cfg.every_n_epochs == 1:
+                    rewards[agent_name].append(pairing_reward)
+        for agent_name, pairing_rewards in rewards.items():
             self.log(
                 f"{agent_name}_reward",
-                torch.tensor(reward / len(self.opponents)),
+                torch.tensor(np.mean(pairing_rewards)),
                 prog_bar=True,
                 batch_size=1,
             )
         self.log(
             Metric.VAL_REWARD.value,
-            torch.tensor(np.mean(list(rewards.values())) / len(self.opponents)),
+            torch.tensor(np.mean(list(rewards.values()))),
             prog_bar=False,
             batch_size=1,
         )

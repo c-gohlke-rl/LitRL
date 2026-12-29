@@ -12,7 +12,7 @@ There is no separate benchmark script: a run is `python -m litrl` with `key=valu
 ## How results are recorded
 
 - **Store**: a file-based MLflow store at `~/mlflow` (`trainer.logger.save_dir` in the config), shared by every checkout and worktree.
-- **Metrics**: `val_reward` (once per epoch) and `epoch` for every model. SAC and MASAC add `episode_reward`,
+- **Metrics**: `val_reward` (once per epoch; for AlphaGo the mean over the `val_opponents` with `every_n_epochs: 1`) and `epoch` for every model. SAC and MASAC add `episode_reward`,
   `critic_loss`, `td_error_q1` and `td_error_q2` (each critic's mean absolute TD error, in Q units), `actor_loss`, `alpha`,
   `entropy`, `q` and `logits_std` (0 when the policy no longer looks at the state),
   AlphaGo `actor_loss`, `critic_loss`, `actor_effective_moves`, one reward per validation pairing (`actor_reward_mcts_250`), the same reward in each seat
