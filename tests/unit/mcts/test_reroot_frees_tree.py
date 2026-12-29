@@ -10,6 +10,7 @@ import pytest
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.rollout import VanillaRollout
+from litrl.algo.mcts.selection import UcbSelection
 from litrl.common.agent import RandomMultiAgent
 
 if TYPE_CHECKING:
@@ -23,7 +24,7 @@ MOVES = 3
 @pytest.fixture()
 def agent() -> MCTSAgent:
     rollout = VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
-    return MCTSAgent(MCTSConfig(simulations=SIMULATIONS, evaluation_strategy=rollout))
+    return MCTSAgent(MCTSConfig(simulations=SIMULATIONS, evaluation_strategy=rollout, selection=UcbSelection()))
 
 
 def test_moving_the_root_frees_the_moves_not_played(agent: MCTSAgent, connect_four: ConnectFour) -> None:
