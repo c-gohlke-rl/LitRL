@@ -57,7 +57,7 @@ def test_alphago_setting_cannot_be_left_empty(setting: str) -> None:
 def test_validation_opponents_come_from_the_config() -> None:
     model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR))
     assert isinstance(model, AlphaGo)
-    assert list(model.opponents) == ["mcts_10", "random"]
+    assert list(model.opponents) == ["mcts_10", "mcts_250", "random"]
 
     overrides = ["model.cfg.val_opponents=[{agent: mcts, simulations: 3}]"]
     model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
@@ -119,6 +119,26 @@ def test_validation_plays_both_seats_in_the_same_order_every_epoch(monkeypatch: 
 
     assert set(first_validation) == {True, False}
     assert seats == first_validation
+
+
+def test_validation_logs_the_win_rate_in_each_seat_and_the_mean_reward(monkeypatch: pytest.MonkeyPatch) -> None:
+    overrides = ["model.cfg.val_episodes=6", "model.cfg.val_opponents=[{agent: random}, {agent: mcts, simulations: 3}]"]
+    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
+    assert isinstance(model, AlphaGo)
+    logged: dict[str, float] = {}
+    monkeypatch.setattr(model, "log", lambda name, value, **_: logged.update({name: float(value)}))
+    val_env: Any = model.val_env
+    # The agent wins the games it opens and loses the others.
+    monkeypatch.setattr(model, "_play_validation_game", lambda _: 1.0 if val_env.agent_seat == "player_0" else -1.0)
+
+    model.validation_step(None)
+
+    pairings = [f"{agent}_{{}}_{opponent}" for agent in ("actor", "critic") for opponent in ("random", "mcts_3")]
+    for pairing in pairings:
+        assert logged[pairing.format("winrate") + "_player_0"] == 1
+        assert logged[pairing.format("winrate") + "_player_1"] == 0
+    rewards = [logged[pairing.format("reward")] for pairing in pairings]
+    assert logged["val_reward"] == pytest.approx(sum(rewards) / len(rewards))
 
 
 @pytest.mark.parametrize(

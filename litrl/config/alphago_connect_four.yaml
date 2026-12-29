@@ -28,6 +28,8 @@ model:
     val_opponents:
     - agent: mcts
       simulations: 10
+    - agent: mcts
+      simulations: 250
     - agent: random
     buffer:
       batch_size: 256

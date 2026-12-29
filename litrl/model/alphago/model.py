@@ -211,12 +211,15 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         """Play against benchmark static opponent."""
         del batch
         rewards = {"actor": 0.0, "critic": 0.0}
+        val_env = cast(StaticOpponentEnv[Any, Any], self.val_env)
         for opponent_name, opponent in self.opponents.items():
-            cast(StaticOpponentEnv[Any, Any], self.val_env).opponent = opponent
+            val_env.opponent = opponent
             # eval actor
             agents = {"actor": self.actor, "critic": self.critic}
             for agent_name, agent in agents.items():
                 pairing_reward = 0.0
+                games = {"player_0": 0, "player_1": 0}
+                wins = {"player_0": 0, "player_1": 0}
                 for game in range(self.cfg.val_episodes):
                     self.val_env.reset(
                         # Seeded once per pairing: the seats then vary between its games, in the same order every epoch.
@@ -227,13 +230,21 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                             "record": game == 0,  # one video per pairing
                         },
                     )
-                    pairing_reward += self._play_validation_game(agent) / self.cfg.val_episodes
+                    seat = val_env.agent_seat
+                    reward = self._play_validation_game(agent)
+                    pairing_reward += reward / self.cfg.val_episodes
+                    games[seat] += 1
+                    wins[seat] += reward > 0
                 self.log(
                     f"{agent_name}_reward_{opponent_name}",
                     torch.tensor(pairing_reward),
                     prog_bar=False,
                     batch_size=1,
                 )
+                for seat, played in games.items():
+                    if played > 0:  # the seats are drawn, so a few games can all land on one
+                        winrate = torch.tensor(wins[seat] / played)
+                        self.log(f"{agent_name}_winrate_{opponent_name}_{seat}", winrate, batch_size=1)
                 rewards[agent_name] += pairing_reward
         for agent_name, reward in rewards.items():
             self.log(
