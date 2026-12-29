@@ -164,11 +164,11 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     """
     try:
         get_hf_client()
-    except Exception:  # noqa: BLE001 pylint: disable=broad-exception-caught  # the game needs no Hub client
+    except Exception:  # noqa: BLE001  # the game needs no Hub client
         logger.exception("Could not build the Hugging Face client at startup")
     try:
         best_sac_agent()
-    except Exception:  # noqa: BLE001 pylint: disable=broad-exception-caught  # the other opponents need no policy
+    except Exception:  # noqa: BLE001  # the other opponents need no policy
         logger.exception("Could not load the Connect Four policy at startup")
     yield
 
