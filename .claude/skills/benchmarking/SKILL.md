@@ -1,6 +1,6 @@
 ---
 name: benchmarking
-description: Use when asked to benchmark, retrain or compare LitRL models (e.g. "benchmark SAC on CartPole", "compare these two configs", "how does lr affect LunarLander"). Covers how to launch runs, how to read the results back from MLflow by filtering on the config, and the traps that make results wrong or incomparable.
+description: Use when asked to benchmark, retrain or compare LitRL models (e.g. "benchmark SAC on CartPole", "compare these two configs", "how does lr affect LunarLander"). Covers what to check before a run, how to launch runs, how to watch and report on them while they train, how to read the results back from MLflow by filtering on the config, and the traps that make results wrong or incomparable.
 ---
 
 # Benchmarking LitRL models
@@ -25,6 +25,22 @@ There is no separate benchmark script: a run is `python -m litrl` with `key=valu
 - **Checkpoint**: the best one, in `~/mlflow/<experiment_id>/<run_id>/checkpoints/`, named `val_reward=…__epoch=…__step=….ckpt`.
   The experiment id is `0` only when MLflow created the store directory itself; in a directory that already existed it is a long generated number.
 
+## Before a run
+
+Do these in order. Each one has cost a run or a night when skipped.
+
+1. **Update the checkout.** `git fetch` and compare with `origin/main` before reading a config or starting a run:
+   a stale checkout trains old code and old values.
+2. **Check the machine.** `uptime` and `sysctl -n hw.ncpu` for the load, `memory_pressure | tail -1` for the free memory,
+   `pmset -g batt` for the power, `pgrep -fl "python.* -m litrl"` for the runs of other sessions.
+   Don't start when the load is above the number of cores, free memory is below 15%, or the laptop is on battery; say why instead.
+3. **Smoke-test the exact command.** Run it with `trainer.max_epochs=1 trainer.limit_train_batches=200` and a scratch
+   `trainer.logger.save_dir`, and read the result: the run ends without error, logs its metrics, and writes a checkpoint.
+   For SAC and MASAC also read `logits_std` over a few thousand steps: at 0 the policy is dead and the long run is pointless.
+4. **Start the new functionality first.** The variant under test runs before any baseline (see `CLAUDE.md`); compare it
+   with the baseline runs that exist.
+5. **Time the first epoch, then give the ETA** as steps per hour and hours to the end of the budget.
+
 ## Run
 
 ```bash
@@ -43,7 +59,32 @@ uv run -m litrl --config=sac_cartpole load_path=null \
 - Runs are independent processes, so variants can be started in parallel as background commands: at most 5 at a time,
   the rest queued. Watch the load and the memory while they run and stop the newest runs when either gets too high (see `CLAUDE.md`).
   The progress bar floods a log file; pipe it through `tr '\r' '\n' | grep --line-buffered -v "it/s"`.
-- Before a long run, check that the config works with a short one: `trainer.max_epochs=1 trainer.limit_train_batches=200`.
+
+## While a run trains
+
+Report every 30 minutes without being asked, and at once when the run stops or reaches its goal.
+
+- **Get woken, don't poll.** Start a background command that sleeps in a loop and exits after 30 minutes or when the
+  run's process is gone or the goal is reached, and start it again after each report. Check the process by its pid:
+  a `pgrep` pattern also matches the shell that runs it.
+- **Each report gives:** the step and the share of the budget done; the last validations next to the baseline's at
+  the same steps; the best value so far; the health metrics below; the load, the free memory and the power.
+- **Each report ends with a hypothesis:** is the run stable, on which evidence, and if not, what is the likely cause
+  and what would address it. Say what the next report should show if the hypothesis holds.
+- **Stop only what the hypothesis condemns.** A run that is slow but healthy keeps going. A run with a dead policy or a
+  diverging loss is stopped, changed and restarted, and the report says what changed.
+
+Signs that a SAC or MASAC run is unstable, and what addressed them on Breakout:
+
+| Sign | Meaning | What to try |
+|------|---------|-------------|
+| `logits_std` at 0, `val_reward` flat | the policy ignores the state: the actor's units died | a larger initial signal (He weights for `cnn`) |
+| `alpha` rising for tens of thousands of steps, `q` / `alpha` constant | the entropy bonus drowns the reward and the temperature has no grip | a lower or annealed entropy target |
+| `critic_loss` rising | read `td_error_q1` / `q` first: when the ratio is steady the critic is fine and `q` itself grows | what makes `q` grow, usually `alpha` |
+| `entropy` far from `target_entropy` for a long time | the temperature cannot reach its target | another target, then the learning rate |
+| `episode_reward` rising, `val_reward` flat | validation is noisy or lags | more `val_episodes`, more steps before judging |
+
+`actor_loss` is minus the value the policy expects, about `-(q + alpha * entropy) / n_actions`: it has no floor and is not a sign of health.
 
 ## Read the results
 
@@ -88,6 +129,8 @@ A difference counts only when it holds on converged curves and is larger than th
   If the curves still rise at the end of the budget, say so and don't call a winner.
 - **Count the validation games.** One point of `val_reward` is the mean of `model.cfg.val_episodes` games.
   With 20 games of a win/loss outcome a point moves by about ±0.2 on its own; raise `val_episodes` or average over epochs.
+- **Know how slow the reference is.** CleanRL's discrete SAC scores about 2 on Breakout at 100,000 steps and about 340 at
+  5 million. A variant judged at 150,000 steps of such an env is judged on noise: compare where the reference has started to climb.
 - **Check the mechanism, not only the score.** When a change is meant to trigger something (an opponent switch, a schedule),
   read the logged metrics of both variants to see when it triggered. The baseline may do it too, only later.
 - **Plot the per-epoch mean over seeds for each variant.** Draw it with plotly from the logged values, with a title, axis titles
@@ -95,7 +138,7 @@ A difference counts only when it holds on converged curves and is larger than th
 
 ## Traps
 
-1. **The default budget is 500 epochs of 5000 steps.** At roughly 5 to 6 minutes per epoch for SAC on a laptop CPU that is about two days. Set `trainer.max_epochs` on purpose.
+1. **The default budget is 500 epochs of 5000 steps.** At roughly 5 to 6 minutes per epoch for SAC on a laptop CPU that is about two days; SAC on Breakout frames takes about 15 minutes per epoch (20,000 steps per hour), so about five days. Set `trainer.max_epochs` on purpose.
 2. **The seed is fixed at 123.** Repeating a command gives a repeat, not a second sample. Vary `model.cfg.seed`.
 3. **The store is shared.** Runs of every branch and worktree land in `~/mlflow`, so filter on the config and on `tags.mlflow.source.git.branch` when branches differ in behaviour.
 4. **MLflow refuses the file store outside LitRL.** `import litrl` sets `MLFLOW_ALLOW_FILE_STORE=true`; a standalone script or `mlflow ui` has to set it itself or fails with a "maintenance mode" error.
@@ -105,4 +148,6 @@ A difference counts only when it holds on converged curves and is larger than th
 8. **A seed pins a run, not a comparison.** Two runs with the same config, seed and code on the same machine log the same metrics at every step, so a second sample needs another seed. Runs of two variants with the same seed are still not a matched pair: their curves part as soon as the changed value takes effect. Compare the variants over the same set of seeds.
 9. **A run resumes from its best checkpoint, not from its last epoch.** Only the best checkpoint is saved. `load_path=<checkpoint>` continues from it as a new MLflow run that saves a checkpoint only if it beats the score it started from. It keeps the replay buffer and the random streams. A SAC or MASAC run also keeps the training episode in progress, MASAC training opponent included. `trainer.max_epochs` counts the checkpoint's epochs too. `load_path=latest` picks the checkpoint itself: among the runs of the store with the same `tags.model`, `tags.env` and config `tags` that have a checkpoint, the one that ended last, however short; a run with no end time (killed, or still training) is taken only when none of them ended, the one started last first. It logs the run and the checkpoint it picked and fails when there is none.
 10. **Parallel runs share the CPU.** Six MASAC Connect Four runs side by side take about 3.4 minutes per epoch each on a laptop. Time the first epochs before giving an ETA.
-11. **A sleeping laptop pauses the runs.** They resume on wake, with nothing in the logs to show the gap. Keep the machine on power and start long runs under `caffeinate -i`.
+11. **A sleeping laptop pauses the runs.** They resume on wake, with nothing in the logs to show the gap; `pmset -g log | grep -E " Sleep  | Wake  "` shows it. Start long runs under `caffeinate -i -s` and keep the machine on power: neither flag prevents the sleep of a closed lid or of a low battery, which has cost whole nights.
+12. **A run can be killed for memory.** Claude Code stops background commands when the system is critically short of memory. Resume from the checkpoint and report it; don't count the run as done.
+13. **A resumed run is a new MLflow run.** Its curve continues under another run id, so a plot of one training has to join the runs, and steps between the checkpoint and the stop are trained twice.
