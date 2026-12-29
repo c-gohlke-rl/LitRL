@@ -38,7 +38,7 @@ class AppState:
 
     env: ConnectFour
     cpu_config: CpuConfig
-    agent: Agent[Any, int] | Agent[Any, np.int64] | None = None
+    agent: Agent[Any, int] | Agent[Any, np.int64]
 
     def __init__(self, np_random: np.random.Generator) -> None:
         self.np_random = np_random  # the bot's random rollouts and random moves draw from it
@@ -48,7 +48,7 @@ class AppState:
         self.human: ConnectFourAgentID = "player_0"  # the visitor opens every game, the bot replies
 
         self.cpu_config: CpuConfig = CpuConfig(agent_type=AgentType.MCTS, simulations=500)
-        self.set_agent(self.cpu_config)
+        self.agent = self.create_mcts_agent(self.cpu_config)
 
     def set_config(self, cpu_config: CpuConfig) -> None:
         logger.info(f"new cpu_config: {cpu_config}")
@@ -63,30 +63,26 @@ class AppState:
             return best_sac_agent()
         return RandomMultiAgent(self.np_random)
 
-    def can_reuse_mcts_computations(self, cpu_config: CpuConfig) -> bool:
-        return (
-            self.agent is not None
-            and isinstance(self.agent, MCTSAgent)
-            and self.agent.mcts is not None
-            and self.cpu_config.agent_type == AgentType.MCTS
-            and self.cpu_config.rollout_policy == cpu_config.rollout_policy
+    def create_mcts_agent(self, cpu_config: CpuConfig) -> MCTSAgent:
+        mcts_config = MCTSConfig(
+            simulations=cpu_config.simulations or DEFAULT_SIMULATIONS,
+            evaluation_strategy=VanillaRollout(rollout_agent=self.create_rollout(cpu_config.rollout_policy)),
+            selection=UcbSelection(),
         )
+        logger.debug("new MCTSAgent")
+        return MCTSAgent(cfg=mcts_config)
 
     def set_agent(self, cpu_config: CpuConfig) -> None:
         if cpu_config.agent_type == AgentType.MCTS:
-            if not self.can_reuse_mcts_computations(cpu_config):
-                mcts_config = MCTSConfig(
-                    simulations=cpu_config.simulations or DEFAULT_SIMULATIONS,
-                    evaluation_strategy=VanillaRollout(rollout_agent=self.create_rollout(cpu_config.rollout_policy)),
-                    selection=UcbSelection(),
-                )
-                self.agent = MCTSAgent(cfg=mcts_config)
-                logger.debug("set_agent: MCTSAgent")
-            else:
-                if self.agent is None or not isinstance(self.agent, MCTSAgent) or self.agent.mcts is None:
-                    raise ValueError
+            if (
+                isinstance(self.agent, MCTSAgent)
+                and self.agent.mcts is not None
+                and self.cpu_config.rollout_policy == cpu_config.rollout_policy
+            ):
                 # same rollout policy: keep the search tree, only the budget changes
                 self.agent.mcts.cfg.simulations = cpu_config.simulations or DEFAULT_SIMULATIONS
+            else:
+                self.agent = self.create_mcts_agent(cpu_config)
         elif cpu_config.agent_type == AgentType.RANDOM:
             self.agent = RandomMultiAgent(self.np_random)
         elif cpu_config.agent_type == AgentType.SAC:
@@ -96,8 +92,6 @@ class AppState:
             raise NotImplementedError(msg)
 
     def get_action(self) -> int:
-        if self.agent is None:
-            raise ValueError
         return int(self.agent.get_action(env=self.env))
 
     def is_over(self) -> bool:
