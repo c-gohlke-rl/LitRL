@@ -10,7 +10,7 @@ from pydantic import ConfigDict, NonNegativeInt, PositiveFloat, PositiveInt, fie
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
 from litrl.env.typing import EnvType
-from litrl.schema.agent import OpponentSchema  # noqa: TCH001
+from litrl.schema.agent import OpponentSchema
 
 
 class NetworkType(Enum):
