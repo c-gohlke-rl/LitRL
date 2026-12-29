@@ -25,9 +25,9 @@
                 src="https://github.com/c-gohlke-rl/LitRL/actions/workflows/lint.yaml/badge.svg?event=merge_group"
                 alt="Lint">
             </a>
-            <a href="https://codecov.io/gh/c-gohlke/LitRL" target="_blank">
+            <a href="https://codecov.io/gh/c-gohlke-rl/LitRL" target="_blank">
                 <img
-                src="https://codecov.io/gh/c-gohlke/LitRL/graph/badge.svg?token=NDPHZERUJJ"
+                src="https://codecov.io/gh/c-gohlke-rl/LitRL/graph/badge.svg"
                 alt="coverage">
             </a>
         </td>
