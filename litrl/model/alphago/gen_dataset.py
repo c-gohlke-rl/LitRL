@@ -55,7 +55,7 @@ def step_and_record(mcts_agent: MCTSAgent, env: ConnectFour, obs: Any, action: i
     """Play `action` on the position of `obs` and return the step, with the `stats` of the search on that position."""
     mcts_agent.step(env, action)
     next_obs, reward, terminated, truncated, _ = env.last()
-    return Experience(  # type: ignore[call-arg]
+    return Experience(
         obs=torch.tensor(obs["observation"]).flatten().unsqueeze(0),
         mask=torch.tensor(obs["action_mask"]).unsqueeze(0),
         action=torch.tensor(action).unsqueeze(0),
@@ -66,7 +66,7 @@ def step_and_record(mcts_agent: MCTSAgent, env: ConnectFour, obs: Any, action: i
         truncated=torch.tensor(truncated).unsqueeze(0),
         next_obs=torch.tensor(next_obs["observation"]).flatten().unsqueeze(0),
         batch_size=(1,),
-    )  # pylint: disable=no-member
+    )
 
 
 def gen_dataset(buffer_size: int, *, simulations: int, seed: int) -> Experience:
