@@ -26,7 +26,10 @@ class ConfigId(Enum):
 def apply_overrides(fields: dict[str, Any], overrides: list[str]) -> None:
     """Set each `a.b=value` in the nested `fields`: the value is read as YAML and replaces what `a.b` held."""
     for override in overrides:
-        dotted_key, _, value = override.partition("=")
+        dotted_key, separator, value = override.partition("=")
+        if not separator:
+            msg = f"Override '{override}' sets no value: write it as a.b=value"
+            raise ValueError(msg)
         *parents, key = dotted_key.split(".")
         node = fields
         for parent in parents:
