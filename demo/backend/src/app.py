@@ -15,7 +15,7 @@ from loguru import logger
 
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.env.typing import GymId, PettingZooId
-from src.app_state import AppState, best_alphago, best_sac_agent
+from src.app_state import AppState, best_alphago, best_sac_actor
 from src.huggingface.huggingface_client import HuggingFaceClient
 from src.typing import BotResponseType, CpuConfig, GridResponseType, ObserveResponseType
 
@@ -167,7 +167,7 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     except Exception:  # noqa: BLE001  # the game needs no Hub client
         logger.exception("Could not build the Hugging Face client at startup")
     try:
-        best_sac_agent()
+        best_sac_actor()
     except Exception:  # noqa: BLE001  # the other opponents need no policy
         logger.exception("Could not load the Connect Four policy at startup")
     try:

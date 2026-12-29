@@ -4,12 +4,14 @@ from functools import cache
 from threading import Lock
 from typing import TYPE_CHECKING, Any
 
+import torch
 from loguru import logger
 
 if TYPE_CHECKING:
     import numpy as np
 
     from litrl.env.connect_four import ConnectFour, ConnectFourAgentID
+    from litrl.model.sac.model import Actor
 
 from litrl import make_multiagent
 from litrl.algo.mcts.agent import MCTSAgent
@@ -21,7 +23,7 @@ from litrl.common.load import best_run_id, load
 from litrl.env.typing import PettingZooId
 from litrl.model.alphago.agents import ActorPrior, AlphagoEvaluator
 from litrl.model.alphago.model import AlphaGo
-from litrl.model.sac.agents import SacDeterministicAgent
+from litrl.model.sac.agents import SacDeterministicAgent, SacStochasticAgent
 from litrl.model.typing import ModelId
 from src.typing import AgentType, CpuConfig, GridResponseType, Player, RolloutPolicy
 
@@ -30,10 +32,11 @@ EXPLORATION_COEF = 1.0  # weight of the visit counts against the mean outcomes i
 
 
 @cache
-def best_sac_agent() -> SacDeterministicAgent:
+def best_sac_actor() -> Actor:
     """Load the best published Connect Four policy once; every game shares it, as it keeps no state between moves."""
     model = load(PettingZooId.CONNECT_FOUR, ModelId.MASAC, best_run_id(PettingZooId.CONNECT_FOUR, ModelId.MASAC))
-    return SacDeterministicAgent(model.actor)
+    actor: Actor = model.actor
+    return actor
 
 
 @cache
@@ -54,6 +57,7 @@ class AppState:
 
     def __init__(self, np_random: np.random.Generator) -> None:
         self.np_random = np_random  # the bot's random rollouts and random moves draw from it
+        self.torch_random = torch.Generator().manual_seed(int(np_random.integers(2**63)))  # as do its SAC rollouts
         self.env = make_multiagent(render_mode="rgb_array")
         self.env.reset(seed=123)
         self.lock = Lock()  # held while a move or a restart changes the game
@@ -72,7 +76,8 @@ class AppState:
 
     def create_rollout(self, rollout_policy: RolloutPolicy | None) -> Agent[Any, Any]:
         if rollout_policy == RolloutPolicy.SAC:
-            return best_sac_agent()
+            # Sampled moves: the search averages many rollouts of a position, and greedy ones are all the same game.
+            return SacStochasticAgent(best_sac_actor(), self.torch_random)
         return RandomMultiAgent(self.np_random)
 
     def create_mcts_agent(self, cpu_config: CpuConfig) -> MCTSAgent:
@@ -98,7 +103,7 @@ class AppState:
         elif cpu_config.agent_type == AgentType.RANDOM:
             self.agent = RandomMultiAgent(self.np_random)
         elif cpu_config.agent_type == AgentType.SAC:
-            self.agent = best_sac_agent()
+            self.agent = SacDeterministicAgent(best_sac_actor())
         elif cpu_config.agent_type == AgentType.ALPHAGO:
             model = best_alphago()
             # The search the model was trained with: the actor says which moves to try, the critic rates the positions.
