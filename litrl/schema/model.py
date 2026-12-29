@@ -18,7 +18,7 @@ class NetworkType(Enum):
     CNN = "cnn"  # convolutions on stacked frames of pixels
 
 
-@pydantic_dataclass(frozen=True)
+@pydantic_dataclass(frozen=True, config=ConfigDict(extra="forbid"))
 class BufferSchema:
     batch_size: int
     max_size: int
