@@ -7,6 +7,7 @@ from litrl import make_multiagent
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.rollout import VanillaRollout
+from litrl.algo.mcts.selection import UcbSelection
 from litrl.common.agent import RandomMultiAgent
 from litrl.env.connect_four import ConnectFour
 
@@ -19,7 +20,7 @@ STACKED = [0, 0, 0, 0, 0, 0]  # six moves that fill column 0
 @pytest.fixture()
 def agent() -> MCTSAgent:
     rollout = VanillaRollout(RandomMultiAgent(np.random.default_rng(SEED)))
-    return MCTSAgent(MCTSConfig(simulations=SIMULATIONS, evaluation_strategy=rollout))
+    return MCTSAgent(MCTSConfig(simulations=SIMULATIONS, evaluation_strategy=rollout, selection=UcbSelection()))
 
 
 def game_at(moves: list[int]) -> ConnectFour:
