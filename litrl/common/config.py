@@ -10,6 +10,8 @@ from loguru import logger
 from litrl.schema.config import ConfigSchema
 
 CONFIG_DIR = Path(__file__).parents[1].joinpath("config")  # shipped inside the package
+# Names the agent of an opponent node; the other keys of the node are that agent's settings.
+OPPONENT_AGENT_KEY = "agent"
 
 
 class ConfigId(Enum):
@@ -24,7 +26,11 @@ class ConfigId(Enum):
 
 
 def apply_overrides(fields: dict[str, Any], overrides: list[str]) -> None:
-    """Set each `a.b=value` in the nested `fields`: the value is read as YAML and replaces what `a.b` held."""
+    """Set each `a.b=value` in the nested `fields`: the value is read as YAML and replaces what `a.b` held.
+
+    Setting another agent on an opponent node empties the node first, as its other keys are settings of the agent
+    it held.
+    """
     for override in overrides:
         dotted_key, separator, value = override.partition("=")
         if not separator:
@@ -36,7 +42,10 @@ def apply_overrides(fields: dict[str, Any], overrides: list[str]) -> None:
             if not isinstance(node.get(parent), dict):
                 node[parent] = {}
             node = node[parent]
-        node[key] = yaml.safe_load(value)
+        new_value = yaml.safe_load(value)
+        if key == OPPONENT_AGENT_KEY and node.get(key) != new_value:
+            node.clear()
+        node[key] = new_value
 
 
 def get_config(name: ConfigId, overrides: list[str] | None = None) -> ConfigSchema[Any]:
