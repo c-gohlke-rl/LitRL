@@ -82,9 +82,9 @@ test("the bot's move is requested when the page loads on the bot's turn", async 
 
   await waitFor(() => expect(botPlayCalls()).toHaveLength(1));
   expect(botPlayCalls()[0][1]).toEqual({
-    agent_type: "mcts",
+    agent_type: "alphago",
     rollout_policy: "random",
-    simulations: 500,
+    simulations: 50,
   });
 });
 

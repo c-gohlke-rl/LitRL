@@ -25,8 +25,8 @@ interface CpuConfig {
 }
 
 const DEFAULT_CPU_CONFIG: CpuConfig = {
-  agentType: "mcts",
-  simulations: 500,
+  agentType: "alphago",
+  simulations: 50,
   rolloutPolicy: "random",
 };
 
