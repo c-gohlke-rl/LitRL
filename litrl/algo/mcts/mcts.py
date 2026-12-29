@@ -3,7 +3,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from litrl.algo.mcts.backpropagate import backpropagate
-from litrl.algo.mcts.expansion import expand
 from litrl.algo.mcts.node import ChildNode, Root
 from litrl.algo.mcts.select import select_and_step
 
@@ -20,17 +19,17 @@ class MCTS:
     ) -> None:
         self.cfg = cfg
         self.root = Root(env)
-        expand(self.root.env, self.root)
+        cfg.selection.expand(self.root.env, self.root)
 
     def simulate(self) -> None:
         temp_env = self.root.env.copy()
         temp_env.render_mode = None
-        node = select_and_step(temp_env, self.root)
+        node = select_and_step(temp_env, self.root, self.cfg.selection)
         _, leaf_reward, terminated, _, _ = temp_env.last()
         won_by_last_move = terminated and leaf_reward < 0
         if won_by_last_move and isinstance(node, ChildNode) and isinstance(node.parent, ChildNode):
             node.parent.parent_edge.refuted = True
-        expand(temp_env, node)
+        self.cfg.selection.expand(temp_env, node)
         reward = self.cfg.evaluation_strategy.evaluate(
             temp_env,
             self.root.env.unwrapped.agent_selection,

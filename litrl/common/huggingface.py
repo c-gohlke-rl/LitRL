@@ -118,4 +118,7 @@ class HuggingfaceCallback(ModelCheckpoint):
     def on_fit_end(self, trainer: Trainer, pl_module: LitRLModule[Any]) -> None:  # type: ignore[override]
         super().on_fit_end(trainer, pl_module)
         self.fit_ended = True
+        # Lightning ends the runs after this hook; the logs are uploaded with the status the run has by then.
+        for run_logger in trainer.loggers:
+            run_logger.finalize("success")
         self._upload_own_best()

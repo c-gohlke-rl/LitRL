@@ -15,6 +15,7 @@ class Edge:
         self.reward_sum = 0.0
         self.refuted = False  # the search found a reply that wins at once
         self.child: "ChildNode"
+        self.prior: float  # probability a policy gives this move; set by the selections that read it
 
     def update(self, reward: float) -> None:
         """Count a visit and add its outcome, in [-1, 1] for the player choosing this edge."""
@@ -29,3 +30,12 @@ class Edge:
             return float("inf")
         uncertainty = sqrt(log(parent_visits) / self.visits)
         return outcome_to_value(self.reward_sum / self.visits) + exploration_coef * uncertainty
+
+    def puct(self, exploration_coef: float, parent_visits: float) -> float:
+        """Score this edge among those of its parent by its mean outcome and its prior.
+
+        An edge without visits counts as a draw. The prior weighs less with each visit of the edge.
+        """
+        outcome = self.reward_sum / self.visits if self.visits > 0 else 0.0
+        exploration = self.prior * sqrt(parent_visits + 1) / (1 + self.visits)
+        return outcome_to_value(outcome) + exploration_coef * exploration
