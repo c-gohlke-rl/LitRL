@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-from typing import List
-
 from pydantic import ConfigDict
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
-from litrl.schema.callback import CallbackSchema  # noqa: TCH001
-from litrl.schema.logger import LoggerSchema  # noqa: TCH001
+from litrl.schema.callback import CallbackSchema
+from litrl.schema.logger import LoggerSchema
 
 
 @pydantic_dataclass(frozen=True, config=ConfigDict(extra="forbid"))
@@ -16,4 +14,4 @@ class TrainerSchema:
     max_epochs: int
     num_sanity_val_steps: int
     logger: LoggerSchema
-    callbacks: List[CallbackSchema]  # noqa: UP006
+    callbacks: list[CallbackSchema]

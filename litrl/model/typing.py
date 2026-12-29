@@ -9,7 +9,7 @@ class ModelId(Enum):
     MASAC = "MaSac"
 
 
-class ConfigModelId(Enum):
+class ConfigModelId(str, Enum):
     """A model, by its `model.id` in a config."""
 
     SAC = "sac"

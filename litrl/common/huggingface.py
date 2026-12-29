@@ -107,15 +107,15 @@ class HuggingfaceCallback(ModelCheckpoint):
         # A fit that has ended did its upload; an exception from then on is not a reason for another one.
         if self.fit_ended:
             return
-        try:
-            self._upload_own_best()
-        except Exception:
-            # Lightning marks the runs as failed after this hook, so an exception that leaves it does so first.
-            for run_logger in trainer.loggers:
-                run_logger.finalize("failed")
-            raise
+        # Lightning marks the runs as failed after this hook; the logs are uploaded with the status the run has by then.
+        for run_logger in trainer.loggers:
+            run_logger.finalize("failed")
+        self._upload_own_best()
 
     def on_fit_end(self, trainer: Trainer, pl_module: LitRLModule[Any]) -> None:  # type: ignore[override]
         super().on_fit_end(trainer, pl_module)
         self.fit_ended = True
+        # Lightning ends the runs after this hook; the logs are uploaded with the status the run has by then.
+        for run_logger in trainer.loggers:
+            run_logger.finalize("success")
         self._upload_own_best()

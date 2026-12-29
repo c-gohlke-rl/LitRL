@@ -3,6 +3,7 @@ import torch
 
 from litrl.algo.mcts.mcts import MCTS
 from litrl.algo.mcts.mcts_config import MCTSConfig
+from litrl.algo.mcts.selection import UcbSelection
 from litrl.env.connect_four import ConnectFour
 from litrl.model.alphago.agents import AlphagoEvaluator
 from litrl.model.alphago.critic import Critic
@@ -57,7 +58,10 @@ class TestAlphagoEvaluator:
 
     def test_seeded_search(self, connect_four: ConnectFour) -> None:
         evaluator = AlphagoEvaluator(PositionCritic(obs_shape=OBS_SIZE, hidden_size=8))
-        mcts = MCTS(connect_four, MCTSConfig(simulations=200, evaluation_strategy=evaluator))
+        mcts = MCTS(
+            connect_four,
+            MCTSConfig(simulations=200, evaluation_strategy=evaluator, selection=UcbSelection(exploration_coef=1)),
+        )
         assert mcts.get_action() == 0
         assert [edge.visits for edge in mcts.root.edges.values()] == [36, 32, 31, 27, 25, 25, 24]
         assert [edge.reward_sum for edge in mcts.root.edges.values()] == [

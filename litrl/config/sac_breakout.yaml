@@ -18,7 +18,6 @@ model:
     warm_start_steps: 10000
     hidden_size: 512 # of the dense layers after the convolutions
     n_hidden_layers: 0
-    epsilon: 0
     tau: 0.005
     target_entropy_scale: 0.89 # entropy target as a fraction of the maximum, log(n_actions)
     target_entropy_scale_end: 0.5 # the target moves there over the anneal steps

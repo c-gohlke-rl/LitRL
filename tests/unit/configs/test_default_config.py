@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 from litrl.common.config import CONFIG_DIR, ConfigId, get_config
 from litrl.env.typing import PettingZooId
@@ -33,3 +34,14 @@ def test_overrides_change_the_values_of_the_file() -> None:
     assert config.model.cfg.lr == 0.5
     assert config.model.cfg.hidden_size == 64
     assert config.trainer.callbacks == []
+
+
+@pytest.mark.parametrize("tag", ["model", "env"])
+def test_tag_of_the_run_cannot_be_overridden(tag: str) -> None:
+    with pytest.raises(ValidationError, match=f"'{tag}' is set from {tag}.id"):
+        get_config(ConfigId.SAC_CARTPOLE, overrides=[f"tags.{tag}=other"])
+
+
+def test_numeric_tag_value_is_read_as_text() -> None:
+    config = get_config(ConfigId.SAC_CARTPOLE, overrides=["tags.batch=2", "tags.scale=0.5"])
+    assert config.tags == {"batch": "2", "scale": "0.5"}

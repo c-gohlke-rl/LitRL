@@ -25,8 +25,8 @@ interface CpuConfig {
 }
 
 const DEFAULT_CPU_CONFIG: CpuConfig = {
-  agentType: "mcts",
-  simulations: 500,
+  agentType: "alphago",
+  simulations: 100,
   rolloutPolicy: "random",
 };
 
@@ -221,7 +221,7 @@ function hoverMark(human_player: number, hover: number | null) {
   );
 }
 
-function animateDisk(rowIndex: number, colIndex: number, player: number) {
+function animateDisk(rowIndex: number, columnIndex: number, player: number) {
   let disk;
   if (player == 1) {
     disk = PLAYER1DISK;
@@ -234,7 +234,7 @@ function animateDisk(rowIndex: number, colIndex: number, player: number) {
   const width = 11.5;
   const height = 11.5;
 
-  const top = topOffset + colIndex * colOffset + "%";
+  const top = topOffset + rowIndex * colOffset + "%";
 
   return (
     <motion.img
@@ -244,9 +244,9 @@ function animateDisk(rowIndex: number, colIndex: number, player: number) {
         top: ["0%", top],
         transition: { duration: 0.5 },
       }}
-      key={rowIndex + "|" + colIndex}
+      key={rowIndex + "|" + columnIndex}
       style={{
-        left: leftOffset + rowIndex * rowOffset + "%",
+        left: leftOffset + columnIndex * rowOffset + "%",
         width: width + "%",
         height: height + "%",
         position: "absolute",
@@ -260,8 +260,8 @@ function setDisks(grid: number[][][] | null) {
     return null;
   }
 
-  return grid.map((arrayRow, columnIndex) => {
-    return arrayRow.map((array, rowIndex) => {
+  return grid.map((arrayRow, rowIndex) => {
+    return arrayRow.map((array, columnIndex) => {
       let player: number;
       if (array[0] === 1) {
         player = 2;
@@ -270,7 +270,7 @@ function setDisks(grid: number[][][] | null) {
       } else {
         return null;
       }
-      return <div>{animateDisk(rowIndex, columnIndex, player)}</div>;
+      return animateDisk(rowIndex, columnIndex, player);
     });
   });
 }
@@ -281,6 +281,7 @@ const Game = () => {
   const [outcome, setOutcome] = useState<null | number>(null);
   const [turn, setTurn] = useState<null | Player>(null);
   const [botFailed, setBotFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [cpuProgress, setCpuProgress] = useState(0);
   const [cpuConfig, setCpuConfig] = React.useState<CpuConfig>(storedCpuConfig);
   const playRequested = useRef(false);
@@ -298,13 +299,18 @@ const Game = () => {
     sessionStorage.setItem(CPU_CONFIG_KEY, JSON.stringify(cpuConfig));
   }, [cpuConfig]);
 
-  useEffect(() => {
+  function load() {
+    setLoadFailed(false);
     observe().then((state) => {
-      if (state !== null) {
+      if (state === null) {
+        setLoadFailed(true);
+      } else {
         applyState(state);
       }
     });
-  }, []); // <-- empty dependency array, calls only once
+  }
+
+  useEffect(load, []); // <-- empty dependency array, calls only once
 
   useEffect(() => {
     unmounted.current = false;
@@ -340,6 +346,7 @@ const Game = () => {
               id="restart-game"
               expand="block"
               style={{ maxWidth: "80%", margin: "auto" }}
+              disabled={turn === Player.Bot && !botFailed} // the server refuses a restart while the bot thinks
               onClick={() => {
                 reset(applyState);
               }}
@@ -348,6 +355,21 @@ const Game = () => {
             </IonButton>
           </IonCol>
         </IonRow>
+        {loadFailed && (
+          <IonRow>
+            <IonCol>
+              <IonButton
+                id="retry-load"
+                color="warning"
+                expand="block"
+                style={{ maxWidth: "80%", margin: "auto" }}
+                onClick={load}
+              >
+                Could not load the game. Retry
+              </IonButton>
+            </IonCol>
+          </IonRow>
+        )}
         {botFailed && (
           <IonRow>
             <IonCol>
@@ -371,8 +393,10 @@ const Game = () => {
         <IonImg src={WHITE_BOARD} className="board white-board" />
         <IonImg src={BLACK_BOARD} className="board black-board" />
         {Array.from({ length: 7 }).map((_, index) => (
-          <svg
+          <button
             key={index}
+            type="button"
+            aria-label={`Play column ${index + 1}`}
             className={`column`}
             style={{
               left: leftOffset + index * rowOffset + "%",
@@ -380,6 +404,8 @@ const Game = () => {
             }}
             onMouseLeave={() => setHover(null)}
             onMouseOver={() => turn === Player.Human && setHover(index)}
+            onFocus={() => setHover(index)}
+            onBlur={() => setHover(null)}
             onClick={() => {
               if (turn !== Player.Human || playRequested.current) {
                 return;
@@ -389,7 +415,7 @@ const Game = () => {
                 playRequested.current = false;
               });
             }}
-          ></svg>
+          ></button>
         ))}
         {turn === Player.Human && hoverMark(human_player, hover)}
         <>{setDisks(grid)}</>

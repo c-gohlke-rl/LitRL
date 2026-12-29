@@ -15,7 +15,7 @@ from loguru import logger
 
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.env.typing import GymId, PettingZooId
-from src.app_state import AppState, best_sac_agent
+from src.app_state import AppState, best_alphago, best_sac_actor
 from src.huggingface.huggingface_client import HuggingFaceClient
 from src.typing import BotResponseType, CpuConfig, GridResponseType, ObserveResponseType
 
@@ -79,6 +79,8 @@ def endpoint_play(
     action: int,
     app_state: Annotated[AppState, Depends(dependency=exclusive_game)],
 ) -> GridResponseType:
+    if app_state.is_over():
+        raise HTTPException(status.HTTP_409_CONFLICT, "the game is over")
     if not app_state.is_humans_turn():
         raise HTTPException(status.HTTP_409_CONFLICT, "it is the bot's turn")
     if not app_state.is_legal(action):
@@ -100,6 +102,8 @@ def endpoint_bot_play(
     cpu_config: CpuConfig,
     app_state: Annotated[AppState, Depends(dependency=exclusive_game)],
 ) -> BotResponseType:
+    if app_state.is_over():
+        raise HTTPException(status.HTTP_409_CONFLICT, "the game is over")
     if app_state.is_humans_turn():
         raise HTTPException(status.HTTP_409_CONFLICT, "it is the human's turn")
     app_state.set_config(cpu_config)
@@ -154,18 +158,22 @@ def endpoint_video_environments(
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
-    """Build the Hub client and load the Connect Four policy before the first request.
+    """Build the Hub client and load the Connect Four models before the first request.
 
-    If either fails, the first request that needs it builds it.
+    If one fails, the first request that needs it builds it.
     """
     try:
         get_hf_client()
-    except Exception:  # noqa: BLE001 pylint: disable=broad-exception-caught  # the game needs no Hub client
+    except Exception:  # noqa: BLE001  # the game needs no Hub client
         logger.exception("Could not build the Hugging Face client at startup")
     try:
-        best_sac_agent()
-    except Exception:  # noqa: BLE001 pylint: disable=broad-exception-caught  # the other opponents need no policy
+        best_sac_actor()
+    except Exception:  # noqa: BLE001  # the other opponents need no policy
         logger.exception("Could not load the Connect Four policy at startup")
+    try:
+        best_alphago()
+    except Exception:  # noqa: BLE001 pylint: disable=broad-exception-caught  # the other opponents need no networks
+        logger.exception("Could not load the AlphaGo networks at startup")
     yield
 
 
@@ -191,7 +199,6 @@ def create_app() -> FastAPI:
     app.add_middleware(
         middleware_class=CORSMiddleware,
         allow_origins="*",
-        allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )

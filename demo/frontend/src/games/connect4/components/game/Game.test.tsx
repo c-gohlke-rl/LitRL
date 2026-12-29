@@ -72,6 +72,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+test("the disks of a board are rendered without a React warning", async () => {
+  const errors = vi.spyOn(console, "error");
+  const grid = EMPTY_GRID.map((row, rowIndex) => row.map((cell) => (rowIndex === 5 ? [0, 1] : cell)));
+  api.get.mockResolvedValue({ data: { grid, outcome: null, turn: "human", busy: false } });
+
+  const { container } = render(<Game />);
+
+  await waitFor(() => expect(container.querySelectorAll("img.disk")).toHaveLength(7));
+  expect(errors).not.toHaveBeenCalled();
+});
+
 test("the bot's move is requested when the page loads on the bot's turn", async () => {
   serverWaitsFor("bot");
   api.post.mockResolvedValue({
@@ -82,9 +93,9 @@ test("the bot's move is requested when the page loads on the bot's turn", async 
 
   await waitFor(() => expect(botPlayCalls()).toHaveLength(1));
   expect(botPlayCalls()[0][1]).toEqual({
-    agent_type: "mcts",
+    agent_type: "alphago",
     rollout_policy: "random",
-    simulations: 500,
+    simulations: 100,
   });
 });
 
@@ -98,6 +109,21 @@ test("the bot's move is not requested on the human's turn", async () => {
   expect(botPlayCalls()).toHaveLength(0);
 });
 
+test("a column is a button that plays it", async () => {
+  serverWaitsFor("human");
+  api.post.mockResolvedValue({ data: { grid: EMPTY_GRID, outcome: null, turn: "human" } });
+
+  render(<Game />);
+  await waitFor(() => expect(api.get).toHaveBeenCalled());
+  const columns = screen.getAllByRole("button", { name: /^Play column \d$/ });
+  expect(columns).toHaveLength(7);
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Play column 4" })));
+
+  await waitFor(() =>
+    expect(api.post).toHaveBeenCalledWith(expect.stringMatching(/\/connect_four\/play$/), "", { params: { action: 3 } })
+  );
+});
+
 test("a failed bot move can be retried", async () => {
   serverWaitsFor("bot");
   api.post.mockRejectedValueOnce({ response: { status: 500 } });
@@ -105,8 +131,10 @@ test("a failed bot move can be retried", async () => {
     data: { grid: EMPTY_GRID, outcome: null, turn: "human", action: 3 },
   });
 
-  render(<Game />);
-  fireEvent.click(await screen.findByText("The bot could not play. Retry"));
+  const { container } = render(<Game />);
+  const retry = await screen.findByText("The bot could not play. Retry");
+  expect(container.querySelector<HTMLIonButtonElement>("#restart-game")!.disabled).toBe(false);
+  fireEvent.click(retry);
 
   await waitFor(() => expect(botPlayCalls()).toHaveLength(2));
   await waitFor(() => expect(screen.queryByText("The bot could not play. Retry")).toBeNull());
@@ -227,4 +255,32 @@ test("the bot's progress is no longer read when the page is left", async () => {
   const requests = api.get.mock.calls.length;
   await advance(1000);
   expect(api.get.mock.calls.length).toBe(requests);
+});
+
+test("a game that could not be loaded says so and can be loaded again", async () => {
+  api.get.mockRejectedValueOnce(new Error("Network Error"));
+  const BOARD_GRID = EMPTY_GRID.map((row, rowIndex) => row.map((cell) => (rowIndex === 5 ? [0, 1] : cell)));
+  api.get.mockResolvedValue({ data: { grid: BOARD_GRID, outcome: null, turn: "human", busy: false } });
+
+  const { container } = render(<Game />);
+  fireEvent.click(await screen.findByText("Could not load the game. Retry"));
+
+  await waitFor(() => expect(container.querySelectorAll("img.disk")).toHaveLength(7));
+  expect(screen.queryByText("Could not load the game. Retry")).toBeNull();
+  expect(api.get).toHaveBeenCalledTimes(2);
+});
+
+test("the game cannot be restarted while the bot thinks", async () => {
+  serverWaitsFor("bot");
+  let botPlays = (response: object) => {};
+  api.post.mockReturnValue(new Promise((resolve) => (botPlays = resolve)));
+
+  const { container } = render(<Game />);
+  const restart = container.querySelector<HTMLIonButtonElement>("#restart-game")!;
+  expect(restart.disabled).toBeFalsy();
+  await waitFor(() => expect(botPlayCalls()).toHaveLength(1));
+  expect(restart.disabled).toBe(true);
+
+  await act(async () => botPlays({ data: { grid: EMPTY_GRID, outcome: null, turn: "human", action: 3 } }));
+  await waitFor(() => expect(restart.disabled).toBe(false));
 });

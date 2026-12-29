@@ -12,7 +12,7 @@ import torch.nn.functional as F
 from gymnasium.spaces import Box, Discrete
 from lightning.pytorch.core.optimizer import LightningOptimizer
 from loguru import logger
-from tensordict import TensorDictBase, tensorclass
+from tensordict import TensorClass, TensorDictBase
 from torch import nn
 from torch.distributions.categorical import Categorical
 from torchmetrics.aggregation import RunningMean
@@ -166,7 +166,8 @@ class Actor(nn.Module):
 
     def get_action(self, obs: torch.Tensor, mask: npt.NDArray[np.int8] | torch.Tensor | None) -> int:
         logits = self.masked_logits(obs, mask).flatten()
-        policy_dist = Categorical(logits=logits)
+        # Sampled on the CPU, whose random stream is the one a checkpoint keeps.
+        policy_dist = Categorical(logits=logits.cpu())
         action = policy_dist.sample()
         return action.item()  # type: ignore[no-any-return]
 
@@ -175,8 +176,7 @@ class Actor(nn.Module):
         return int(logits.argmax().item())
 
 
-@tensorclass
-class Experience:
+class Experience(TensorClass):
     obs: torch.Tensor
     mask: torch.Tensor | None
     action: torch.Tensor
@@ -215,7 +215,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         else:
             storage = FilledMemmapStorage(max_size=self.cfg.buffer.max_size)
         self.buffer = TensorDictReplayBuffer(storage=storage, batch_size=self.cfg.buffer.batch_size)
-        # fake warning in torchmetrics 1.2.1
+        # A running mean that is read while its window is empty warns: MaSac reads it at the end of every epoch.
         warnings.filterwarnings(
             "ignore",
             message=".*The ``compute`` method of metric MeanMetric was*",
@@ -253,11 +253,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
                 setattr(self.train_reward_metric, name, value)
             self.train_reward_metric._num_vals_seen = checkpoint[TRAIN_REWARD]["num_vals_seen"]  # noqa: SLF001
 
-    def _generators(self) -> list[np.random.Generator]:
-        return [self.np_random, *super()._generators()]
-
     def seed_all(self) -> None:
-        self.np_random = np.random.default_rng(self.cfg.seed)
         torch.manual_seed(self.cfg.seed)
         self.env.reset(seed=self.cfg.seed)
         # Resetting an env does not seed its action space, which the warm start samples from.
@@ -291,7 +287,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
     def experience_step(self, action: ActionType) -> torch.Tensor | None:
         next_obs, reward, terminated, truncated, info = self.env_step(self.env, action)
         next_mask = info.get("action_mask")
-        experience = Experience(  # type: ignore[call-arg]
+        experience = Experience(
             obs=self.obs,
             mask=torch.tensor(self.mask).unsqueeze(0) if self.mask is not None else None,
             action=torch.tensor(action, dtype=torch.int64).unsqueeze(0),
@@ -302,7 +298,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
             truncated=torch.tensor(truncated, dtype=torch.int8).unsqueeze(0),
             batch_size=(1,),
         )
-        self.buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]  # pylint: disable=no-member
+        self.buffer.extend(experience.to_tensordict())
         if terminated or truncated:
             episode_reward = torch.tensor(float(info["episode"]["r"]))
             next_obs, info = self.reset(self.env)
@@ -333,11 +329,8 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         return n_actions, observation_shape
 
     def acquire_experience(self) -> None:
-        if self.np_random.random() < self.cfg.epsilon:
-            action = self.random_action(self.mask)
-        else:
-            # Observations are kept on the CPU for the replay buffer, the networks may be elsewhere.
-            action = np.int64(self.actor.get_action(self.obs.to(self.device), self.mask))
+        # Observations are kept on the CPU for the replay buffer, the networks may be elsewhere.
+        action = np.int64(self.actor.get_action(self.obs.to(self.device), self.mask))
         episode_reward = self.experience_step(action)
         if episode_reward is not None:
             self.train_reward_metric.update(episode_reward)
@@ -349,7 +342,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
 
     def training_step(self, tensordict: TensorDictBase, _: int) -> None:
         # The buffer stores plain tensordicts: torchrl can neither sample nor checkpoint tensorclass storage.
-        batch = Experience.from_tensordict(tensordict.exclude("index"))  # type: ignore[attr-defined]
+        batch = Experience.from_tensordict(tensordict.exclude("index"))
         optimizers = cast(List[LightningOptimizer], self.optimizers())
         actor_optimizer, critic_optimizer, alpha_optimizer = optimizers
         self.acquire_experience()
@@ -451,9 +444,9 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
 
     def train_dataloader(self) -> BufferLoader:
         # A resumed run already holds the experience of its checkpoint.
-        if self.cfg.warm_start_steps is not None and len(self.buffer) == 0:
-            logger.info(f"Warm start, collecting {int(self.cfg.warm_start_steps)} steps with a random policy")
-            for _ in range(int(self.cfg.warm_start_steps)):
+        if len(self.buffer) == 0:
+            logger.info(f"Warm start, collecting {self.cfg.warm_start_steps} steps with a random policy")
+            for _ in range(self.cfg.warm_start_steps):
                 action = self.random_action(self.mask)
                 self.experience_step(action)
         return BufferLoader(self.buffer)

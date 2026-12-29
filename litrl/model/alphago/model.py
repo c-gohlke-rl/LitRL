@@ -13,6 +13,8 @@ from huggingface_hub import hf_hub_download
 from torch.distributions import Categorical
 from torchrl.data.replay_buffers.replay_buffers import TensorDictReplayBuffer
 
+from litrl.algo.mcts.mcts_config import MCTSConfig
+from litrl.algo.mcts.selection import PuctSelection, Selection, UcbSelection
 from litrl.common.buffer_loader import BufferLoader
 from litrl.common.dummy_loader import DummyLoader
 from litrl.common.replay_storage import FilledMemmapStorage
@@ -20,13 +22,14 @@ from litrl.env.make import make_env, make_opponent
 from litrl.env.static_opponent import StaticOpponentEnv
 from litrl.env.typing import SingleAgentEnv
 from litrl.model.alphago.actor import Actor
+from litrl.model.alphago.agents import ActorPrior, AlphagoEvaluator
 from litrl.model.alphago.critic import Critic
 from litrl.model.alphago.experience import Experience
 from litrl.model.alphago.gen_dataset import DATASET_REPO_TYPE, gen_dataset
 from litrl.model.alphago.self_play import self_play
 from litrl.model.base_module import LitRLModule
 from litrl.schema.callback import Metric
-from litrl.schema.model import AlphaGoConfigSchema
+from litrl.schema.model import AlphaGoConfigSchema, SelectionRule
 
 if TYPE_CHECKING:
     from lightning.pytorch.utilities.types import OptimizerLRScheduler
@@ -110,20 +113,40 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         """Add the games the critic's search plays against itself to the training data."""
         if self.cfg.self_play_games > 0:
             experience = self_play(
-                copy.deepcopy(self.critic).cpu(),  # the search evaluates one position at a time: faster on the CPU
+                self._self_play_mcts_config(),
                 games=self.cfg.self_play_games,
-                simulations=self.cfg.self_play_simulations,
                 np_random=self.self_play_generator,
             )
-            self.buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]
+            self.buffer.extend(experience.to_tensordict())
             # The number of moves a search spreads its simulations over: 1 when all go to one move, k when k share them.
             effective_moves = Categorical(probs=experience.visits).entropy().exp().mean()
             self.log("self_play_effective_moves", effective_moves, batch_size=1)
-            self.log("self_play_game_length", len(experience) / self.cfg.self_play_games, batch_size=1)  # type: ignore[arg-type]
+            self.log("self_play_game_length", len(experience) / self.cfg.self_play_games, batch_size=1)
+
+    def _self_play_mcts_config(self) -> MCTSConfig:
+        """Return the search settings of the self-play games, with copies of the networks as they are now.
+
+        The search runs on the CPU: it evaluates one position at a time, which is slower on a GPU.
+        `Module.cpu()` moves the module it is called on, so the search gets copies and training keeps its device.
+        """
+        selection: Selection
+        match self.cfg.self_play_selection:
+            case SelectionRule.UCB:
+                selection = UcbSelection(exploration_coef=self.cfg.self_play_exploration)
+            case SelectionRule.PUCT:
+                selection = PuctSelection(
+                    ActorPrior(copy.deepcopy(self.actor).cpu(), temperature=self.cfg.self_play_prior_temperature),
+                    exploration_coef=self.cfg.self_play_exploration,
+                )
+        return MCTSConfig(
+            simulations=self.cfg.self_play_simulations,
+            evaluation_strategy=AlphagoEvaluator(copy.deepcopy(self.critic).cpu()),
+            selection=selection,
+        )
 
     def training_step(self, tensordict: TensorDictBase, _: int) -> None:
         # The buffer stores plain tensordicts: torchrl can neither sample nor checkpoint tensorclass storage.
-        batch = Experience.from_tensordict(tensordict.exclude("index"))  # type: ignore[attr-defined]
+        batch = Experience.from_tensordict(tensordict.exclude("index"))
         actor_optimizer, critic_optimizer = cast(List[torch.optim.Optimizer], self.optimizers())
         predicted_distribution = self.actor(batch.obs.squeeze(1).float())
         target_distribution = batch.visits.squeeze(1)
@@ -154,11 +177,12 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                 experience = gen_dataset(
                     buffer_size=self.cfg.warm_start_steps,
                     simulations=self.cfg.dataset_simulations,
+                    exploration_coef=self.cfg.dataset_exploration,
                     seed=self.cfg.seed + 3,
                 )
             else:
                 experience = self._published_experience(self.cfg.dataset)
-            self.buffer.extend(experience.to_tensordict())  # type: ignore[attr-defined]
+            self.buffer.extend(experience.to_tensordict())
         return BufferLoader(self.buffer)
 
     @staticmethod

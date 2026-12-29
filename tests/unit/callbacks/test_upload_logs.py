@@ -5,7 +5,9 @@ import pytest
 import yaml
 from huggingface_hub.utils._paths import filter_repo_objects
 from lightning.pytorch import Trainer
+from mlflow.entities import RunStatus
 
+from litrl.common import hub_upload
 from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.logger import LitRLLogger
 from litrl.schema.callback import CheckpointMode, Metric
@@ -56,3 +58,57 @@ def test_logs_upload_leaves_out_the_training_checkpoints(tmp_path: Path, monkeyp
     )
     assert "meta.yaml" in uploaded
     assert [file for file in uploaded if file.startswith("checkpoints/")] == []
+
+
+class InterruptedTrainingError(Exception):
+    pass
+
+
+class FailingInSecondEpoch(BoringValRewardLoggingActor):
+    def on_train_epoch_start(self) -> None:
+        if self.current_epoch == 1:
+            raise InterruptedTrainingError
+
+
+@pytest.fixture()
+def uploaded_statuses(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Collect the status of the MLflow run in each logs folder that a training uploads to a stand-in for the Hub."""
+    monkeypatch.setenv("HF_MODEL_REPO", "someone/models")
+    statuses: list[str] = []
+
+    def upload_folder(*, folder_path: Path, **_: object) -> None:
+        with Path(folder_path, "meta.yaml").open() as file:
+            statuses.append(RunStatus.to_string(yaml.safe_load(file)["status"]))
+
+    api = MagicMock()
+    api.list_repo_files.return_value = []
+    api.upload_folder.side_effect = upload_folder
+    monkeypatch.setattr(hub_upload, "HfApi", MagicMock(return_value=api))
+    return statuses
+
+
+def test_logs_of_a_completed_training_are_uploaded_as_a_finished_run(
+    tmp_path: Path, uploaded_statuses: list[str]
+) -> None:
+    callback = HuggingfaceCallback(mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD)
+    trainer = Trainer(
+        callbacks=[callback], logger=LitRLLogger(save_dir=str(tmp_path)), max_epochs=1, enable_progress_bar=False
+    )
+
+    trainer.fit(BoringValRewardLoggingActor())
+
+    assert uploaded_statuses == ["FINISHED"]
+
+
+def test_logs_of_a_training_that_raised_are_uploaded_as_a_failed_run(
+    tmp_path: Path, uploaded_statuses: list[str]
+) -> None:
+    callback = HuggingfaceCallback(mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD)
+    trainer = Trainer(
+        callbacks=[callback], logger=LitRLLogger(save_dir=str(tmp_path)), max_epochs=2, enable_progress_bar=False
+    )
+
+    with pytest.raises(InterruptedTrainingError):
+        trainer.fit(FailingInSecondEpoch())
+
+    assert uploaded_statuses == ["FAILED"]

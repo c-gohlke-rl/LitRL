@@ -37,6 +37,8 @@ def delete_run(api: HfApi, repo_id: str, env: str, model: ModelId, run_id: str) 
     model_results_path = f"{model_dir}/{RESULTS_FILE}"
     run_dir = f"{model_dir}/{run_id}"
 
+    # The commit is refused if a run is published between reading the results and writing them.
+    parent_commit = api.repo_info(repo_id, repo_type=MODEL_REPO_TYPE).sha
     model_results = read_results(api, repo_id, model_results_path)
     if model_results is None or run_id not in model_results:
         msg = f"{model_results_path} of {repo_id} does not list the run {run_id}"
@@ -62,6 +64,7 @@ def delete_run(api: HfApi, repo_id: str, env: str, model: ModelId, run_id: str) 
         repo_type=MODEL_REPO_TYPE,
         operations=operations,
         commit_message=f"Delete run {run_id} of {model.value} on {env}",
+        parent_commit=parent_commit,
     )
 
 

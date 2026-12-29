@@ -10,6 +10,7 @@ from loguru import logger
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.rollout import VanillaRollout
+from litrl.algo.mcts.selection import UcbSelection
 from litrl.common.agent import Agent, RandomMultiAgent
 from litrl.env.connect_four import ConnectFour
 from litrl.env.env import Env, GymEnv
@@ -138,34 +139,33 @@ def import_atari_packages(env_id: GymId) -> tuple[ModuleType, ModuleType]:
         raise ModuleNotFoundError(ATARI_EXTRA_MISSING.format(env_id=env_id.value), name=error.name) from error
 
 
-def make_multiagent(**kwargs: Any) -> ConnectFour:
-    return ConnectFour(**kwargs)
+def make_multiagent(render_mode: str | None = None) -> ConnectFour:
+    return ConnectFour(render_mode=render_mode)
 
 
 def make(
     env_id: GymId | PettingZooId,
     *,
     val: bool = False,
-    **kwargs: Any,
+    opponent: Agent[Any, Any] | None = None,
 ) -> Env[Any, Any]:
-    logger.debug(f"Creating environment: {env_id.value} with kwargs {kwargs}")
-    render_mode = kwargs.pop("render_mode", "rgb_array") if val else kwargs.pop("render_mode", None)
-    opponent = kwargs.pop("opponent", None)
+    logger.debug(f"Creating environment: {env_id.value}")
+    render_mode = "rgb_array" if val else None
     env: gym.Env[Any, Any]
     match env_id:
         case PettingZooId.CONNECT_FOUR:
             return StaticOpponentEnv(
-                make_multiagent(render_mode=render_mode, **kwargs),
+                make_multiagent(render_mode=render_mode),
                 opponent,
             )
         case GymId.CARTPOLE:
-            env = gym.make(id=env_id.value, render_mode=render_mode, **kwargs)
+            env = gym.make(id=env_id.value, render_mode=render_mode)
         case GymId.LUNAR_LANDER:
-            env = ResumableEnv(gym.make(id=env_id.value, render_mode=render_mode, **kwargs))
+            env = ResumableEnv(gym.make(id=env_id.value, render_mode=render_mode))
         case GymId.BREAKOUT:
             ale_py, atari_wrappers = import_atari_packages(env_id)
             gym.register_envs(ale_py)
-            env = ResumableEmulator(gym.make(env_id.value, render_mode=render_mode, **kwargs))
+            env = ResumableEmulator(gym.make(env_id.value, render_mode=render_mode))
             env = atari_wrappers.NoopResetEnv(env, noop_max=30)
             env = atari_wrappers.MaxAndSkipEnv(env, skip=ATARI_FRAME_SKIP)
             # Training ends an episode at each lost life and clips the rewards to their sign;
@@ -180,7 +180,7 @@ def make(
             env = FrameStackObservation(env, stack_size=4)
             env.metadata = {**env.metadata, "render_fps": ATARI_CONSOLE_FPS // ATARI_FRAME_SKIP}
         case GymId.UNIT_COMMITMENT:
-            env = UnitCommitment(render_mode=render_mode, **kwargs)
+            env = UnitCommitment(render_mode=render_mode)
     return GymEnv(env)
 
 
@@ -194,6 +194,7 @@ def make_opponent(cfg: OpponentSchema, np_random: np.random.Generator) -> Agent[
                 MCTSConfig(
                     simulations=cfg.simulations,
                     evaluation_strategy=VanillaRollout(RandomMultiAgent(np_random)),
+                    selection=UcbSelection(exploration_coef=cfg.exploration),
                 ),
             )
 
