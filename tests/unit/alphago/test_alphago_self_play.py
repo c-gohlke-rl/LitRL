@@ -140,27 +140,33 @@ def test_a_higher_temperature_evens_out_the_actor_prior(connect_four: ConnectFou
     assert even[FAVOURITE] / even[0] == pytest.approx(np.exp(1), rel=1e-4)
 
 
-def test_puct_search_spends_its_simulations_on_the_actors_move(connect_four: ConnectFour) -> None:
+def test_puct_search_tries_every_move_once_then_follows_the_actor(connect_four: ConnectFour) -> None:
     evaluator = AlphagoEvaluator(DrawCritic(obs_shape=OBS_SIZE, hidden_size=8))
     prior = ActorPrior(FavouriteActor(OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS), temperature=1)
     puct = MCTS(
         connect_four,
         MCTSConfig(SIMULATIONS, evaluator, selection=PuctSelection(prior, exploration_coef=1)),
     )
-    ucb = MCTS(connect_four, MCTSConfig(SIMULATIONS, evaluator, selection=UcbSelection()))
+    ucb = MCTS(connect_four, MCTSConfig(SIMULATIONS, evaluator, selection=UcbSelection(exploration_coef=1)))
 
     assert puct.get_action() == FAVOURITE
-    assert puct.root.edges[FAVOURITE].visits > SIMULATIONS / 2
+    assert puct.root.edges[FAVOURITE].visits == SIMULATIONS - (N_ACTIONS - 1)
     assert ucb.root.edges[FAVOURITE].visits <= SIMULATIONS / N_ACTIONS + 1
 
 
 @pytest.mark.parametrize(("rule", "selection"), [("ucb", UcbSelection), ("puct", PuctSelection)])
 def test_self_play_searches_with_the_configured_selection(rule: str, selection: type) -> None:
-    overrides = [f"model.cfg.self_play_selection={rule}", "model.cfg.self_play_simulations=7"]
+    overrides = [
+        f"model.cfg.self_play_selection={rule}",
+        "model.cfg.self_play_simulations=7",
+        "model.cfg.self_play_exploration=2.5",
+    ]
     model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
     assert isinstance(model, AlphaGo)
 
     mcts_config = model._self_play_mcts_config()
 
     assert isinstance(mcts_config.selection, selection)
+    assert isinstance(mcts_config.selection, (UcbSelection, PuctSelection))
+    assert mcts_config.selection.exploration_coef == 2.5
     assert mcts_config.simulations == 7

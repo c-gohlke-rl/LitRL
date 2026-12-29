@@ -194,7 +194,7 @@ def make_opponent(cfg: OpponentSchema, np_random: np.random.Generator) -> Agent[
                 MCTSConfig(
                     simulations=cfg.simulations,
                     evaluation_strategy=VanillaRollout(RandomMultiAgent(np_random)),
-                    selection=UcbSelection(),
+                    selection=UcbSelection(exploration_coef=cfg.exploration),
                 ),
             )
 

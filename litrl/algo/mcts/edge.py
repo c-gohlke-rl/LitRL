@@ -34,8 +34,11 @@ class Edge:
     def puct(self, exploration_coef: float, parent_visits: float) -> float:
         """Score this edge among those of its parent by its mean outcome and its prior.
 
-        An edge without visits counts as a draw. The prior weighs less with each visit of the edge.
+        Every edge is tried once, whatever its prior. The prior weighs less with each visit of the edge.
         """
-        outcome = self.reward_sum / self.visits if self.visits > 0 else 0.0
+        if self.refuted:
+            return float("-inf")
+        if self.visits == 0:
+            return float("inf")
         exploration = self.prior * sqrt(parent_visits + 1) / (1 + self.visits)
-        return outcome_to_value(outcome) + exploration_coef * exploration
+        return outcome_to_value(self.reward_sum / self.visits) + exploration_coef * exploration

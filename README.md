@@ -17,12 +17,12 @@
         <td>
             <a href="https://github.com/c-gohlke-rl/LitRL/actions/workflows/pytest.yaml" target="_blank">
                 <img
-                src="https://github.com/c-gohlke-rl/LitRL/actions/workflows/pytest.yaml/badge.svg?event=merge_group"
+                src="https://github.com/c-gohlke-rl/LitRL/actions/workflows/pytest.yaml/badge.svg?branch=main"
                 alt="pytest">
             </a>
             <a href="https://github.com/c-gohlke-rl/LitRL/actions/workflows/lint.yaml" target="_blank">
                 <img
-                src="https://github.com/c-gohlke-rl/LitRL/actions/workflows/lint.yaml/badge.svg?event=merge_group"
+                src="https://github.com/c-gohlke-rl/LitRL/actions/workflows/lint.yaml/badge.svg?branch=main"
                 alt="Lint">
             </a>
             <a href="https://codecov.io/gh/c-gohlke-rl/LitRL" target="_blank">
