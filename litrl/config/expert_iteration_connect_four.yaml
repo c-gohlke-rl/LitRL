@@ -1,4 +1,4 @@
-# uv run python -m litrl --config=alphago_connect_four
+# uv run python -m litrl --config=expert_iteration_connect_four
 
 load_path: null
 tags: {} # MLflow tags of the run, next to its model and env
@@ -9,7 +9,7 @@ env:
   val_opponent: null # validation plays model.cfg.val_opponents
 
 model:
-  id: alphago
+  id: expert_iteration
   cfg:
     seed: 123
     network: mlp # dense layers on the flattened observation
@@ -26,14 +26,17 @@ model:
     n_hidden_layers: 1 # hidden-to-hidden layers, as in SAC
     dataset: null # path of an MCTS dataset in the HF_DATASET_REPO repository; null generates one
     val_episodes: 25 # games per validation for each (actor or critic, opponent) pair, half of them in each seat
-    val_opponents:
+    val_opponents: # val_reward, which picks the best checkpoint, is only logged in epochs that play all of them
     - agent: mcts
+      every_n_epochs: 1
       simulations: 10
       exploration: 1.0 # weight of the visit counts against the mean outcomes in the search
     - agent: mcts
+      every_n_epochs: 10 # the slow, detailed validation
       simulations: 250
       exploration: 1.0
     - agent: random
+      every_n_epochs: 1
     buffer:
       batch_size: 256
       max_size: 10000 # once full, the newest self-play positions replace the oldest entries

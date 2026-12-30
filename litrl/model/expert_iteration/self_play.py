@@ -6,13 +6,13 @@ import torch
 
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.env.make import make_multiagent
-from litrl.model.alphago.gen_dataset import step_and_record
+from litrl.model.expert_iteration.gen_dataset import step_and_record
 
 if TYPE_CHECKING:
     import numpy as np
 
     from litrl.algo.mcts.mcts_config import MCTSConfig
-    from litrl.model.alphago.experience import Experience
+    from litrl.model.expert_iteration.experience import Experience
 
 
 @torch.no_grad()

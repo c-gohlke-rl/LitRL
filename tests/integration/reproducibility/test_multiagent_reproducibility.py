@@ -58,10 +58,10 @@ def weights_and_metrics(
             id="masac_self_play",
         ),
         pytest.param(
-            ConfigId.ALPHAGO_CONNECT_FOUR,
+            ConfigId.EXPERT_ITERATION_CONNECT_FOUR,
             [*SMALL_RUN, "model.cfg.warm_start_steps=50", "model.cfg.self_play_games=2"],
             2,
-            id="alphago",
+            id="expert_iteration",
         ),
     ],
 )
@@ -72,7 +72,8 @@ def test_two_runs_with_the_same_seed_train_the_same_model(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("HF_DATASET_REPO", raising=False)  # AlphaGo uploads the dataset it generates when this is set
+    # Expert Iteration uploads the dataset it generates when this is set
+    monkeypatch.delenv("HF_DATASET_REPO", raising=False)
     first = weights_and_metrics(config, overrides, max_epochs, tmp_path.joinpath("first"))
     second = weights_and_metrics(config, overrides, max_epochs, tmp_path.joinpath("second"))
     assert first.keys() == second.keys()

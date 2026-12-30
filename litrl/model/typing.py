@@ -4,7 +4,7 @@ from enum import Enum
 class ModelId(Enum):
     """A model, by the name of its folder in the model repository."""
 
-    ALPHAGO = "AlphaGo"
+    EXPERT_ITERATION = "ExpertIteration"
     SAC = "Sac"
     MASAC = "MaSac"
 
@@ -14,4 +14,4 @@ class ConfigModelId(str, Enum):
 
     SAC = "sac"
     MASAC = "masac"
-    ALPHAGO = "alphago"
+    EXPERT_ITERATION = "expert_iteration"

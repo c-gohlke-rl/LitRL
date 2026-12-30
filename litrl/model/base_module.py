@@ -1,6 +1,6 @@
 from abc import ABC
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Generic
+from typing import TYPE_CHECKING, Any, ClassVar, Generic
 
 import torch
 from lightning import LightningModule
@@ -22,6 +22,10 @@ BUFFER_DIR = "buffer"  # directory of the replay buffer's entries, in the direct
 
 
 class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
+    # Runs are published to the folder of this version, and only runs of that folder are loaded.
+    # Increment it when making a backwards-incompatible change.
+    hub_version: ClassVar[int]
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.buffer: "TensorDictReplayBuffer"

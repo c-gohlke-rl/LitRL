@@ -13,7 +13,7 @@ from litrl.model.typing import ModelId
         (GymId.CARTPOLE, ModelId.SAC),
         (GymId.LUNAR_LANDER, ModelId.SAC),
         (PettingZooId.CONNECT_FOUR, ModelId.MASAC),
-        (PettingZooId.CONNECT_FOUR, ModelId.ALPHAGO),
+        (PettingZooId.CONNECT_FOUR, ModelId.EXPERT_ITERATION),
     ],
 )
 def test_best_published_run_loads(env: GymId | PettingZooId, model: ModelId) -> None:

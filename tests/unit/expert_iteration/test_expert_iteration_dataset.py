@@ -7,9 +7,9 @@ import torch
 from huggingface_hub import HfApi
 
 from litrl.common.config import ConfigId, get_config
-from litrl.model.alphago import model as alphago_model
-from litrl.model.alphago.gen_dataset import gen_dataset
-from litrl.model.alphago.model import AlphaGo
+from litrl.model.expert_iteration import model as expert_iteration_model
+from litrl.model.expert_iteration.gen_dataset import gen_dataset
+from litrl.model.expert_iteration.model import ExpertIteration
 from litrl.model.make import make_model
 
 N_STEPS = 4
@@ -56,8 +56,8 @@ def test_generated_dataset_is_uploaded_without_a_file_in_the_working_directory(m
 @pytest.mark.usefixtures("_no_dataset_repo")
 def test_training_data_is_generated_without_a_dataset_repo() -> None:
     overrides = [f"model.cfg.warm_start_steps={N_STEPS}", f"model.cfg.buffer.batch_size={N_STEPS}"]
-    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
-    assert isinstance(model, AlphaGo)
+    model = make_model(get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=overrides))
+    assert isinstance(model, ExpertIteration)
     assert len(model.train_dataloader().buffer) == N_STEPS
 
 
@@ -69,14 +69,14 @@ def test_generated_dataset_searches_with_the_configured_settings(monkeypatch: py
         return gen_dataset(buffer_size=buffer_size, simulations=1, exploration_coef=exploration_coef, seed=seed)
 
     monkeypatch.delenv("HF_DATASET_REPO", raising=False)
-    monkeypatch.setattr(alphago_model, "gen_dataset", generate)
+    monkeypatch.setattr(expert_iteration_model, "gen_dataset", generate)
     overrides = [
         f"model.cfg.warm_start_steps={N_STEPS}",
         f"model.cfg.buffer.batch_size={N_STEPS}",
         f"model.cfg.dataset_simulations={SIMULATIONS}",
         "model.cfg.dataset_exploration=2.5",
     ]
-    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
+    model = make_model(get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=overrides))
     model.train_dataloader()
     assert searched == [(SIMULATIONS, 2.5)]
 
@@ -92,11 +92,11 @@ def test_training_data_is_read_from_the_configured_dataset(tmp_path: Path, monke
         requested.append((repo_id, filename))
         return str(dataset_file)
 
-    monkeypatch.setattr(alphago_model, "hf_hub_download", download)
-    monkeypatch.setattr(alphago_model, "gen_dataset", lambda **_: pytest.fail("generated a dataset"))
+    monkeypatch.setattr(expert_iteration_model, "hf_hub_download", download)
+    monkeypatch.setattr(expert_iteration_model, "gen_dataset", lambda **_: pytest.fail("generated a dataset"))
     overrides = [f"model.cfg.dataset={DATASET}", f"model.cfg.buffer.batch_size={N_STEPS}"]
-    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
-    assert isinstance(model, AlphaGo)
+    model = make_model(get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=overrides))
+    assert isinstance(model, ExpertIteration)
 
     assert len(model.train_dataloader().buffer) == N_STEPS + 1
     assert requested == [("someone/datasets", DATASET)]

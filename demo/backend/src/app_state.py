@@ -21,8 +21,8 @@ from litrl.algo.mcts.selection import PuctSelection, UcbSelection
 from litrl.common.agent import Agent, RandomMultiAgent
 from litrl.common.load import best_run_id, load
 from litrl.env.typing import PettingZooId
-from litrl.model.alphago.agents import ActorPrior, AlphagoEvaluator
-from litrl.model.alphago.model import AlphaGo
+from litrl.model.expert_iteration.agents import ActorPrior, ExpertIterationEvaluator
+from litrl.model.expert_iteration.model import ExpertIteration
 from litrl.model.sac.agents import SacDeterministicAgent, SacStochasticAgent
 from litrl.model.typing import ModelId
 from src.typing import AgentType, CpuConfig, GridResponseType, Player, RolloutPolicy
@@ -40,10 +40,14 @@ def best_sac_actor() -> Actor:
 
 
 @cache
-def best_alphago() -> AlphaGo:
-    """Load the best published AlphaGo run once; every game's search shares its networks."""
-    model = load(PettingZooId.CONNECT_FOUR, ModelId.ALPHAGO, best_run_id(PettingZooId.CONNECT_FOUR, ModelId.ALPHAGO))
-    if not isinstance(model, AlphaGo):
+def best_expert_iteration() -> ExpertIteration:
+    """Load the best published Expert Iteration run once; every game's search shares its networks."""
+    model = load(
+        PettingZooId.CONNECT_FOUR,
+        ModelId.EXPERT_ITERATION,
+        best_run_id(PettingZooId.CONNECT_FOUR, ModelId.EXPERT_ITERATION),
+    )
+    if not isinstance(model, ExpertIteration):
         raise TypeError(type(model))
     return model
 
@@ -104,8 +108,8 @@ class AppState:
             self.agent = RandomMultiAgent(self.np_random)
         elif cpu_config.agent_type == AgentType.SAC:
             self.agent = SacDeterministicAgent(best_sac_actor())
-        elif cpu_config.agent_type == AgentType.ALPHAGO:
-            model = best_alphago()
+        elif cpu_config.agent_type == AgentType.EXPERT_ITERATION:
+            model = best_expert_iteration()
             # The search the model was trained with: the actor says which moves to try, the critic rates the positions.
             selection = PuctSelection(
                 ActorPrior(model.actor, temperature=model.cfg.self_play_prior_temperature),
@@ -114,7 +118,7 @@ class AppState:
             self.agent = MCTSAgent(
                 MCTSConfig(
                     simulations=cpu_config.simulations or DEFAULT_SIMULATIONS,
-                    evaluation_strategy=AlphagoEvaluator(model.critic),
+                    evaluation_strategy=ExpertIterationEvaluator(model.critic),
                     selection=selection,
                 ),
             )

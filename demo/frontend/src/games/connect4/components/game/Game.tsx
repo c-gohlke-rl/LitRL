@@ -25,7 +25,7 @@ interface CpuConfig {
 }
 
 const DEFAULT_CPU_CONFIG: CpuConfig = {
-  agentType: "alphago",
+  agentType: "expert_iteration",
   simulations: 100,
   rolloutPolicy: "random",
 };

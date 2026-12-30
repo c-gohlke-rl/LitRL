@@ -30,7 +30,7 @@ def test_logs_upload_from_a_store_whose_experiment_is_not_mlflows_default(
     callback.uploader.add_logs()
 
     upload = api.upload_folder.call_args.kwargs
-    assert upload["path_in_repo"] == f"models/CartPole-v1/BoringValRewardLoggingActor/{mlflow_logger.run_id}/mlruns"
+    assert upload["path_in_repo"] == f"models/CartPole-v1/BoringValRewardLoggingActor/v1/{mlflow_logger.run_id}/mlruns"
     with Path(upload["folder_path"], "meta.yaml").open() as file:
         assert yaml.safe_load(file)["run_id"] == mlflow_logger.run_id
 

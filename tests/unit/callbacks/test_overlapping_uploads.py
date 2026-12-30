@@ -19,8 +19,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 REPO = "someone/models"
-ENV_RESULTS = "models/CartPole-v1/results.yaml"
-MODEL_RESULTS = "models/CartPole-v1/SomeModel/results.yaml"
+MODEL_RESULTS = "models/CartPole-v1/SomeModel/v1/results.yaml"
 
 
 class FakeHub:
@@ -83,7 +82,7 @@ class FakeHub:
 @pytest.fixture()
 def hub(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeHub:
     monkeypatch.setenv("HF_MODEL_REPO", REPO)
-    return FakeHub(tmp_path, {ENV_RESULTS: {"SomeModel": 100.0}, MODEL_RESULTS: {"old-run": 100.0}})
+    return FakeHub(tmp_path, {MODEL_RESULTS: {"old-run": 100.0}})
 
 
 def uploader(hub: FakeHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, run_id: str) -> RunUploader:
@@ -93,6 +92,7 @@ def uploader(hub: FakeHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, run_
         env_cfg=BoringValRewardLoggingActor.default_env_config,
         run_id=run_id,
         model_identifier="SomeModel",
+        hub_version=1,
         log_dir=tmp_path,
         mp4_dir=None,
     )
@@ -125,9 +125,8 @@ def test_both_of_two_overlapping_uploads_are_listed(
     first.upload(best_model_path="first.ckpt", best_model_score=200.0)
 
     assert hub.results(MODEL_RESULTS) == {"old-run": 100.0, "second-run": 500.0, "first-run": 200.0}
-    assert hub.results(ENV_RESULTS) == {"SomeModel": 500.0}
-    assert hub.files["models/CartPole-v1/SomeModel/first-run/model.pt"] == "first.ckpt"
-    assert hub.files["models/CartPole-v1/SomeModel/second-run/model.pt"] == "second.ckpt"
+    assert hub.files["models/CartPole-v1/SomeModel/v1/first-run/model.pt"] == "first.ckpt"
+    assert hub.files["models/CartPole-v1/SomeModel/v1/second-run/model.pt"] == "second.ckpt"
 
 
 def test_refused_commit_is_sent_again_with_the_same_run_files(
@@ -143,7 +142,7 @@ def test_refused_commit_is_sent_again_with_the_same_run_files(
     _, refused, accepted = hub.sent
     assert refused[0] is accepted[0]
     assert [operation.path_in_repo for operation in accepted] == [
-        "models/CartPole-v1/SomeModel/first-run/model.pt",
+        "models/CartPole-v1/SomeModel/v1/first-run/model.pt",
         MODEL_RESULTS,
     ]
 
