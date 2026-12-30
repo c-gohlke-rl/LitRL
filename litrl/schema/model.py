@@ -65,6 +65,11 @@ class SelectionRule(Enum):
     PUCT = "puct"  # follows the outcomes and the actor's probability of each move
 
 
+class CriticTarget(Enum):
+    ROOT_VALUE = "root_value"  # the mean value of the search on the position
+    OUTCOME = "outcome"  # the reward at the end of the game the position was played in
+
+
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))
 class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
     # Path of an MCTS dataset in the HF_DATASET_REPO repository to train on; None generates a dataset.
@@ -79,6 +84,7 @@ class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
     # Weight of the search's exploration term: the actor's probabilities under `puct`, the visit counts under `ucb`.
     self_play_exploration: PositiveFloat
     self_play_prior_temperature: PositiveFloat  # divides the actor's logits under `puct`; not read under `ucb`
+    critic_target: CriticTarget  # what the critic learns to predict on a recorded position
     # Self-play games per validation that are never trained on; the losses on them are logged. 0 for none.
     val_self_play_games: NonNegativeInt
     # Validation plays each opponent every `every_n_epochs` epochs; metrics and videos carry the opponent's name.

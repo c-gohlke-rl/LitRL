@@ -61,6 +61,7 @@ def step_and_record(
     """Play `action` on the position of `obs`.
 
     Return the position with the `stats` of the search on it, and whether the move ended the game.
+    The outcome of the position is not known yet: `record_outcome` sets it when the game is over.
     """
     mcts_agent.step(env, action)
     _, _, terminated, truncated, _ = env.last()
@@ -68,9 +69,16 @@ def step_and_record(
         obs=torch.tensor(obs["observation"]).flatten().unsqueeze(0),
         visits=torch.tensor(stats.visit_distribution).unsqueeze(0),
         root_value=torch.tensor(stats.root_value).unsqueeze(0),
+        outcome=torch.full((1,), torch.nan),
         batch_size=(1,),
     )
     return experience, terminated or truncated
+
+
+def record_outcome(game: list[Experience], players: list[str], env: ConnectFour) -> None:
+    """Set the outcome of each position of a finished `game` to the final reward of the player who moved on it."""
+    for experience, player in zip(game, players, strict=True):
+        experience.outcome = torch.tensor(float(env._cumulative_rewards[player])).unsqueeze(0)  # noqa: SLF001
 
 
 def gen_dataset(buffer_size: int, *, simulations: int, exploration_coef: float, seed: int) -> Experience:
@@ -95,6 +103,8 @@ def gen_dataset(buffer_size: int, *, simulations: int, exploration_coef: float, 
 
     done = True
     experience_list: list[Experience] = []
+    game: list[Experience] = []
+    players: list[str] = []
     log_every = max(buffer_size // 10, 1)
     for step in range(buffer_size):
         if step % log_every == 0:
@@ -103,6 +113,7 @@ def gen_dataset(buffer_size: int, *, simulations: int, exploration_coef: float, 
             env.reset()
             mcts_agent.on_reset(env)
             obs = env.observe(env.agent_selection)
+            game, players = [], []
         # compute
         mcts_agent.get_action(env)
         # explore
@@ -110,9 +121,20 @@ def gen_dataset(buffer_size: int, *, simulations: int, exploration_coef: float, 
         if mcts_agent.mcts is None:
             raise ValueError
         stats = mcts_agent.mcts.root.get_stats(actions)
+        players.append(env.agent_selection)
         step_experience, done = step_and_record(mcts_agent, env, obs, action, stats)
+        game.append(step_experience)
         experience_list.append(step_experience)
+        if done:
+            record_outcome(game, players, env)
         obs = env.observe(env.agent_selection)
+    # The last game is played to its end, so that its recorded positions have an outcome too.
+    while not done:
+        env.step(random_agent.get_action(env))
+        _, _, terminated, truncated, _ = env.last()
+        done = terminated or truncated
+        if done:
+            record_outcome(game, players, env)
     experience: Experience = torch.stack(experience_list)  # type: ignore[assignment,arg-type]
     upload_to_huggingface(experience)
     return experience

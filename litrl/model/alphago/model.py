@@ -29,7 +29,7 @@ from litrl.model.alphago.gen_dataset import DATASET_REPO_TYPE, gen_dataset
 from litrl.model.alphago.self_play import self_play
 from litrl.model.base_module import LitRLModule
 from litrl.schema.callback import Metric
-from litrl.schema.model import AlphaGoConfigSchema, SelectionRule
+from litrl.schema.model import AlphaGoConfigSchema, CriticTarget, SelectionRule
 
 if TYPE_CHECKING:
     from lightning.pytorch.utilities.types import OptimizerLRScheduler
@@ -165,12 +165,19 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         predicted_winrate = self.critic(batch.obs.squeeze(1).float())
         critic_loss: torch.Tensor = self.critic_criterion(
             predicted_winrate,
-            batch.root_value.float(),
+            self._critic_target(batch),
         )
         self.log("critic_loss", value=critic_loss, prog_bar=True)
         critic_optimizer.zero_grad()
         self.manual_backward(critic_loss)
         critic_optimizer.step()
+
+    def _critic_target(self, experience: Experience) -> torch.Tensor:
+        match self.cfg.critic_target:
+            case CriticTarget.ROOT_VALUE:
+                return experience.root_value.float()
+            case CriticTarget.OUTCOME:
+                return experience.outcome.float()
 
     def train_dataloader(self) -> BufferLoader:
         # A resumed run already holds the dataset of its checkpoint.
@@ -222,7 +229,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
         ).to(self.device)
         obs = experience.obs.squeeze(1).float()
         actor_loss = self.actor_criterion(self.actor(obs), experience.visits.squeeze(1))
-        critic_loss = self.critic_criterion(self.critic(obs), experience.root_value.float())
+        critic_loss = self.critic_criterion(self.critic(obs), self._critic_target(experience))
         self.log("val_actor_loss", actor_loss, batch_size=1)
         self.log("val_critic_loss", critic_loss, batch_size=1)
 

@@ -57,6 +57,20 @@ def test_self_play_records_the_search_of_whole_games() -> None:
     assert bool((experience.root_value.abs() <= 1).all())
 
 
+def test_self_play_records_the_outcome_of_each_game_for_the_player_to_move() -> None:
+    experience = play(seed=0)
+
+    outcomes = experience.outcome.flatten()
+    assert bool(torch.isin(outcomes, torch.tensor([-1.0, 0.0, 1.0])).all())
+    same_game = stones(experience.obs)[1:] != 0
+    # The players alternate, so what one wins the other loses.
+    assert torch.equal(outcomes[1:][same_game], -outcomes[:-1][same_game])
+    last_moves = torch.cat([~same_game, torch.tensor([True])])
+    # The player of the last move of a game has won it or filled the board.
+    assert bool((outcomes[last_moves] >= 0).all())
+    assert bool((outcomes != 0).any())
+
+
 def test_self_play_games_follow_the_random_stream() -> None:
     assert torch.equal(play(seed=0).obs, play(seed=0).obs)
     assert not torch.equal(play(seed=0).obs[:SHORTEST_GAME], play(seed=1).obs[:SHORTEST_GAME])

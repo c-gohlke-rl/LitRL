@@ -6,7 +6,7 @@ import torch
 
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.env.make import make_multiagent
-from litrl.model.alphago.gen_dataset import step_and_record
+from litrl.model.alphago.gen_dataset import record_outcome, step_and_record
 
 if TYPE_CHECKING:
     import numpy as np
@@ -28,6 +28,8 @@ def self_play(cfg: MCTSConfig, *, games: int, np_random: np.random.Generator) ->
         env.reset()
         agent.on_reset(env)
         done = False
+        game: list[Experience] = []
+        players: list[str] = []
         while not done:
             obs = env.observe(env.agent_selection)
             actions = list(range(len(obs["action_mask"])))
@@ -36,7 +38,10 @@ def self_play(cfg: MCTSConfig, *, games: int, np_random: np.random.Generator) ->
                 raise ValueError
             stats = agent.mcts.root.get_stats(actions)
             action = int(np_random.choice(actions, p=stats.visit_distribution))
+            players.append(env.agent_selection)
             step_experience, done = step_and_record(agent, env, obs, action, stats)
-            experience_list.append(step_experience)
+            game.append(step_experience)
+        record_outcome(game, players, env)
+        experience_list.extend(game)
     experience: Experience = torch.stack(experience_list)  # type: ignore[assignment,arg-type]
     return experience

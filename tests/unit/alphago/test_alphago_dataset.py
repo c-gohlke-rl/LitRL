@@ -33,6 +33,8 @@ def _no_dataset_repo(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_dataset_is_generated_without_a_dataset_repo() -> None:
     experience = gen_dataset(buffer_size=N_STEPS, simulations=SIMULATIONS, exploration_coef=1, seed=0)
     assert len(experience.to_tensordict()) == N_STEPS
+    # No game ends within these steps: the outcome comes from playing the last game to its end.
+    assert bool(torch.isin(experience.outcome, torch.tensor([-1.0, 0.0, 1.0])).all())
 
 
 def test_generated_dataset_is_uploaded_without_a_file_in_the_working_directory(monkeypatch: pytest.MonkeyPatch) -> None:
