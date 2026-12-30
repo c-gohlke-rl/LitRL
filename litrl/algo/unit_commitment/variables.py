@@ -5,11 +5,12 @@ from typing import TYPE_CHECKING
 
 import cvxpy as cp
 import numpy as np
+import scipy.sparse as sp
 
 if TYPE_CHECKING:
     from typing_extensions import Self
 
-    from litrl.algo.unit_commitment.interface import UnitCommitmentInput
+    from litrl.algo.unit_commitment.interface import Network, UnitCommitmentInput
 
 
 @dataclass
@@ -20,7 +21,18 @@ class Variables:
     shutdown: cp.Variable | cp.Constant  # whether the generator switches off at the start of the hour
     output: cp.Variable  # MW
     lost_load: cp.Variable  # MW, per bus with a network
-    line_flow: cp.Variable | None  # MW the row bus sends to the column bus; None without a network
+    line_flow: cp.Expression | None  # MW the row bus sends to the column bus; None without a network
+
+    @staticmethod
+    def _line_flow(horizon: int, network: Network) -> cp.Expression:
+        """Lay out one variable per direction of each line as (hours, buses, buses)."""
+        senders, receivers = np.nonzero(network.capacity)
+        per_line = cp.Variable((horizon, len(senders)), nonneg=True, name="line_flow")
+        to_bus_pair = sp.csr_matrix(
+            (np.ones(len(senders)), (np.arange(len(senders)), senders * network.n_buses + receivers)),
+            shape=(len(senders), network.n_buses**2),
+        )
+        return cp.reshape(per_line @ to_bus_pair, (horizon, network.n_buses, network.n_buses), order="C")
 
     @classmethod
     def from_unit_commitment_input(cls: type[Self], unit_commitment_input: UnitCommitmentInput) -> Self:
@@ -36,11 +48,7 @@ class Variables:
                 nonneg=True,
                 name="lost_load",
             ),
-            line_flow=(
-                None
-                if network is None
-                else cp.Variable((horizon, network.n_buses, network.n_buses), nonneg=True, name="line_flow")
-            ),
+            line_flow=None if network is None else cls._line_flow(horizon, network),
         )
 
     @classmethod

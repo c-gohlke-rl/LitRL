@@ -45,7 +45,7 @@ class UnitCommitmentMILP:
     @staticmethod
     def _network(
         variables: Variables,
-        line_flow: cp.Variable,
+        line_flow: cp.Expression,
         unit_commitment_input: UnitCommitmentInput,
         network: Network,
     ) -> dict[str, cp.Constraint]:
