@@ -138,11 +138,16 @@ class UnitCommitmentMILP:
         return marginal_cost
 
     @classmethod
-    def optimize(cls: type[Self], unit_commitment_input: UnitCommitmentInput) -> Results:
-        variables = Variables.from_unit_commitment_input(unit_commitment_input)
+    def _solve(
+        cls: type[Self],
+        variables: Variables,
+        unit_commitment_input: UnitCommitmentInput,
+        settled: list[cp.Constraint],
+    ) -> Results:
+        """Solve for `variables` under the constraints of the problem and the decisions that are `settled`."""
         constraints = cls._get_constraints(variables, unit_commitment_input)
         costs = Costs.from_variables(variables, unit_commitment_input)
-        problem = cp.Problem(costs.minimize(), constraints=list(constraints.values()))
+        problem = cp.Problem(costs.minimize(), constraints=[*constraints.values(), *settled])
         objective_value = problem.solve(solver=cp.HIGHS)
         line_flow = None if variables.line_flow is None else variables.line_flow.value
         return Results(
@@ -154,3 +159,27 @@ class UnitCommitmentMILP:
             costs=costs,
             objective_value=objective_value,
         )
+
+    @classmethod
+    def optimize(cls: type[Self], unit_commitment_input: UnitCommitmentInput) -> Results:
+        return cls._solve(Variables.from_unit_commitment_input(unit_commitment_input), unit_commitment_input, [])
+
+    @classmethod
+    def optimize_relax_and_fix(
+        cls: type[Self],
+        unit_commitment_input: UnitCommitmentInput,
+        tolerance: float,
+    ) -> Results:
+        """Plan in two solves, for a plan close to the cheapest in a fraction of the time.
+
+        The first solve lets every on/off decision take any value between 0 and 1. The decisions it puts within
+        `tolerance` of 0 or 1 are kept, and the second solve decides the others as a mixed-integer program.
+        """
+        relaxed = Variables.relaxed(unit_commitment_input)
+        constraints = cls._get_constraints(relaxed, unit_commitment_input)
+        costs = Costs.from_variables(relaxed, unit_commitment_input)
+        cp.Problem(costs.minimize(), constraints=list(constraints.values())).solve(solver=cp.HIGHS)
+        decided = (relaxed.commitment.value <= tolerance) | (relaxed.commitment.value >= 1 - tolerance)
+        variables = Variables.from_unit_commitment_input(unit_commitment_input)
+        kept = cp.multiply(variables.commitment, decided) == decided * np.round(relaxed.commitment.value)
+        return cls._solve(variables, unit_commitment_input, [kept])

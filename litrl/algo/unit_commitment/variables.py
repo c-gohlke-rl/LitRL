@@ -52,6 +52,17 @@ class Variables:
         )
 
     @classmethod
+    def relaxed(cls: type[Self], unit_commitment_input: UnitCommitmentInput) -> Self:
+        """Make the variables with on/off decisions that can take any value between 0 and 1."""
+        shape = (unit_commitment_input.horizon, unit_commitment_input.n_generators)
+        return replace(
+            cls.from_unit_commitment_input(unit_commitment_input),
+            commitment=cp.Variable(shape, bounds=[0, 1], name="commitment"),
+            startup=cp.Variable(shape, bounds=[0, 1], name="startup"),
+            shutdown=cp.Variable(shape, bounds=[0, 1], name="shutdown"),
+        )
+
+    @classmethod
     def as_planned(cls: type[Self], unit_commitment_input: UnitCommitmentInput, plan: Self) -> Self:
         """Make the variables that are left to decide once the generators are on or off as in the solved `plan`."""
         return replace(
