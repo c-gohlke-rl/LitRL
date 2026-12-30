@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import cvxpy as cp
@@ -136,6 +137,32 @@ class UnitCommitmentMILP:
             # One more MW demanded can also be lost, which the limit on the lost load prices separately.
             marginal_cost = marginal_cost - constraints["lost_load_within_demand"].dual_value
         return marginal_cost
+
+    @classmethod
+    def cost_of_plan(
+        cls: type[Self],
+        unit_commitment_input: UnitCommitmentInput,
+        commitment: npt.NDArray[np.bool_],
+        output: npt.NDArray[np.float64] | None,
+    ) -> float:
+        """Cost in $ of a plan that was made elsewhere, infinite if it breaks a constraint.
+
+        The linear program that is left routes the power and loses the load that cannot be served. Without
+        `output` it also chooses how much the generators that are on produce.
+        """
+        is_on = commitment.astype(np.float64)
+        change = np.diff(is_on, axis=0, prepend=unit_commitment_input.running[np.newaxis, :].astype(np.float64))
+        variables = replace(
+            Variables.from_unit_commitment_input(unit_commitment_input),
+            commitment=cp.Constant(is_on),
+            startup=cp.Constant(np.maximum(change, 0.0)),
+            shutdown=cp.Constant(np.maximum(-change, 0.0)),
+        )
+        constraints = list(cls._get_constraints(variables, unit_commitment_input).values())
+        if output is not None:
+            constraints.append(variables.output == output)
+        costs = Costs.from_variables(variables, unit_commitment_input)
+        return float(cp.Problem(costs.minimize(), constraints=constraints).solve(solver=cp.HIGHS))
 
     @classmethod
     def _solve(
