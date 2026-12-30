@@ -15,8 +15,7 @@ def test_config_ids_match_config_files() -> None:
 
 @pytest.mark.parametrize("name", ConfigId)
 def test_config_file_is_complete(name: ConfigId) -> None:
-    model_id, _, _ = name.value.partition("_")
-    assert get_config(name).model.id.value == model_id
+    assert name.value.startswith(f"{get_config(name).model.id.value}_")
 
 
 @pytest.mark.parametrize("name", ConfigId)

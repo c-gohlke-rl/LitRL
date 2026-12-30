@@ -3,7 +3,7 @@ import torch
 
 from litrl.algo.mcts.typing import MultiAgentMctsEnv
 from litrl.common.observation import process_obs
-from litrl.model.alphago.network import mlp
+from litrl.model.expert_iteration.network import mlp
 
 
 class Critic(torch.nn.Module):

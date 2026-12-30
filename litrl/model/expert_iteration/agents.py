@@ -7,11 +7,11 @@ from litrl.algo.mcts.selection import PriorStrategy
 from litrl.algo.mcts.typing import MultiAgentMctsEnv
 from litrl.common.observation import process_obs
 from litrl.env.typing import MultiAgentEnv
-from litrl.model.alphago.actor import Actor
-from litrl.model.alphago.critic import Critic
+from litrl.model.expert_iteration.actor import Actor
+from litrl.model.expert_iteration.critic import Critic
 
 
-class AlphagoEvaluator(EvaluationStrategy):
+class ExpertIterationEvaluator(EvaluationStrategy):
     def __init__(self, critic: Critic) -> None:
         self.critic = critic
 

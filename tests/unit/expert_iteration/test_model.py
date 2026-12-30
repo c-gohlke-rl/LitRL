@@ -9,7 +9,7 @@ from litrl.algo.mcts.agent import MCTSAgent
 from litrl.algo.mcts.selection import UcbSelection
 from litrl.common.config import ConfigId, get_config
 from litrl.env.env import Env
-from litrl.model.alphago.model import AlphaGo
+from litrl.model.expert_iteration.model import ExpertIteration
 from litrl.model.make import make_model
 from litrl.schema.config import ConfigSchema
 
@@ -18,14 +18,14 @@ DEFAULT_VAL_EPISODES = 25
 VAL_EPISODES = 3
 
 
-class TestAlphaGo:
+class TestExpertIteration:
     @pytest.fixture()
     def config_schema(self) -> ConfigSchema[Any]:
-        return get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=[f"model.cfg.lr={LEARNING_RATE}"])
+        return get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=[f"model.cfg.lr={LEARNING_RATE}"])
 
     def test_optimizers_use_configured_learning_rate(self, config_schema: ConfigSchema[Any]) -> None:
         model = make_model(config_schema)
-        assert isinstance(model, AlphaGo)
+        assert isinstance(model, ExpertIteration)
         optimizers = model.configure_optimizers()
         assert isinstance(optimizers, tuple)
         assert len(optimizers) == 2
@@ -34,8 +34,8 @@ class TestAlphaGo:
             assert optimizer.defaults["lr"] == LEARNING_RATE
 
 
-def test_alphago_config_sets_the_validation_episodes() -> None:
-    cfg = get_config(ConfigId.ALPHAGO_CONNECT_FOUR).model.cfg
+def test_expert_iteration_config_sets_the_validation_episodes() -> None:
+    cfg = get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR).model.cfg
     assert cfg.val_episodes == DEFAULT_VAL_EPISODES
 
 
@@ -54,19 +54,19 @@ def test_alphago_config_sets_the_validation_episodes() -> None:
         "val_opponents",
     ],
 )
-def test_alphago_setting_cannot_be_left_empty(setting: str) -> None:
+def test_expert_iteration_setting_cannot_be_left_empty(setting: str) -> None:
     with pytest.raises(ValidationError):
-        get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=[f"model.cfg.{setting}=null"])
+        get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=[f"model.cfg.{setting}=null"])
 
 
 def test_validation_opponents_come_from_the_config() -> None:
-    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR))
-    assert isinstance(model, AlphaGo)
+    model = make_model(get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR))
+    assert isinstance(model, ExpertIteration)
     assert list(model.opponents) == ["mcts_10", "mcts_250", "random"]
 
     overrides = ["model.cfg.val_opponents=[{agent: mcts, every_n_epochs: 1, simulations: 3, exploration: 2.5}]"]
-    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
-    assert isinstance(model, AlphaGo)
+    model = make_model(get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=overrides))
+    assert isinstance(model, ExpertIteration)
     assert list(model.opponents) == ["mcts_3"]
     opponent = model.opponents["mcts_3"]
     assert str(opponent).startswith("MCTSAgent|simulations=3,")
@@ -77,9 +77,9 @@ def test_validation_opponents_come_from_the_config() -> None:
 
 def test_validation_plays_the_configured_games_per_pairing(monkeypatch: pytest.MonkeyPatch) -> None:
     overrides = [f"model.cfg.val_episodes={VAL_EPISODES}"]
-    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
-    assert isinstance(model, AlphaGo)
-    monkeypatch.setattr(AlphaGo, "current_epoch", 9)  # an epoch that plays every opponent
+    model = make_model(get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=overrides))
+    assert isinstance(model, ExpertIteration)
+    monkeypatch.setattr(ExpertIteration, "current_epoch", 9)  # an epoch that plays every opponent
     logged: dict[str, float] = {}
     monkeypatch.setattr(model, "log", lambda name, value, **_: logged.update({name: float(value)}))
     games: list[bool] = []
@@ -114,8 +114,8 @@ def test_validation_logs_the_losses_on_self_play_games_it_does_not_store(monkeyp
         "model.cfg.val_episodes=1",
         "model.cfg.val_opponents=[{agent: random, every_n_epochs: 1}]",
     ]
-    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
-    assert isinstance(model, AlphaGo)
+    model = make_model(get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=overrides))
+    assert isinstance(model, ExpertIteration)
     logged: dict[str, float] = {}
     monkeypatch.setattr(model, "log", lambda name, value, **_: logged.update({name: float(value)}))
 
@@ -128,9 +128,9 @@ def test_validation_logs_the_losses_on_self_play_games_it_does_not_store(monkeyp
 
 
 def test_validation_alternates_the_seats_in_every_pairing_and_epoch(monkeypatch: pytest.MonkeyPatch) -> None:
-    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=["model.cfg.val_episodes=6"]))
-    assert isinstance(model, AlphaGo)
-    monkeypatch.setattr(AlphaGo, "current_epoch", 9)  # an epoch that plays every opponent
+    model = make_model(get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=["model.cfg.val_episodes=6"]))
+    assert isinstance(model, ExpertIteration)
+    monkeypatch.setattr(ExpertIteration, "current_epoch", 9)  # an epoch that plays every opponent
     monkeypatch.setattr(model, "log", lambda *args, **kwargs: None)
     seats: list[bool] = []
     val_env: Any = model.val_env
@@ -159,8 +159,8 @@ def test_validation_logs_the_reward_in_each_seat_and_the_mean_reward(monkeypatch
         "model.cfg.val_opponents=[{agent: random, every_n_epochs: 1}, "
         "{agent: mcts, every_n_epochs: 1, simulations: 3, exploration: 1.0}]",
     ]
-    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
-    assert isinstance(model, AlphaGo)
+    model = make_model(get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=overrides))
+    assert isinstance(model, ExpertIteration)
     logged: dict[str, float] = {}
     monkeypatch.setattr(model, "log", lambda name, value, **_: logged.update({name: float(value)}))
     val_env: Any = model.val_env
@@ -185,15 +185,15 @@ def test_mean_rewards_are_logged_only_when_every_opponent_played(monkeypatch: py
     random_opponent = "{agent: random, every_n_epochs: 1}"
     mcts_opponent = "{agent: mcts, every_n_epochs: 3, simulations: 3, exploration: 1.0}"
     overrides = ["model.cfg.val_episodes=2", f"model.cfg.val_opponents=[{random_opponent}, {mcts_opponent}]"]
-    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
-    assert isinstance(model, AlphaGo)
+    model = make_model(get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=overrides))
+    assert isinstance(model, ExpertIteration)
     val_env: Any = model.val_env
     monkeypatch.setattr(
         model, "_play_validation_game", lambda _: 1.0 if val_env.opponent is model.opponents["random"] else -0.5
     )
     for epoch in range(6):
         logged: dict[str, float] = {}
-        monkeypatch.setattr(AlphaGo, "current_epoch", epoch)
+        monkeypatch.setattr(ExpertIteration, "current_epoch", epoch)
         monkeypatch.setattr(model, "log", lambda name, value, logged=logged, **_: logged.update({name: float(value)}))
 
         model.validation_step(None)
@@ -214,6 +214,6 @@ def test_mean_rewards_are_logged_only_when_every_opponent_played(monkeypatch: py
         "model.cfg.val_opponents=[{agent: random}]",
     ],
 )
-def test_alphago_rejects_a_setting_it_cannot_honour(override: str) -> None:
+def test_expert_iteration_rejects_a_setting_it_cannot_honour(override: str) -> None:
     with pytest.raises(ValidationError):
-        get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=[override])
+        get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=[override])

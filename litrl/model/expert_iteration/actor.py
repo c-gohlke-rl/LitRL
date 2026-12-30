@@ -4,7 +4,7 @@ import torch
 
 from litrl.common.observation import process_obs
 from litrl.env.typing import MultiAgentEnv
-from litrl.model.alphago.network import mlp
+from litrl.model.expert_iteration.network import mlp
 
 
 class Actor(torch.nn.Module):

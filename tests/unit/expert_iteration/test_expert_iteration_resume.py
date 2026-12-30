@@ -7,8 +7,8 @@ from lightning import Trainer
 from litrl.common.config import ConfigId, get_config
 from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.logger import LitRLLogger
-from litrl.model.alphago import model as alphago_model
-from litrl.model.alphago.model import AlphaGo
+from litrl.model.expert_iteration import model as expert_iteration_model
+from litrl.model.expert_iteration.model import ExpertIteration
 from litrl.model.make import make_model
 from litrl.schema.callback import CheckpointMode, Metric
 
@@ -20,7 +20,7 @@ OVERRIDES = [
 ]
 
 
-def fit(model: AlphaGo, tmp_path: Path, max_epochs: int, ckpt_path: str | None = None) -> str:
+def fit(model: ExpertIteration, tmp_path: Path, max_epochs: int, ckpt_path: str | None = None) -> str:
     """Train up to `max_epochs`, from the checkpoint if there is one, and return the path of the best checkpoint."""
     callback = HuggingfaceCallback(
         mode=CheckpointMode.MAX, monitor=Metric.VAL_REWARD, upload_model=False, local_path=tmp_path
@@ -38,16 +38,16 @@ def fit(model: AlphaGo, tmp_path: Path, max_epochs: int, ckpt_path: str | None =
     return callback.best_model_path
 
 
-def test_resumed_alphago_run_keeps_its_dataset(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_resumed_expert_iteration_run_keeps_its_dataset(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("HF_DATASET_REPO", raising=False)
-    cfg = get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=OVERRIDES)
+    cfg = get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=OVERRIDES)
     first = make_model(cfg)
-    assert isinstance(first, AlphaGo)
+    assert isinstance(first, ExpertIteration)
     checkpoint = fit(first, tmp_path.joinpath("first"), max_epochs=1)
 
-    monkeypatch.setattr(alphago_model, "gen_dataset", lambda **_: pytest.fail("generated a second dataset"))
+    monkeypatch.setattr(expert_iteration_model, "gen_dataset", lambda **_: pytest.fail("generated a second dataset"))
     resumed = make_model(cfg)
-    assert isinstance(resumed, AlphaGo)
+    assert isinstance(resumed, ExpertIteration)
     fit(resumed, tmp_path.joinpath("resumed"), max_epochs=2, ckpt_path=checkpoint)
 
     kept = len(first.buffer)  # the resumed run adds the self-play games of its own epoch after them
@@ -64,11 +64,11 @@ def test_only_an_epoch_that_plays_every_opponent_saves_a_checkpoint(
         "model.cfg.val_opponents=[{agent: random, every_n_epochs: 1}, "
         "{agent: mcts, simulations: 3, exploration: 1.0, every_n_epochs: 2}]",
     ]
-    cfg = get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides)
+    cfg = get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=overrides)
     first, second, resumed = (make_model(cfg) for _ in range(3))
-    assert isinstance(first, AlphaGo)
-    assert isinstance(second, AlphaGo)
-    assert isinstance(resumed, AlphaGo)
+    assert isinstance(first, ExpertIteration)
+    assert isinstance(second, ExpertIteration)
+    assert isinstance(resumed, ExpertIteration)
 
     assert fit(first, tmp_path.joinpath("one_epoch"), max_epochs=1) == ""
     checkpoint = fit(second, tmp_path.joinpath("three_epochs"), max_epochs=3)

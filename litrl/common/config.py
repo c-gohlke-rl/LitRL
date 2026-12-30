@@ -20,7 +20,7 @@ class ConfigId(Enum):
     SAC_BREAKOUT = "sac_breakout"
     SAC_CONNECT_FOUR = "sac_connect_four"
     MASAC_CONNECT_FOUR = "masac_connect_four"
-    ALPHAGO_CONNECT_FOUR = "alphago_connect_four"
+    EXPERT_ITERATION_CONNECT_FOUR = "expert_iteration_connect_four"
 
 
 def apply_overrides(fields: dict[str, Any], overrides: list[str]) -> None:

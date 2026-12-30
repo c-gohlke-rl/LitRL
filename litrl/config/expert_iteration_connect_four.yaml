@@ -1,4 +1,4 @@
-# uv run python -m litrl --config=alphago_connect_four
+# uv run python -m litrl --config=expert_iteration_connect_four
 
 load_path: null
 tags: {} # MLflow tags of the run, next to its model and env
@@ -9,7 +9,7 @@ env:
   val_opponent: null # validation plays model.cfg.val_opponents
 
 model:
-  id: alphago
+  id: expert_iteration
   cfg:
     seed: 123
     network: mlp # dense layers on the flattened observation

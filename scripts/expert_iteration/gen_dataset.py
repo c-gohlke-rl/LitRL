@@ -1,10 +1,10 @@
-"""Generate MCTS datasets for AlphaGo and upload them when a dataset repository is configured."""
+"""Generate MCTS datasets for Expert Iteration and upload them when a dataset repository is configured."""
 
 import sys
 
 from loguru import logger
 
-from litrl.model.alphago.gen_dataset import gen_dataset
+from litrl.model.expert_iteration.gen_dataset import gen_dataset
 
 N_DATASETS = 20
 DATASET_STEPS = 10_000

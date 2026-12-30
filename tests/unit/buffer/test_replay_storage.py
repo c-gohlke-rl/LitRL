@@ -36,7 +36,7 @@ def restored_from(original: TensorDictReplayBuffer, path: Path) -> TensorDictRep
 
 
 @pytest.mark.parametrize(
-    "config_id", [ConfigId.SAC_CARTPOLE, ConfigId.MASAC_CONNECT_FOUR, ConfigId.ALPHAGO_CONNECT_FOUR]
+    "config_id", [ConfigId.SAC_CARTPOLE, ConfigId.MASAC_CONNECT_FOUR, ConfigId.EXPERT_ITERATION_CONNECT_FOUR]
 )
 def test_saved_buffer_holds_only_its_filled_entries(config_id: ConfigId, tmp_path: Path) -> None:
     model = make_model(get_config(config_id))
