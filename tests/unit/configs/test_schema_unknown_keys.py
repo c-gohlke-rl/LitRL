@@ -22,13 +22,13 @@ SIMULATIONS = 500
 def test_unknown_key_is_rejected(override: str) -> None:
     """A mistyped or unsupported key must fail loudly instead of being dropped."""
     with pytest.raises(ValidationError, match="Unexpected keyword argument"):
-        get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=[override])
+        get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=[override])
 
 
 @pytest.mark.parametrize("override", ["load_path", "model.cfg.warm_start_steps"])
 def test_override_without_a_value_is_rejected(override: str) -> None:
     with pytest.raises(ValueError, match=f"'{override}' sets no value"):
-        get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=[override])
+        get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=[override])
 
 
 def test_declared_keys_reach_the_schema() -> None:

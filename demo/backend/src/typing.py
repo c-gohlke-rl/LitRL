@@ -15,7 +15,7 @@ class AgentType(enum.Enum):
     RANDOM = "random"
     MCTS = "mcts"
     SAC = "sac"
-    ALPHAGO = "alphago"
+    EXPERT_ITERATION = "expert_iteration"
 
 
 class RolloutPolicy(enum.Enum):

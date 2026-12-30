@@ -96,10 +96,10 @@ function Modal({ cpuConfig, setCpuConfig }: ModalProps) {
                 <IonSelectOption value="random">Random</IonSelectOption>
                 <IonSelectOption value="mcts">MCTS</IonSelectOption>
                 <IonSelectOption value="sac">SAC</IonSelectOption>
-                <IonSelectOption value="alphago">AlphaGo</IonSelectOption>
+                <IonSelectOption value="expert_iteration">Expert Iteration</IonSelectOption>
               </IonSelect>
             </IonItem>
-            {cpuConfig.agentType === "mcts" || cpuConfig.agentType === "alphago" ? SimulationsSetting() : null}
+            {cpuConfig.agentType === "mcts" || cpuConfig.agentType === "expert_iteration" ? SimulationsSetting() : null}
             {cpuConfig.agentType === "mcts" ? RolloutSetting() : null}
           </IonList>
         </div>

@@ -13,6 +13,7 @@ from litrl.schema.model import BufferSchema, NetworkType, SacConfigSchema
 
 
 class BoringValRewardLoggingActor(BoringModel):
+    hub_version = 1
     default_config = SacConfigSchema[Any](
         seed=123,
         lr=0.001,

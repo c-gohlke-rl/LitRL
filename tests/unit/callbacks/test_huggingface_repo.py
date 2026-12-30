@@ -31,6 +31,7 @@ def uploader(*, upload: bool = True) -> RunUploader:
         env_cfg=BoringValRewardLoggingActor.default_env_config,
         run_id="some-run",
         model_identifier="SomeModel",
+        hub_version=1,
         log_dir=Path("mlruns"),
         mp4_dir=None,
     )
@@ -83,7 +84,6 @@ def test_model_repo_exists_before_results_are_read(monkeypatch: pytest.MonkeyPat
 
     monkeypatch.setattr(run_uploader, "ensure_repo", ensure_repo)
     for step in (
-        "add_env_results",
         "add_model_results",
         "add_checkpoint",
         "add_readme",
@@ -94,7 +94,7 @@ def test_model_repo_exists_before_results_are_read(monkeypatch: pytest.MonkeyPat
     ):
         monkeypatch.setattr(run_uploader, step, lambda *_, step=step: calls.append(step))
     run_uploader.upload(best_model_path="model.ckpt", best_model_score=1.0)
-    assert calls.index(f"ensure {MODEL_REPO}") < calls.index("add_env_results")
+    assert calls.index(f"ensure {MODEL_REPO}") < calls.index("add_model_results")
     assert cast(MagicMock, run_uploader.hf_api).create_commit.call_count == 1
 
 

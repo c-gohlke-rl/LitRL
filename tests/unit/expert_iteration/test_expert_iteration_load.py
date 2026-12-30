@@ -24,4 +24,4 @@ def test_load_defaults_to_the_public_model_repo(monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setattr(HfApi, "hf_hub_download", refuse_download)
     with pytest.raises(DownloadAttemptedError, match=DEFAULT_MODEL_REPO):
-        load(env=PettingZooId.CONNECT_FOUR, model=ModelId.ALPHAGO, run_id="some-run")
+        load(env=PettingZooId.CONNECT_FOUR, model=ModelId.EXPERT_ITERATION, run_id="some-run")

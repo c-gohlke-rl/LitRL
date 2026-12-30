@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from litrl.common.config import CONFIG_DIR, ConfigId, get_config
 from litrl.schema.config import ConfigSchema
-from litrl.schema.model import AlphaGoConfigSchema, MultiagentConfigSchema, SacConfigSchema
+from litrl.schema.model import ExpertIterationConfigSchema, MultiagentConfigSchema, SacConfigSchema
 
 UPDATE_OPPONENT_SCORE = 0.5
 
@@ -22,15 +22,15 @@ def test_sac_config_has_the_sac_schema() -> None:
     assert type(cfg) is SacConfigSchema
 
 
-def test_alphago_config_has_the_alphago_schema() -> None:
-    cfg = get_config(ConfigId.ALPHAGO_CONNECT_FOUR).model.cfg
-    assert isinstance(cfg, AlphaGoConfigSchema)
+def test_expert_iteration_config_has_the_expert_iteration_schema() -> None:
+    cfg = get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR).model.cfg
+    assert isinstance(cfg, ExpertIterationConfigSchema)
     assert cfg.dataset is None
 
 
-def test_sac_setting_is_rejected_for_alphago() -> None:
+def test_sac_setting_is_rejected_for_expert_iteration() -> None:
     with pytest.raises(ValidationError):
-        get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=["model.cfg.tau=0.005"])
+        get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=["model.cfg.tau=0.005"])
 
 
 @pytest.mark.parametrize("setting", ["gamma", "tau", "env_steps_per_training_step", "target_update_interval"])

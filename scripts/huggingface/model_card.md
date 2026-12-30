@@ -21,20 +21,22 @@ Play against the Connect Four agents in the [demo](https://c-gohlke-litrl-demo-f
 
 ## Models
 
-| Environment    | Algorithm |
-| -------------- | --------- |
-| CartPole-v1    | Sac       |
-| LunarLander-v3 | Sac       |
-| ConnectFour-v3 | MaSac     |
-| ConnectFour-v3 | AlphaGo   |
+| Environment    | Algorithm       |
+| -------------- | --------------- |
+| CartPole-v1    | Sac             |
+| LunarLander-v3 | Sac             |
+| ConnectFour-v3 | MaSac           |
+| ConnectFour-v3 | ExpertIteration |
 
 ## Layout
 
 ```text
-models/<environment>/results.yaml                  best score of each algorithm
-models/<environment>/<algorithm>/results.yaml      best score of each run
-models/<environment>/<algorithm>/<run id>/         one training run
+models/<environment>/<algorithm>/v<N>/results.yaml      best score of each run
+models/<environment>/<algorithm>/v<N>/<run id>/         one training run
 ```
+
+The runs of a version folder load with the same code, and their scores compare with each other. A LitRL release reads
+and writes one version of each algorithm.
 
 A run folder holds the checkpoint (`model.pt`), the configuration it was trained with (`model_config.yaml`,
 `env_config.yaml`), a recording of the agent (`video.gif`, `video.mp4`) and the MLflow logs (`mlruns/`).

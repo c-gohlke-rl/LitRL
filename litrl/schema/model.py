@@ -10,7 +10,7 @@ from pydantic import ConfigDict, NonNegativeInt, PositiveFloat, PositiveInt, fie
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
 from litrl.env.typing import EnvType
-from litrl.schema.agent import OpponentSchema
+from litrl.schema.agent import ValOpponentSchema
 
 
 class NetworkType(Enum):
@@ -73,7 +73,7 @@ class SelectionRule(Enum):
 
 
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))
-class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
+class ExpertIterationConfigSchema(ModelConfigSchema[EnvType]):
     # Path of an MCTS dataset in the HF_DATASET_REPO repository to train on; None generates a dataset.
     dataset: str | None
     warm_start_steps: PositiveInt  # steps of the generated dataset; not read when `dataset` is set
@@ -86,14 +86,17 @@ class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
     # Weight of the search's exploration term: the actor's probabilities under `puct`, the visit counts under `ucb`.
     self_play_exploration: PositiveFloat
     self_play_prior_temperature: PositiveFloat  # divides the actor's logits under `puct`; not read under `ucb`
-    # Validation plays every opponent in turn; metrics and videos carry the opponent's name.
-    val_opponents: list[OpponentSchema]
+    # Self-play games per validation that are never trained on; the losses on them are logged. 0 for none.
+    val_self_play_games: NonNegativeInt
+    # Validation plays each opponent every `every_n_epochs` epochs; metrics and videos carry the opponent's name.
+    # `val_reward` is only logged, and a checkpoint only saved, in the epochs that play all of them.
+    val_opponents: list[ValOpponentSchema]
 
     @field_validator("network")
     @classmethod
     def validate_network(cls: type[Self], network: NetworkType) -> NetworkType:
         if network is not NetworkType.MLP:
-            msg = f"AlphaGo only builds an MLP, got network: {network.value}"
+            msg = f"Expert Iteration only builds an MLP, got network: {network.value}"
             raise ValueError(msg)
         return network
 
@@ -101,8 +104,8 @@ class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
     @classmethod
     def validate_val_opponents(
         cls: type[Self],
-        val_opponents: list[OpponentSchema],
-    ) -> list[OpponentSchema]:
+        val_opponents: list[ValOpponentSchema],
+    ) -> list[ValOpponentSchema]:
         names = [opponent.name for opponent in val_opponents]
         if len(set(names)) != len(names):
             msg = f"'val_opponents' name the metrics and videos and must differ, got: {names}"

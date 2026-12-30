@@ -188,6 +188,8 @@ class Experience(TensorClass):
 
 
 class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
+    hub_version = 1
+
     def __init__(
         self,
         cfg: ModelSchemaType,

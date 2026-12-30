@@ -6,12 +6,13 @@ import pytest
 import yaml
 from huggingface_hub import CommitOperationAdd, CommitOperationDelete
 
+from litrl.model.sac.model import Sac
 from litrl.model.typing import ModelId
 from scripts.huggingface.delete_run import delete_run
 
 REPO = "someone/models"
-ENV_RESULTS = "models/CartPole-v1/results.yaml"
-SAC_RESULTS = "models/CartPole-v1/Sac/results.yaml"
+SAC_DIR = f"models/CartPole-v1/Sac/v{Sac.hub_version}"
+SAC_RESULTS = f"{SAC_DIR}/results.yaml"
 
 
 def repo(tmp_path: Path, files: dict[str, Any]) -> MagicMock:
@@ -41,19 +42,18 @@ def committed(api: MagicMock) -> tuple[dict[str, dict[str, float]], set[str]]:
     return written, deleted
 
 
-def test_deleting_the_best_run_promotes_the_next_one(tmp_path: Path) -> None:
+def test_deleting_a_run_keeps_the_others(tmp_path: Path) -> None:
     api = repo(
         tmp_path,
         {
-            ENV_RESULTS: {"Sac": 500.0, "AlphaGo": 1.0},
             SAC_RESULTS: {"old": 500.0, "new": 472.2},
-            "models/CartPole-v1/Sac/old/model.pt": None,
+            f"{SAC_DIR}/old/model.pt": None,
         },
     )
     delete_run(api, REPO, "CartPole-v1", ModelId.SAC, "old")
     written, deleted = committed(api)
-    assert written == {SAC_RESULTS: {"new": 472.2}, ENV_RESULTS: {"Sac": 472.2, "AlphaGo": 1.0}}
-    assert deleted == {"models/CartPole-v1/Sac/old/"}
+    assert written == {SAC_RESULTS: {"new": 472.2}}
+    assert deleted == {f"{SAC_DIR}/old/"}
 
 
 def test_remaining_runs_keep_their_order(tmp_path: Path) -> None:
@@ -61,27 +61,25 @@ def test_remaining_runs_keep_their_order(tmp_path: Path) -> None:
     api = repo(
         tmp_path,
         {
-            ENV_RESULTS: {"Sac": 500.0, "AlphaGo": 1.0},
             SAC_RESULTS: {"older": 500.0, "deleted": 472.2, "newer": 500.0},
         },
     )
     delete_run(api, REPO, "CartPole-v1", ModelId.SAC, "deleted")
     written, _ = committed(api)
     assert list(written[SAC_RESULTS]) == ["older", "newer"]
-    assert list(written[ENV_RESULTS]) == ["Sac", "AlphaGo"]
 
 
-def test_deleting_the_last_run_removes_the_results_files(tmp_path: Path) -> None:
-    api = repo(tmp_path, {ENV_RESULTS: {"Sac": 500.0}, SAC_RESULTS: {"old": 500.0}})
+def test_deleting_the_last_run_removes_the_results_file(tmp_path: Path) -> None:
+    api = repo(tmp_path, {SAC_RESULTS: {"old": 500.0}})
     delete_run(api, REPO, "CartPole-v1", ModelId.SAC, "old")
     written, deleted = committed(api)
     assert written == {}
-    assert deleted == {SAC_RESULTS, ENV_RESULTS}  # the run was listed without a folder
+    assert deleted == {SAC_RESULTS}  # the run was listed without a folder
 
 
 @pytest.mark.parametrize("sac_results", [{"old": 500.0}, None])
 def test_unknown_run_changes_nothing(tmp_path: Path, sac_results: dict[str, float] | None) -> None:
-    api = repo(tmp_path, {ENV_RESULTS: {"Sac": 500.0}, SAC_RESULTS: sac_results})
+    api = repo(tmp_path, {SAC_RESULTS: sac_results})
     with pytest.raises(KeyError, match=f"{SAC_RESULTS} of {REPO} does not list the run missing"):
         delete_run(api, REPO, "CartPole-v1", ModelId.SAC, "missing")
     api.create_commit.assert_not_called()

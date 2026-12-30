@@ -26,15 +26,17 @@ RUNS = [
     pytest.param(ConfigId.SAC_BREAKOUT, SAC_OVERRIDES, id="sac_breakout"),
     pytest.param(ConfigId.MASAC_CONNECT_FOUR, [*SAC_OVERRIDES, "env.val_opponent.simulations=10"], id="masac"),
     pytest.param(
-        ConfigId.ALPHAGO_CONNECT_FOUR,
+        ConfigId.EXPERT_ITERATION_CONNECT_FOUR,
         [
             "model.cfg.warm_start_steps=20",
             "model.cfg.self_play_games=2",  # an epoch's games fit in the buffer
             "model.cfg.buffer.batch_size=4",
             "model.cfg.buffer.max_size=100",
             "model.cfg.val_episodes=2",
+            "model.cfg.val_opponents=[{agent: mcts, simulations: 10, exploration: 1.0, every_n_epochs: 1}, "
+            "{agent: random, every_n_epochs: 1}]",
         ],
-        id="alphago",
+        id="expert_iteration",
     ),
 ]
 ACCELERATORS = [

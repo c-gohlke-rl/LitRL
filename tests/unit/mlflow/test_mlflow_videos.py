@@ -31,10 +31,12 @@ def test_validation_videos_are_logged_to_the_run(tmp_path: Path) -> None:
     assert all(video.file_size > 0 for video in videos)
 
 
-def test_alphago_validation_videos_are_logged_to_the_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_expert_iteration_validation_videos_are_logged_to_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.delenv("HF_DATASET_REPO", raising=False)  # generate a tiny dataset, download nothing
     overrides = ["model.cfg.warm_start_steps=4", "model.cfg.buffer.batch_size=4"]
-    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
+    model = make_model(get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=overrides))
     mlflow_logger = LitRLLogger(save_dir=str(tmp_path.joinpath("mlruns")))
     trainer = Trainer(
         max_epochs=1,
@@ -49,13 +51,11 @@ def test_alphago_validation_videos_are_logged_to_the_run(tmp_path: Path, monkeyp
     trainer.fit(model)
 
     videos = mlflow_logger.experiment.list_artifacts(mlflow_logger.run_id, "videos")
-    # One video per agent (actor, critic) and opponent (mcts_10, mcts_250, random), and nothing else.
+    # One video per agent (actor, critic) and opponent that plays in the first epoch, and nothing else.
     assert sorted(Path(video.path).name for video in videos) == [
         "actor_mcts_10-epoch-0000.mp4",
-        "actor_mcts_250-epoch-0000.mp4",
         "actor_random-epoch-0000.mp4",
         "critic_mcts_10-epoch-0000.mp4",
-        "critic_mcts_250-epoch-0000.mp4",
         "critic_random-epoch-0000.mp4",
     ]
     assert all(video.file_size > 0 for video in videos)

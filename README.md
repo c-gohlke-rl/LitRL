@@ -106,4 +106,4 @@ The code structure was influenced by implementations in:
 Specific algorithms were also influenced by:
 
 - SAC: [Haarnoja SAC](https://github.com/haarnoja/sac)
-- AlphaGo: [MuZero General](https://github.com/werner-duvaud/muzero-general)
+- Expert Iteration: [MuZero General](https://github.com/werner-duvaud/muzero-general)

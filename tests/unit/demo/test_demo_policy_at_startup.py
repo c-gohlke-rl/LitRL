@@ -20,7 +20,10 @@ ALICE = {"X-Game-Id": "alice"}
 class FakeHub:
     """Stands in for the model repo, from which the real `load` downloads the policy's checkpoint and configs."""
 
-    CONFIGS: ClassVar = {ModelId.MASAC: ConfigId.MASAC_CONNECT_FOUR, ModelId.ALPHAGO: ConfigId.ALPHAGO_CONNECT_FOUR}
+    CONFIGS: ClassVar = {
+        ModelId.MASAC: ConfigId.MASAC_CONNECT_FOUR,
+        ModelId.EXPERT_ITERATION: ConfigId.EXPERT_ITERATION_CONNECT_FOUR,
+    }
     loaded: ClassVar[list[ModelId]] = []
     is_down = False
 
@@ -48,19 +51,21 @@ class TestPolicyAtStartup:
         monkeypatch.setattr(app_module, "get_hf_client", lambda: None)
         app_module._games.clear()
         app_state.best_sac_actor.cache_clear()
-        app_state.best_alphago.cache_clear()
+        app_state.best_expert_iteration.cache_clear()
         yield
         app_state.best_sac_actor.cache_clear()  # do not leave the fake behind for other tests
-        app_state.best_alphago.cache_clear()
+        app_state.best_expert_iteration.cache_clear()
 
     def test_models_are_loaded_at_startup_and_not_again_by_the_first_moves(self, app: FastAPI) -> None:
         with TestClient(app) as client:
-            assert FakeHub.loaded == [ModelId.MASAC, ModelId.ALPHAGO]
+            assert FakeHub.loaded == [ModelId.MASAC, ModelId.EXPERT_ITERATION]
             assert sac_move(client) == 200
             client.post("/connect_four/play", params={"action": 3}, headers=ALICE)
-            alphago_move = client.post("/connect_four/bot_play", json={"agent_type": "alphago"}, headers=ALICE)
-            assert alphago_move.status_code == 200
-        assert FakeHub.loaded == [ModelId.MASAC, ModelId.ALPHAGO]
+            expert_iteration_move = client.post(
+                "/connect_four/bot_play", json={"agent_type": "expert_iteration"}, headers=ALICE
+            )
+            assert expert_iteration_move.status_code == 200
+        assert FakeHub.loaded == [ModelId.MASAC, ModelId.EXPERT_ITERATION]
 
     def test_backend_starts_without_the_hub_and_loads_the_policy_once_it_is_back(self, app: FastAPI) -> None:
         FakeHub.is_down = True

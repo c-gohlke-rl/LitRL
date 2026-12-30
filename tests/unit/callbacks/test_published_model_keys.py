@@ -25,15 +25,15 @@ RUNS = [
         id="masac",
     ),
     pytest.param(
-        ConfigId.ALPHAGO_CONNECT_FOUR,
-        ModelId.ALPHAGO,
+        ConfigId.EXPERT_ITERATION_CONNECT_FOUR,
+        ModelId.EXPERT_ITERATION,
         [
             "model.cfg.warm_start_steps=20",
             "model.cfg.buffer.batch_size=4",
             "model.cfg.val_episodes=1",
-            "model.cfg.val_opponents=[{agent: random}]",
+            "model.cfg.val_opponents=[{agent: random, every_n_epochs: 1}]",
         ],
-        id="alphago",
+        id="expert_iteration",
     ),
 ]
 
