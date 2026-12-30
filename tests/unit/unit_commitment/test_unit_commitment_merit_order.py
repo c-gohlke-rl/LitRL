@@ -72,7 +72,7 @@ def test_cost_of_the_solver_plan_is_its_objective() -> None:
 
     cost = UnitCommitmentMILP.cost_of_plan(day.unit_commitment_input, day.commitment, output=None)
 
-    assert cost == pytest.approx(float(day.objective_value), rel=1e-6)
+    assert cost == pytest.approx(day.objective_value, rel=1e-6)
 
 
 def test_merit_order_on_fuel_cost_serves_the_load_at_a_higher_cost_than_the_solver() -> None:
@@ -84,4 +84,4 @@ def test_merit_order_on_fuel_cost_serves_the_load_at_a_higher_cost_than_the_solv
 
     assert (output.sum(axis=1) >= unit_commitment_input.demand.sum(axis=1) - 1e-6).all()
     cost = UnitCommitmentMILP.cost_of_plan(unit_commitment_input, commitment, output)
-    assert float(day.objective_value) < cost < np.inf
+    assert day.objective_value < cost < np.inf
