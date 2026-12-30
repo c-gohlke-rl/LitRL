@@ -20,7 +20,7 @@ EnvType = SingleAgentEnv[Any, Any]
 
 
 class MaSac(Sac[MultiagentConfigSchema[EnvType]]):
-    hub_version = 1
+    hub_version = 2
     env: StaticOpponentEnv[Any, Any]  # type: ignore[assignment]  # Sac types it as any single-agent env
 
     def __init__(
