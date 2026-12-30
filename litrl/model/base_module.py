@@ -1,15 +1,13 @@
-import time
 from abc import ABC
-from contextlib import contextmanager
-from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, Iterator
+from typing import TYPE_CHECKING, Any, ClassVar, Generic
 
 import torch
 from lightning import LightningModule
 from lightning.pytorch.loggers import MLFlowLogger
 
 from litrl.env.env import video_stem
+from litrl.model.phase_timer import Phase, PhaseTimer
 from litrl.schema.model import ModelConfigSchemaType
 
 if TYPE_CHECKING:
@@ -23,17 +21,6 @@ if TYPE_CHECKING:
 GENERATORS = "generators"  # checkpoint key of the states of the run's random streams
 EPISODE = "episode"  # checkpoint key of the training env and its episode in progress
 BUFFER_DIR = "buffer"  # directory of the replay buffer's entries, in the directory of the checkpoint
-SECONDS_PREFIX = "seconds_"  # start of the names of the metrics that hold wall-clock time
-# From the end of the previous epoch, or the start of training, to the end of this one.
-EPOCH_SECONDS = f"{SECONDS_PREFIX}epoch"
-
-
-class Phase(Enum):
-    """A part of an epoch whose wall-clock time is logged, as `seconds_<phase>`."""
-
-    SELF_PLAY = "self_play"  # collecting experience
-    TRAINING = "training"  # the gradient steps
-    VALIDATION = "validation"
 
 
 class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
@@ -48,10 +35,7 @@ class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
         self.cfg: "ModelConfigSchemaType"
         self.env_cfg: "EnvSchema"
         self.opponent_generators: "list[np.random.Generator]"  # streams of the opponents built from the config
-        self._phase_seconds = dict.fromkeys(Phase, 0.0)  # since the last epoch's end
-        self._running_phases: list[Phase] = []  # the innermost one last
-        self._last_phase_switch = 0.0
-        self._epoch_start = 0.0
+        self.phase_timer = PhaseTimer()
 
     def _generators(self) -> "list[np.random.Generator]":
         """Return the numpy random streams of the run, in the order a checkpoint keeps their states."""
@@ -87,61 +71,28 @@ class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
             for generator, state in zip(self._generators(), checkpoint[GENERATORS]["numpy"], strict=True):
                 generator.bit_generator.state = state
 
-    def _switch_phase(self) -> None:
-        """Give the time since the last switch to the innermost phase that is running."""
-        # The GPU works behind the Python code: wait for it, so that its time goes to the phase that queued the work.
-        if self.device.type == "cuda":
-            torch.cuda.synchronize(self.device)
-        elif self.device.type == "mps":
-            torch.mps.synchronize()
-        now = time.perf_counter()
-        if len(self._running_phases) > 0:
-            self._phase_seconds[self._running_phases[-1]] += now - self._last_phase_switch
-        self._last_phase_switch = now
-
-    def start_phase(self, phase: Phase) -> None:
-        """Count the time from here to the matching `stop_phase` as `phase`, and not as the phase it starts inside."""
-        self._switch_phase()
-        self._running_phases.append(phase)
-
-    def stop_phase(self) -> None:
-        self._switch_phase()
-        self._running_phases.pop()
-
-    @contextmanager
-    def phase(self, phase: Phase) -> Iterator[None]:
-        self.start_phase(phase)
-        try:
-            yield
-        finally:
-            self.stop_phase()
-
     def on_train_start(self) -> None:
         super().on_train_start()
-        self._epoch_start = time.perf_counter()
+        self.phase_timer.start_first_epoch()
 
     def on_train_batch_start(self, batch: Any, batch_idx: int) -> None:
         super().on_train_batch_start(batch, batch_idx)
-        self.start_phase(Phase.TRAINING)
+        self.phase_timer.start(Phase.TRAINING, self.device)
 
     def on_train_batch_end(self, outputs: "STEP_OUTPUT", batch: Any, batch_idx: int) -> None:
         super().on_train_batch_end(outputs, batch, batch_idx)
-        self.stop_phase()
+        self.phase_timer.stop(self.device)
 
     def on_train_epoch_end(self) -> None:
         """Log the seconds of the epoch and of each of its phases; the rest is sampling, logging and checkpoints."""
         super().on_train_epoch_end()
-        now = time.perf_counter()
-        for phase in Phase:
-            self.log(f"{SECONDS_PREFIX}{phase.value}", self._phase_seconds[phase], batch_size=1)
-            self._phase_seconds[phase] = 0.0
-        self.log(EPOCH_SECONDS, now - self._epoch_start, batch_size=1)
-        self._epoch_start = now
+        for name, seconds in self.phase_timer.end_epoch().items():
+            self.log(name, seconds, batch_size=1)
 
     def on_validation_epoch_start(self) -> None:
         super().on_validation_epoch_start()
         if not self.trainer.sanity_checking:
-            self.start_phase(Phase.VALIDATION)
+            self.phase_timer.start(Phase.VALIDATION, self.device)
 
     def on_validation_epoch_end(self) -> None:
         """Log the epoch's validation videos to the MLflow run."""
@@ -155,4 +106,4 @@ class LitRLModule(LightningModule, ABC, Generic[ModelConfigSchemaType]):
                 val_env.stop_recording()
             for video in sorted(val_env.video_folder.glob(f"{video_stem('*', self.current_epoch)}.mp4")):
                 self.logger.experiment.log_artifact(self.logger.run_id, str(video), artifact_path="videos")
-        self.stop_phase()
+        self.phase_timer.stop(self.device)

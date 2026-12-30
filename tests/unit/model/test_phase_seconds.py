@@ -4,8 +4,9 @@ import pytest
 from lightning import Trainer
 
 from litrl.common.config import ConfigId, get_config
-from litrl.model.base_module import EPOCH_SECONDS, SECONDS_PREFIX, LitRLModule, Phase
+from litrl.model.base_module import LitRLModule
 from litrl.model.make import make_model
+from litrl.model.phase_timer import EPOCH_SECONDS, SECONDS_PREFIX, Phase
 
 SMALL_RUN = ["model.cfg.warm_start_steps=50", "model.cfg.val_episodes=2"]
 
@@ -49,9 +50,10 @@ def test_an_epoch_logs_the_seconds_of_its_phases(
 
 def test_a_phase_inside_another_takes_its_time_over() -> None:
     model = make_model(get_config(ConfigId.SAC_CARTPOLE, overrides=SMALL_RUN))
-    with model.phase(Phase.TRAINING):
-        with model.phase(Phase.SELF_PLAY):
-            inner_start = model._last_phase_switch
-        inner_end = model._last_phase_switch
-    assert model._phase_seconds[Phase.SELF_PLAY] == inner_end - inner_start
-    assert model._phase_seconds[Phase.VALIDATION] == 0
+    timer = model.phase_timer
+    with timer.phase(Phase.TRAINING, model.device):
+        with timer.phase(Phase.SELF_PLAY, model.device):
+            inner_start = timer.last_switch
+        inner_end = timer.last_switch
+    assert timer.seconds[Phase.SELF_PLAY] == inner_end - inner_start
+    assert timer.seconds[Phase.VALIDATION] == 0

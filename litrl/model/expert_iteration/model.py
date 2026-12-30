@@ -21,13 +21,14 @@ from litrl.common.replay_storage import FilledMemmapStorage
 from litrl.env.make import make_env, make_opponent
 from litrl.env.static_opponent import StaticOpponentEnv
 from litrl.env.typing import SingleAgentEnv
-from litrl.model.base_module import LitRLModule, Phase
+from litrl.model.base_module import LitRLModule
 from litrl.model.expert_iteration.actor import Actor
 from litrl.model.expert_iteration.agents import ActorPrior, ExpertIterationEvaluator
 from litrl.model.expert_iteration.critic import Critic
 from litrl.model.expert_iteration.experience import Experience
 from litrl.model.expert_iteration.gen_dataset import DATASET_REPO_TYPE, gen_dataset
 from litrl.model.expert_iteration.self_play import self_play
+from litrl.model.phase_timer import Phase
 from litrl.schema.callback import Metric
 from litrl.schema.model import ExpertIterationConfigSchema, SelectionRule
 
@@ -119,7 +120,7 @@ class ExpertIteration(LitRLModule[ExpertIterationConfigSchema[EnvType]]):
     def on_train_epoch_start(self) -> None:
         """Add the games the critic's search plays against itself to the training data."""
         if self.cfg.self_play_games > 0:
-            with self.phase(Phase.SELF_PLAY):
+            with self.phase_timer.phase(Phase.SELF_PLAY, self.device):
                 experience = self_play(
                     self._self_play_mcts_config(),
                     games=self.cfg.self_play_games,

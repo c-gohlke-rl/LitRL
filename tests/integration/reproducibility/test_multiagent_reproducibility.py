@@ -6,8 +6,8 @@ from lightning import Trainer
 
 from litrl.common.config import ConfigId, get_config
 from litrl.common.logger import LitRLLogger
-from litrl.model.base_module import SECONDS_PREFIX
 from litrl.model.make import make_model
+from litrl.model.phase_timer import SECONDS_PREFIX
 from litrl.model.sac.agents import SacStochasticAgent
 from litrl.model.sac.masac import MaSac
 
