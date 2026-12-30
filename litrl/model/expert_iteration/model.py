@@ -54,7 +54,7 @@ class ExpertIteration(LitRLModule[ExpertIterationConfigSchema[EnvType]]):
     Expert Iteration (Anthony et al., 2017), inspired by AlphaGo.
     """
 
-    hub_version = 2
+    hub_version = 3
 
     def __init__(
         self,
@@ -214,10 +214,29 @@ class ExpertIteration(LitRLModule[ExpertIterationConfigSchema[EnvType]]):
             _, _, terminated, truncated, info = self.val_env.step(action)
         return float(info["episode"]["r"])
 
+    def _log_validation_losses(self) -> None:
+        """Log the losses on self-play games that are never trained on.
+
+        Next to `actor_loss` and `critic_loss` of the training batches, they tell memorising the buffer from learning
+        the game: the training losses fall in both cases, these only in the second.
+        """
+        experience = self_play(
+            self._self_play_mcts_config(),
+            games=self.cfg.val_self_play_games,
+            np_random=self.self_play_generator,
+        ).to(self.device)
+        obs = experience.obs.squeeze(1).float()
+        actor_loss = self.actor_criterion(self.actor(obs), experience.visits.squeeze(1))
+        critic_loss = self.critic_criterion(self.critic(obs), experience.root_value.float())
+        self.log("val_actor_loss", actor_loss, batch_size=1)
+        self.log("val_critic_loss", critic_loss, batch_size=1)
+
     @torch.no_grad()
     def validation_step(self, batch: Any) -> None:
         """Play the opponents that are due this epoch, and log the mean rewards when that is all of them."""
         del batch
+        if self.cfg.val_self_play_games > 0:
+            self._log_validation_losses()
         rewards: dict[str, list[float]] = {"actor": [], "critic": []}
         val_env = cast(StaticOpponentEnv[Any, Any], self.val_env)
         epoch_opponents = [cfg for cfg in self.cfg.val_opponents if (self.current_epoch + 1) % cfg.every_n_epochs == 0]
