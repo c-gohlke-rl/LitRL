@@ -21,12 +21,12 @@ Play against the Connect Four agents in the [demo](https://c-gohlke-litrl-demo-f
 
 ## Models
 
-| Environment    | Algorithm |
-| -------------- | --------- |
-| CartPole-v1    | Sac       |
-| LunarLander-v3 | Sac       |
-| ConnectFour-v3 | MaSac     |
-| ConnectFour-v3 | AlphaGo   |
+| Environment    | Algorithm       |
+| -------------- | --------------- |
+| CartPole-v1    | Sac             |
+| LunarLander-v3 | Sac             |
+| ConnectFour-v3 | MaSac           |
+| ConnectFour-v3 | ExpertIteration |
 
 ## Layout
 

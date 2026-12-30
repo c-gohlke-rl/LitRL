@@ -21,15 +21,15 @@ from litrl.common.replay_storage import FilledMemmapStorage
 from litrl.env.make import make_env, make_opponent
 from litrl.env.static_opponent import StaticOpponentEnv
 from litrl.env.typing import SingleAgentEnv
-from litrl.model.alphago.actor import Actor
-from litrl.model.alphago.agents import ActorPrior, AlphagoEvaluator
-from litrl.model.alphago.critic import Critic
-from litrl.model.alphago.experience import Experience
-from litrl.model.alphago.gen_dataset import DATASET_REPO_TYPE, gen_dataset
-from litrl.model.alphago.self_play import self_play
 from litrl.model.base_module import LitRLModule
+from litrl.model.expert_iteration.actor import Actor
+from litrl.model.expert_iteration.agents import ActorPrior, ExpertIterationEvaluator
+from litrl.model.expert_iteration.critic import Critic
+from litrl.model.expert_iteration.experience import Experience
+from litrl.model.expert_iteration.gen_dataset import DATASET_REPO_TYPE, gen_dataset
+from litrl.model.expert_iteration.self_play import self_play
 from litrl.schema.callback import Metric
-from litrl.schema.model import AlphaGoConfigSchema, SelectionRule
+from litrl.schema.model import ExpertIterationConfigSchema, SelectionRule
 
 if TYPE_CHECKING:
     from lightning.pytorch.utilities.types import OptimizerLRScheduler
@@ -48,12 +48,17 @@ InfoType = Dict[str, Any]
 EnvType = SingleAgentEnv[Any, Any]
 
 
-class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
+class ExpertIteration(LitRLModule[ExpertIterationConfigSchema[EnvType]]):
+    """Train an actor and a critic (the apprentices) on the games of a tree search they guide (the expert).
+
+    Expert Iteration (Anthony et al., 2017), inspired by AlphaGo.
+    """
+
     hub_version = 1
 
     def __init__(
         self,
-        cfg: AlphaGoConfigSchema[EnvType],
+        cfg: ExpertIterationConfigSchema[EnvType],
         env_cfg: EnvSchema,
     ) -> None:
         self.save_hyperparameters()
@@ -142,7 +147,7 @@ class AlphaGo(LitRLModule[AlphaGoConfigSchema[EnvType]]):
                 )
         return MCTSConfig(
             simulations=self.cfg.self_play_simulations,
-            evaluation_strategy=AlphagoEvaluator(copy.deepcopy(self.critic).cpu()),
+            evaluation_strategy=ExpertIterationEvaluator(copy.deepcopy(self.critic).cpu()),
             selection=selection,
         )
 

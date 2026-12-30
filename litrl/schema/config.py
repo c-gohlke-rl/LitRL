@@ -9,7 +9,7 @@ from pydantic.dataclasses import dataclass as pydantic_dataclass
 from litrl.env.typing import EnvType
 from litrl.model.typing import ConfigModelId
 from litrl.schema.env import EnvSchema
-from litrl.schema.model import AlphaGoConfigSchema, MultiagentConfigSchema, SacConfigSchema
+from litrl.schema.model import ExpertIterationConfigSchema, MultiagentConfigSchema, SacConfigSchema
 from litrl.schema.trainer import TrainerSchema
 
 if TYPE_CHECKING:
@@ -29,14 +29,14 @@ class MaSacModelSchema(Generic[EnvType]):
 
 
 @pydantic_dataclass(frozen=True, config=ConfigDict(extra="forbid"))
-class AlphaGoModelSchema(Generic[EnvType]):
-    id: Literal[ConfigModelId.ALPHAGO]  # noqa: A003
-    cfg: AlphaGoConfigSchema[EnvType]
+class ExpertIterationModelSchema(Generic[EnvType]):
+    id: Literal[ConfigModelId.EXPERT_ITERATION]  # noqa: A003
+    cfg: ExpertIterationConfigSchema[EnvType]
 
 
 # The `id` names the model and with it the schema that `cfg` is read with.
 ModelSchema = Annotated[
-    Union[SacModelSchema[EnvType], MaSacModelSchema[EnvType], AlphaGoModelSchema[EnvType]],
+    Union[SacModelSchema[EnvType], MaSacModelSchema[EnvType], ExpertIterationModelSchema[EnvType]],
     Field(discriminator="id"),
 ]
 

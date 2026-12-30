@@ -66,7 +66,7 @@ class SelectionRule(Enum):
 
 
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))
-class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
+class ExpertIterationConfigSchema(ModelConfigSchema[EnvType]):
     # Path of an MCTS dataset in the HF_DATASET_REPO repository to train on; None generates a dataset.
     dataset: str | None
     warm_start_steps: PositiveInt  # steps of the generated dataset; not read when `dataset` is set
@@ -87,7 +87,7 @@ class AlphaGoConfigSchema(ModelConfigSchema[EnvType]):
     @classmethod
     def validate_network(cls: type[Self], network: NetworkType) -> NetworkType:
         if network is not NetworkType.MLP:
-            msg = f"AlphaGo only builds an MLP, got network: {network.value}"
+            msg = f"Expert Iteration only builds an MLP, got network: {network.value}"
             raise ValueError(msg)
         return network
 

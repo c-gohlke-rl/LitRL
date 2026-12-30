@@ -15,7 +15,7 @@ from loguru import logger
 
 from litrl.algo.mcts.agent import MCTSAgent
 from litrl.env.typing import GymId, PettingZooId
-from src.app_state import AppState, best_alphago, best_sac_actor
+from src.app_state import AppState, best_expert_iteration, best_sac_actor
 from src.huggingface.huggingface_client import HuggingFaceClient
 from src.typing import BotResponseType, CpuConfig, GridResponseType, ObserveResponseType
 
@@ -171,9 +171,9 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     except Exception:  # noqa: BLE001  # the other opponents need no policy
         logger.exception("Could not load the Connect Four policy at startup")
     try:
-        best_alphago()
+        best_expert_iteration()
     except Exception:  # noqa: BLE001 pylint: disable=broad-exception-caught  # the other opponents need no networks
-        logger.exception("Could not load the AlphaGo networks at startup")
+        logger.exception("Could not load the Expert Iteration networks at startup")
     yield
 
 

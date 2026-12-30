@@ -15,20 +15,24 @@ from litrl.common.hub_upload import (
     RUN_MODEL_CONFIG,
     version_dir,
 )
-from litrl.model.alphago.model import AlphaGo
+from litrl.model.expert_iteration.model import ExpertIteration
 from litrl.model.sac.masac import MaSac
 from litrl.model.sac.model import Sac
 from litrl.model.typing import ModelId
 from litrl.schema.env import EnvSchema
-from litrl.schema.model import AlphaGoConfigSchema, ModelConfigSchema, MultiagentConfigSchema, SacConfigSchema
+from litrl.schema.model import ExpertIterationConfigSchema, ModelConfigSchema, MultiagentConfigSchema, SacConfigSchema
 
 if TYPE_CHECKING:
     from litrl.env.typing import GymId, PettingZooId
     from litrl.model.base_module import LitRLModule
 
-MODELS: dict[ModelId, type[LitRLModule[Any]]] = {ModelId.ALPHAGO: AlphaGo, ModelId.SAC: Sac, ModelId.MASAC: MaSac}
+MODELS: dict[ModelId, type[LitRLModule[Any]]] = {
+    ModelId.EXPERT_ITERATION: ExpertIteration,
+    ModelId.SAC: Sac,
+    ModelId.MASAC: MaSac,
+}
 SCHEMAS: dict[ModelId, type[ModelConfigSchema[Any]]] = {
-    ModelId.ALPHAGO: AlphaGoConfigSchema,
+    ModelId.EXPERT_ITERATION: ExpertIterationConfigSchema,
     ModelId.SAC: SacConfigSchema,
     ModelId.MASAC: MultiagentConfigSchema,
 }
