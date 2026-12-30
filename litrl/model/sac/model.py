@@ -345,7 +345,8 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         batch = Experience.from_tensordict(tensordict.exclude("index"))
         optimizers = cast(List[LightningOptimizer], self.optimizers())
         actor_optimizer, critic_optimizer, alpha_optimizer = optimizers
-        self.acquire_experience()
+        for _ in range(self.cfg.env_steps_per_training_step):
+            self.acquire_experience()
 
         # CRITIC training
         with torch.no_grad():
@@ -478,5 +479,6 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         batch: Any,
         batch_idx: int,
     ) -> None:
-        self.polyak_update(self.critic, self.critic_target, self.cfg.tau)
+        if self.global_step // N_OPTIMIZERS % self.cfg.target_update_interval == 0:
+            self.polyak_update(self.critic, self.critic_target, self.cfg.tau)
         return super().on_train_batch_end(outputs, batch, batch_idx)

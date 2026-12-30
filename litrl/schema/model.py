@@ -55,7 +55,9 @@ class SacConfigSchema(ModelConfigSchema[EnvType]):
     target_entropy_scale_end: float
     target_entropy_anneal_steps: PositiveInt
     gamma: float  # discount of future rewards
-    tau: float  # share of the critic copied into its target after each training step
+    env_steps_per_training_step: PositiveInt  # steps of experience collected before each training step
+    target_update_interval: PositiveInt  # training steps between two updates of the critic's target
+    tau: float  # share of the critic copied into its target at each of those updates; 1 copies it whole
 
 
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))

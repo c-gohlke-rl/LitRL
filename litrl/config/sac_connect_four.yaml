@@ -22,6 +22,8 @@ model:
     warm_start_steps: 10000
     hidden_size: 64
     n_hidden_layers: 2
+    env_steps_per_training_step: 1
+    target_update_interval: 1 # training steps
     tau: 0.005
     target_entropy_scale: 0.89 # entropy target as a fraction of the maximum, log(n_actions)
     target_entropy_scale_end: 0.89 # same as the scale above: the target stays constant
