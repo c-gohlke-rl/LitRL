@@ -84,8 +84,6 @@ for phase in ("self_play", "training", "validation"):
   `self_play_simulations`, or longer epochs. These change the results, so they need the evidence that `CLAUDE.md` asks
   for and the same value in every variant of a comparison. A faster search or env needs neither.
 - **Self-play above 40% is expected only with a very slow simulator.** Note the share in the report.
-- **Don't add gradient steps only to raise the training share.** They reuse the same data and can overfit; judge them on
-  `val_reward`.
 
 The limits are this project's targets for one process that does everything in turn. Published practice, for comparison:
 
