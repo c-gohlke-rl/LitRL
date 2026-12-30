@@ -53,7 +53,7 @@ Every run logs the wall-clock seconds of each epoch and of its phases. Read them
 | Metric | What it covers | Share of `seconds_epoch` |
 |--------|----------------|--------------------------|
 | `seconds_training` | the gradient steps and the target network's update | at least 30%, look into it if below 80% |
-| `seconds_self_play` | collecting experience: Expert Iteration's search games; in SAC and MASAC the policy's action, the env step and the opponent's move | at most 50% |
+| `seconds_self_play` | collecting experience: Expert Iteration's search games; in SAC and MASAC the policy's action, the env step and the opponent's move | at most 80%, note it if above 40% |
 | `seconds_validation` | the validation games and the upload of their videos | at most 10% |
 | the rest | sampling batches, logging, checkpoints | no limit, look into it if above 10% |
 
@@ -81,6 +81,8 @@ for phase in ("self_play", "training", "validation"):
   cheaper opponent or a higher `every_n_epochs` in `val_opponents`, or longer epochs. Self-play: fewer `self_play_games` or `self_play_simulations`, or
   longer epochs. These change the results or their noise, so they need the evidence that `CLAUDE.md` asks for, and all
   variants of a comparison get the same value. Making the search or the env itself faster changes neither.
+- **Self-play above 40% is expected only with a very slow simulator.** Note the share in the report and say whether the env's
+  step explains it; if it does not, look at the search and the policy's forward passes.
 - **Don't add gradient steps only to raise the training share.** More updates per new position reuse the same data more
   and can overfit; judge them on `val_reward`.
 
@@ -90,9 +92,9 @@ The limits are this project's targets for one process that does everything in tu
   training steps, a third of all agent steps, though those steps have no gradient update.
 - Collecting experience, without a search: CleanRL's SAC and DQN and Dopamine's DQN do one update per 4 env steps on Atari. LitRL's
   SAC does one per env step, so its training share should be higher than theirs.
-- Self-play with a search: far above 50% of the compute. MuZero used 32 TPUs for self-play and 8 for training on Atari, 1000 and 16
+- Self-play with a search: most of the compute. MuZero used 32 TPUs for self-play and 8 for training on Atari, 1000 and 16
   on board games; AlphaZero 5000 and 64 (the 5000 of an older generation). They run in parallel, so self-play does not hold up the training there.
-  A split above 50% is therefore normal for models that search like AlphaGo, and the limit is a choice in favour of fast iterations.
+  The 80% limit leaves room for that; the note from 40% is a choice in favour of fast iterations.
 
 ## Run
 
