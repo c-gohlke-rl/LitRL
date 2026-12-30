@@ -68,9 +68,6 @@
 
 LitRL is optimized for code readability and expandability. It also provides a structure for Reinforcement Learning research.
 
-It is written by [Clement Gohlke](https://c-gohlke.github.io/), who works on machine learning and mathematical
-optimization for the energy industry.
-
 ## Get Started
 
 LitRL requires Python 3.13.
@@ -134,3 +131,7 @@ Specific algorithms were also influenced by:
 
 - SAC: [Haarnoja SAC](https://github.com/haarnoja/sac)
 - Expert Iteration: [MuZero General](https://github.com/werner-duvaud/muzero-general)
+
+## Author
+
+[Clement Gohlke](https://c-gohlke.github.io/)
