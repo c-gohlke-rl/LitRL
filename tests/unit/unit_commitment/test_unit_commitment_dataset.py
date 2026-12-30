@@ -32,6 +32,6 @@ def test_planned_day_comes_back_from_its_file(tmp_path: Path) -> None:
     assert day.commitment.shape == (HORIZON, N_BUSES)
     # A generator produces within its range while it is on and nothing while it is off.
     assert np.abs(day.output[~day.commitment]).max(initial=0) < 1e-6
-    assert (day.output >= day.commitment * day.min_output - 1e-6).all()
-    assert not day.commitment[:, np.isnan(day.max_output)].any()
-    assert float(day.objective_value) > 0
+    assert (day.output >= day.commitment * expected.min_output - 1e-6).all()
+    assert not day.commitment[:, ~expected.has_generator].any()
+    assert day.objective_value > 0
