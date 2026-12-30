@@ -4,9 +4,9 @@ import pytest
 import torch
 
 from litrl.env.connect_four import ConnectFour
-from litrl.model.alphago.actor import Actor
-from litrl.model.alphago.agents import AlphagoEvaluator
-from litrl.model.alphago.critic import Critic
+from litrl.model.expert_iteration.actor import Actor
+from litrl.model.expert_iteration.agents import ExpertIterationEvaluator
+from litrl.model.expert_iteration.critic import Critic
 
 OBS_SIZE = 6 * 7 * 2
 N_ACTIONS = 7
@@ -32,5 +32,5 @@ class TestNetworksOnAccelerator:
 
     def test_evaluator_values_a_position(self, connect_four: ConnectFour) -> None:
         critic = Critic(obs_shape=OBS_SIZE, hidden_size=8).to(accelerator())
-        value = AlphagoEvaluator(critic).evaluate(connect_four, as_player=connect_four.agent_selection)
+        value = ExpertIterationEvaluator(critic).evaluate(connect_four, as_player=connect_four.agent_selection)
         assert -1 <= value <= 1

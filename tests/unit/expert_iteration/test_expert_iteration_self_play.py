@@ -10,12 +10,12 @@ from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.selection import PuctSelection, UcbSelection
 from litrl.common.config import ConfigId, get_config
 from litrl.env.connect_four import ConnectFour
-from litrl.model.alphago.actor import Actor
-from litrl.model.alphago.agents import ActorPrior, AlphagoEvaluator
-from litrl.model.alphago.critic import Critic
-from litrl.model.alphago.experience import Experience
-from litrl.model.alphago.model import AlphaGo
-from litrl.model.alphago.self_play import self_play
+from litrl.model.expert_iteration.actor import Actor
+from litrl.model.expert_iteration.agents import ActorPrior, ExpertIterationEvaluator
+from litrl.model.expert_iteration.critic import Critic
+from litrl.model.expert_iteration.experience import Experience
+from litrl.model.expert_iteration.model import ExpertIteration
+from litrl.model.expert_iteration.self_play import self_play
 from litrl.model.make import make_model
 
 OBS_SIZE = 84
@@ -31,7 +31,7 @@ def play(seed: int) -> Experience:
     torch.manual_seed(0)
     cfg = MCTSConfig(
         simulations=SIMULATIONS,
-        evaluation_strategy=AlphagoEvaluator(Critic(obs_shape=OBS_SIZE, hidden_size=8)),
+        evaluation_strategy=ExpertIterationEvaluator(Critic(obs_shape=OBS_SIZE, hidden_size=8)),
         selection=PuctSelection(
             ActorPrior(Actor(OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS), temperature=1), exploration_coef=1
         ),
@@ -76,8 +76,8 @@ def test_each_epoch_adds_the_configured_self_play_games(
         f"model.cfg.self_play_simulations={SIMULATIONS}",
         "model.cfg.buffer.batch_size=4",
     ]
-    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
-    assert isinstance(model, AlphaGo)
+    model = make_model(get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=overrides))
+    assert isinstance(model, ExpertIteration)
     trainer = Trainer(
         default_root_dir=tmp_path,
         accelerator="cpu",
@@ -141,7 +141,7 @@ def test_a_higher_temperature_evens_out_the_actor_prior(connect_four: ConnectFou
 
 
 def test_puct_search_tries_every_move_once_then_follows_the_actor(connect_four: ConnectFour) -> None:
-    evaluator = AlphagoEvaluator(DrawCritic(obs_shape=OBS_SIZE, hidden_size=8))
+    evaluator = ExpertIterationEvaluator(DrawCritic(obs_shape=OBS_SIZE, hidden_size=8))
     prior = ActorPrior(FavouriteActor(OBS_SIZE, hidden_size=8, n_actions=N_ACTIONS), temperature=1)
     puct = MCTS(
         connect_four,
@@ -161,8 +161,8 @@ def test_self_play_searches_with_the_configured_selection(rule: str, selection: 
         "model.cfg.self_play_simulations=7",
         "model.cfg.self_play_exploration=2.5",
     ]
-    model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR, overrides=overrides))
-    assert isinstance(model, AlphaGo)
+    model = make_model(get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=overrides))
+    assert isinstance(model, ExpertIteration)
 
     mcts_config = model._self_play_mcts_config()
 

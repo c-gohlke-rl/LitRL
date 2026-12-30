@@ -15,8 +15,8 @@ from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.selection import PuctSelection
 from litrl.common.config import ConfigId, get_config
 from litrl.common.observation import process_obs
-from litrl.model.alphago.agents import ActorPrior, AlphagoEvaluator
-from litrl.model.alphago.model import AlphaGo
+from litrl.model.expert_iteration.agents import ActorPrior, ExpertIterationEvaluator
+from litrl.model.expert_iteration.model import ExpertIteration
 from litrl.model.make import make_model
 from litrl.model.sac.masac import MaSac
 
@@ -111,16 +111,16 @@ class TestGames:
         assert played.status_code == 200
         assert played.json()["action"] == expected
 
-    def test_alphago_opponent_plays_the_search_guided_by_the_published_networks(
+    def test_expert_iteration_opponent_plays_the_search_guided_by_the_published_networks(
         self, client: TestClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        model = make_model(get_config(ConfigId.ALPHAGO_CONNECT_FOUR))
-        assert isinstance(model, AlphaGo)
-        monkeypatch.setattr(app_state, "best_alphago", lambda: model)
+        model = make_model(get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR))
+        assert isinstance(model, ExpertIteration)
+        monkeypatch.setattr(app_state, "best_expert_iteration", lambda: model)
         simulations = 20
         search = MCTSConfig(
             simulations,
-            AlphagoEvaluator(model.critic),
+            ExpertIterationEvaluator(model.critic),
             PuctSelection(
                 ActorPrior(model.actor, temperature=model.cfg.self_play_prior_temperature),
                 exploration_coef=model.cfg.self_play_exploration,
@@ -131,7 +131,9 @@ class TestGames:
         expected = MCTS(backend._games["alice"].env.copy(), search).get_action()
 
         played = client.post(
-            "/connect_four/bot_play", json={"agent_type": "alphago", "simulations": simulations}, headers=game("alice")
+            "/connect_four/bot_play",
+            json={"agent_type": "expert_iteration", "simulations": simulations},
+            headers=game("alice"),
         )
 
         assert played.status_code == 200

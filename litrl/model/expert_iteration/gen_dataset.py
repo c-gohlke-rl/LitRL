@@ -16,7 +16,7 @@ from litrl.algo.mcts.rollout import VanillaRollout
 from litrl.algo.mcts.selection import UcbSelection
 from litrl.common.agent import RandomMultiAgent
 from litrl.env.make import make_multiagent
-from litrl.model.alphago.experience import Experience
+from litrl.model.expert_iteration.experience import Experience
 
 if TYPE_CHECKING:
     from litrl.algo.mcts.node import Stats

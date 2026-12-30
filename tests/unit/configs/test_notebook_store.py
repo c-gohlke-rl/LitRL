@@ -33,7 +33,7 @@ def notebook_config(notebook: Path) -> tuple[ConfigId, list[str]]:
 def test_the_training_notebooks_are_found() -> None:
     assert [path.relative_to(NOTEBOOKS_DIR).as_posix() for path in TRAINING_NOTEBOOKS] == [
         "colab/train_lunar_sac.ipynb",
-        "example/train_connect_alphago.ipynb",
+        "example/train_connect_expert_iteration.ipynb",
         "example/train_lunar_sac.ipynb",
     ]
 

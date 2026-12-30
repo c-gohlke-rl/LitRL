@@ -5,8 +5,8 @@ from litrl.algo.mcts.mcts import MCTS
 from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.selection import UcbSelection
 from litrl.env.connect_four import ConnectFour
-from litrl.model.alphago.agents import AlphagoEvaluator
-from litrl.model.alphago.critic import Critic
+from litrl.model.expert_iteration.agents import ExpertIterationEvaluator
+from litrl.model.expert_iteration.critic import Critic
 
 OBS_SIZE = 6 * 7 * 2
 MOVER_VALUE = 0.6
@@ -41,9 +41,9 @@ def test_critic_predicts_outcomes_between_loss_and_win() -> None:
     assert values.max() > 0.9
 
 
-class TestAlphagoEvaluator:
+class TestExpertIterationEvaluator:
     def test_ongoing_game_is_valued_from_the_requested_player(self, connect_four: ConnectFour) -> None:
-        evaluator = AlphagoEvaluator(ConstantCritic(obs_shape=OBS_SIZE, hidden_size=8))
+        evaluator = ExpertIterationEvaluator(ConstantCritic(obs_shape=OBS_SIZE, hidden_size=8))
         mover = connect_four.agent_selection
         other = next(agent for agent in connect_four.agents if agent != mover)
         assert evaluator.evaluate(connect_four, as_player=mover) == pytest.approx(MOVER_VALUE)
@@ -51,13 +51,13 @@ class TestAlphagoEvaluator:
 
     @pytest.mark.parametrize("connect_four", ["board34_p0"], indirect=True)
     def test_finished_game_is_scored_by_its_outcome(self, connect_four: ConnectFour) -> None:
-        evaluator = AlphagoEvaluator(ConstantCritic(obs_shape=OBS_SIZE, hidden_size=8))
+        evaluator = ExpertIterationEvaluator(ConstantCritic(obs_shape=OBS_SIZE, hidden_size=8))
         connect_four.step(3)  # player_0 wins
         assert evaluator.evaluate(connect_four, as_player="player_0") == 1
         assert evaluator.evaluate(connect_four, as_player="player_1") == -1
 
     def test_seeded_search(self, connect_four: ConnectFour) -> None:
-        evaluator = AlphagoEvaluator(PositionCritic(obs_shape=OBS_SIZE, hidden_size=8))
+        evaluator = ExpertIterationEvaluator(PositionCritic(obs_shape=OBS_SIZE, hidden_size=8))
         mcts = MCTS(
             connect_four,
             MCTSConfig(simulations=200, evaluation_strategy=evaluator, selection=UcbSelection(exploration_coef=1)),

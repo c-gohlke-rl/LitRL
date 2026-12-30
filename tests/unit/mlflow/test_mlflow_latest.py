@@ -53,12 +53,16 @@ def test_latest_finds_a_run_of_one_epoch(tracking_dir: Path) -> None:
 
 def test_latest_ignores_other_models(tracking_dir: Path) -> None:
     same_model = finished_run(tracking_dir, end_time=1000)
-    finished_run(tracking_dir, end_time=2000, tags={**TAGS, "model": "litrl.model.alphago.model.AlphaGo"})
+    finished_run(
+        tracking_dir, end_time=2000, tags={**TAGS, "model": "litrl.model.expert_iteration.model.ExpertIteration"}
+    )
     assert get_latest_path(TAGS) == same_model
 
 
 def test_latest_fails_when_no_run_has_a_checkpoint(tracking_dir: Path) -> None:
-    finished_run(tracking_dir, end_time=1000, tags={**TAGS, "model": "litrl.model.alphago.model.AlphaGo"})
+    finished_run(
+        tracking_dir, end_time=1000, tags={**TAGS, "model": "litrl.model.expert_iteration.model.ExpertIteration"}
+    )
     finished_run(tracking_dir, end_time=2000).unlink()
     filters = r"tags\.model = 'litrl\.model\.sac\.model\.Sac' AND tags\.env = 'CartPole-v1'"
     with pytest.raises(FileNotFoundError, match=f"1 runs match `{filters}` and none of them has a checkpoint"):
