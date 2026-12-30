@@ -6,7 +6,7 @@ Run `python -m litrl.algo.unit_commitment.dataset --help` to label days into a f
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass, fields
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -80,73 +80,59 @@ def random_day(rng: np.random.Generator, n_buses: int) -> UnitCommitmentInput:
     )
 
 
+# The arrays of a `UnitCommitmentInput` that a file of a planned day holds under their own name.
+_INPUT_ARRAYS = (
+    "demand",
+    "hours_since_switch",
+    "min_output",
+    "max_output",
+    "marginal_cost",
+    "no_load_cost",
+    "startup_cost",
+    "min_up",
+    "min_down",
+)
+
+
 @dataclass(frozen=True)
 class PlannedDay:
-    """A day on a grid and its plan. Arrays are (hours, buses) unless they describe the grid."""
+    """A day on a grid and its plan."""
 
-    demand: npt.NDArray[np.float64]  # MW
-    capacity: npt.NDArray[np.float64]  # (buses, buses), MW
-    hours_since_switch: npt.NDArray[np.int64]  # (buses,)
-    min_output: npt.NDArray[np.float64]  # (buses,), MW
-    max_output: npt.NDArray[np.float64]  # (buses,), MW, nan where there is no generator
-    marginal_cost: npt.NDArray[np.float64]  # (buses,), $/MWh
-    no_load_cost: npt.NDArray[np.float64]  # (buses,), $ per hour on
-    startup_cost: npt.NDArray[np.float64]  # (buses,), $
-    min_up: npt.NDArray[np.int64]  # (buses,), hours
-    min_down: npt.NDArray[np.int64]  # (buses,), hours
-    lost_load_cost: npt.NDArray[np.float64]  # scalar, $/MWh
-    commitment: npt.NDArray[np.bool_]  # whether the generator is on
-    output: npt.NDArray[np.float64]  # MW
-    objective_value: npt.NDArray[np.float64]  # scalar, $
+    unit_commitment_input: UnitCommitmentInput
+    commitment: npt.NDArray[np.bool_]  # (hours, buses), whether the generator is on
+    output: npt.NDArray[np.float64]  # (hours, buses), MW
+    objective_value: float  # $
 
     @classmethod
     def plan(cls: type[Self], unit_commitment_input: UnitCommitmentInput, tolerance: float) -> Self:
         """Plan the day with the relax-and-fix solve."""
-        network = unit_commitment_input.network
-        if network is None:
-            msg = "A planned day needs a network"
-            raise ValueError(msg)
         results = UnitCommitmentMILP.optimize_relax_and_fix(unit_commitment_input, tolerance)
-        return cls(
-            demand=unit_commitment_input.demand,
-            capacity=network.capacity,
-            hours_since_switch=unit_commitment_input.hours_since_switch,
-            min_output=unit_commitment_input.min_output,
-            max_output=unit_commitment_input.max_output,
-            marginal_cost=unit_commitment_input.marginal_cost,
-            no_load_cost=unit_commitment_input.no_load_cost,
-            startup_cost=unit_commitment_input.startup_cost,
-            min_up=unit_commitment_input.min_up,
-            min_down=unit_commitment_input.min_down,
-            lost_load_cost=np.array(unit_commitment_input.lost_load_cost),
-            commitment=results.commitment,
-            output=results.output,
-            objective_value=np.array(results.objective_value),
-        )
-
-    @property
-    def unit_commitment_input(self) -> UnitCommitmentInput:
-        return UnitCommitmentInput(
-            demand=self.demand,
-            hours_since_switch=self.hours_since_switch,
-            min_output=self.min_output,
-            max_output=self.max_output,
-            marginal_cost=self.marginal_cost,
-            no_load_cost=self.no_load_cost,
-            startup_cost=self.startup_cost,
-            min_up=self.min_up,
-            min_down=self.min_down,
-            lost_load_cost=float(self.lost_load_cost),
-            network=Network(capacity=self.capacity),
-        )
+        return cls(unit_commitment_input, results.commitment, results.output, results.objective_value)
 
     def save(self, path: Path) -> None:
-        np.savez_compressed(path, **{field.name: getattr(self, field.name) for field in fields(self)})
+        network = self.unit_commitment_input.network
+        if network is None:
+            msg = "Only a day on a network can be saved"
+            raise ValueError(msg)
+        np.savez_compressed(
+            path,
+            capacity=network.capacity,
+            lost_load_cost=self.unit_commitment_input.lost_load_cost,
+            commitment=self.commitment,
+            output=self.output,
+            objective_value=self.objective_value,
+            **{name: getattr(self.unit_commitment_input, name) for name in _INPUT_ARRAYS},
+        )
 
     @classmethod
     def load(cls: type[Self], path: Path) -> Self:
         with np.load(path) as arrays:
-            return cls(**{field.name: arrays[field.name] for field in fields(cls)})
+            unit_commitment_input = UnitCommitmentInput(
+                **{name: arrays[name] for name in _INPUT_ARRAYS},
+                lost_load_cost=float(arrays["lost_load_cost"]),
+                network=Network(capacity=arrays["capacity"]),
+            )
+            return cls(unit_commitment_input, arrays["commitment"], arrays["output"], float(arrays["objective_value"]))
 
 
 def plan_days(  # noqa: PLR0913  # each argument is a choice of the dataset
