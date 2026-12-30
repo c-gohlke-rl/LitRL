@@ -1341,7 +1341,7 @@ wheels = [
 
 [[package]]
 name = "litrl"
-version = "0.0.229"
+version = "0.0.230"
 source = { editable = "." }
 dependencies = [
     { name = "cvxpy", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
