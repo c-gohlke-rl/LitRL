@@ -18,12 +18,16 @@ model:
     warm_start_steps: 10000
     hidden_size: 512 # of the dense layers after the convolutions
     n_hidden_layers: 0
-    tau: 0.005
+    env_steps_per_training_step: 4
+    target_update_interval: 2000 # training steps, so 8000 steps of experience
+    tau: 1 # the target is a copy of the critic
     target_entropy_scale: 0.89 # entropy target as a fraction of the maximum, log(n_actions)
+    target_entropy_scale_end: 0.5 # the target moves there over the anneal steps
+    target_entropy_anneal_steps: 25000 # training steps, so 100000 steps of experience
     val_episodes: 10 # episodes per validation
     buffer:
-      batch_size: 256
-      max_size: 100000 # about one 7 kB frame a transition: 0.7 GB, and as much again in a checkpoint
+      batch_size: 64
+      max_size: 1000000 # about one 7 kB frame a transition: 7 GB on disk, and as much again in a checkpoint
 
 trainer:
   log_every_n_steps: 500

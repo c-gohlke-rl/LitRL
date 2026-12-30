@@ -48,9 +48,16 @@ class ModelConfigSchema(Generic[EnvType]):
 
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))
 class SacConfigSchema(ModelConfigSchema[EnvType]):
+    # The entropy target as a fraction of the maximum, log(n_actions). It moves linearly from `target_entropy_scale` to
+    # `target_entropy_scale_end` over the first `target_entropy_anneal_steps` training steps, then stays there.
+    # An end equal to the start keeps the target constant.
     target_entropy_scale: float
+    target_entropy_scale_end: float
+    target_entropy_anneal_steps: PositiveInt
     gamma: float  # discount of future rewards
-    tau: float  # share of the critic copied into its target after each training step
+    env_steps_per_training_step: PositiveInt  # steps of experience collected before each training step
+    target_update_interval: PositiveInt  # training steps between two updates of the critic's target
+    tau: float  # share of the critic copied into its target at each of those updates; 1 copies it whole
 
 
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))
@@ -79,6 +86,8 @@ class ExpertIterationConfigSchema(ModelConfigSchema[EnvType]):
     # Weight of the search's exploration term: the actor's probabilities under `puct`, the visit counts under `ucb`.
     self_play_exploration: PositiveFloat
     self_play_prior_temperature: PositiveFloat  # divides the actor's logits under `puct`; not read under `ucb`
+    # Self-play games per validation that are never trained on; the losses on them are logged. 0 for none.
+    val_self_play_games: NonNegativeInt
     # Validation plays each opponent every `every_n_epochs` epochs; metrics and videos carry the opponent's name.
     # `val_reward` is only logged, and a checkpoint only saved, in the epochs that play all of them.
     val_opponents: list[ValOpponentSchema]

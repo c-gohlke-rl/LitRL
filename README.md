@@ -107,3 +107,7 @@ Specific algorithms were also influenced by:
 
 - SAC: [Haarnoja SAC](https://github.com/haarnoja/sac)
 - Expert Iteration: [MuZero General](https://github.com/werner-duvaud/muzero-general)
+
+## Author
+
+[Clement Gohlke](https://c-gohlke.github.io/)

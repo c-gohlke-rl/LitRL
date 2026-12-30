@@ -33,7 +33,7 @@ def test_sac_setting_is_rejected_for_expert_iteration() -> None:
         get_config(ConfigId.EXPERT_ITERATION_CONNECT_FOUR, overrides=["model.cfg.tau=0.005"])
 
 
-@pytest.mark.parametrize("setting", ["gamma", "tau"])
+@pytest.mark.parametrize("setting", ["gamma", "tau", "env_steps_per_training_step", "target_update_interval"])
 def test_sac_setting_cannot_be_left_empty(setting: str) -> None:
     with pytest.raises(ValidationError):
         get_config(ConfigId.SAC_CARTPOLE, overrides=[f"model.cfg.{setting}=null"])
