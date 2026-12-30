@@ -88,7 +88,6 @@ for phase in ("self_play", "training", "validation"):
 The limits are this project's targets for one process that does everything in turn. Published practice, for comparison:
 
 - Validation: none during training in CleanRL's `sac_atari.py`; a third of all agent steps in Dopamine's DQN.
-- Without a search: CleanRL and Dopamine do one update per 4 env steps on Atari, LitRL's SAC one per env step.
 - With a search: self-play takes most of the compute and runs in parallel with the training. MuZero used 32 TPUs for
   self-play and 8 for training on Atari.
 
