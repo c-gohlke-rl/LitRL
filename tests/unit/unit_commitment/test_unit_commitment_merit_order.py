@@ -59,7 +59,7 @@ def test_scores_made_from_a_plan_give_its_commitment_back() -> None:
     sizes = block_sizes(day.unit_commitment_input, N_BLOCKS)
     used = block_fill(day.output, sizes) > 0
     # The blocks the plan uses come first, lower blocks before higher ones.
-    score = np.where(used, 10.0, -10.0) - np.arange(1 + N_BLOCKS)
+    score = np.where(used, 10.0, -10.0) - np.arange(1 + N_BLOCKS, dtype=np.float64)
 
     output = stack_blocks(score, day.output.sum(axis=1), sizes, committed=None)
 
