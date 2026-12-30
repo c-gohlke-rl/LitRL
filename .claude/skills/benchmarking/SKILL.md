@@ -74,28 +74,24 @@ for phase in ("self_play", "training", "validation"):
     print(phase, f"{total(f'seconds_{phase}', epochs) / total('seconds_epoch', epochs):.1%}")
 ```
 
-- **Sum over whole cycles of the validation.** Expert Iteration plays an opponent only every `every_n_epochs` epochs: a window of
-  10 epochs holds one epoch with all of them, a single epoch holds either none or all of the expensive games.
-- **Read it again once the policy is good.** Validation grows with the episodes: CartPole's last 10 steps at first and 500 when solved.
-- **Runs side by side slow each other's phases down unevenly.** Compare the shares of runs that had the machine to themselves, or say which ran together.
-- **Outside the limits, report the split and propose a change before the run goes on for the night.** Validation: fewer `val_episodes`, a
-  cheaper opponent or a higher `every_n_epochs` in `val_opponents`, or longer epochs. Self-play: fewer `self_play_games` or `self_play_simulations`, or
-  longer epochs. These change the results or their noise, so they need the evidence that `CLAUDE.md` asks for, and all
-  variants of a comparison get the same value. Making the search or the env itself faster changes neither.
-- **Self-play above 40% is expected only with a very slow simulator.** Note the share in the report and say whether the env's
-  step explains it; if it does not, look at the search and the policy's forward passes.
-- **Don't add gradient steps only to raise the training share.** More updates per new position reuse the same data more
-  and can overfit; judge them on `val_reward`.
+- **Sum over whole validation cycles.** Expert Iteration plays an opponent only every `every_n_epochs` epochs: read a
+  window of 10 epochs, not one.
+- **Read it again once the policy is good.** Validation episodes get longer: CartPole's last 10 steps at first, 500 when solved.
+- **Runs side by side distort the shares.** Compare runs that had the machine to themselves, or say which ran together.
+- **Outside the limits, report the split and propose a change before the run goes on for the night.** Validation: fewer
+  `val_episodes`, a cheaper opponent, a higher `every_n_epochs` or longer epochs. Self-play: fewer `self_play_games` or
+  `self_play_simulations`, or longer epochs. These change the results, so they need the evidence that `CLAUDE.md` asks
+  for and the same value in every variant of a comparison. A faster search or env needs neither.
+- **Self-play above 40% is expected only with a very slow simulator.** Note the share in the report.
+- **Don't add gradient steps only to raise the training share.** They reuse the same data and can overfit; judge them on
+  `val_reward`.
 
-The limits are this project's targets for one process that does everything in turn. Published practice differs:
+The limits are this project's targets for one process that does everything in turn. Published practice, for comparison:
 
-- Validation: CleanRL's `sac_atari.py` has none during training. Dopamine's DQN evaluates for 125,000 steps after every 250,000
-  training steps, a third of all agent steps, though those steps have no gradient update.
-- Collecting experience, without a search: CleanRL's SAC and DQN and Dopamine's DQN do one update per 4 env steps on Atari. LitRL's
-  SAC does one per env step, so its training share should be higher than theirs.
-- Self-play with a search: most of the compute. MuZero used 32 TPUs for self-play and 8 for training on Atari, 1000 and 16
-  on board games; AlphaZero 5000 and 64 (the 5000 of an older generation). They run in parallel, so self-play does not hold up the training there.
-  The 80% limit leaves room for that; the note from 40% is a choice in favour of fast iterations.
+- Validation: none during training in CleanRL's `sac_atari.py`; a third of all agent steps in Dopamine's DQN.
+- Without a search: CleanRL and Dopamine do one update per 4 env steps on Atari, LitRL's SAC one per env step.
+- With a search: self-play takes most of the compute and runs in parallel with the training. MuZero used 32 TPUs for
+  self-play and 8 for training on Atari.
 
 ## Run
 
