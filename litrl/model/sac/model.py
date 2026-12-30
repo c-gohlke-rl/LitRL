@@ -49,6 +49,7 @@ TRAIN_REWARD = "train_reward"  # checkpoint key of the running training reward
 
 ModelSchemaType = TypeVar("ModelSchemaType", bound=SacConfigSchema[EnvType])
 MAX_PIXEL = 255
+N_OPTIMIZERS = 3  # actor, critic and temperature
 
 
 class PixelScale(nn.Module):
@@ -112,6 +113,12 @@ def he_init(layer: nn.Module) -> None:
     if isinstance(layer, (nn.Conv2d, nn.Linear)):
         nn.init.kaiming_normal_(layer.weight)
         nn.init.zeros_(layer.bias)  # type: ignore[arg-type]  # the layers built here all have a bias
+
+
+def target_entropy_scale(cfg: SacConfigSchema[Any], training_steps: float) -> float:
+    """Share of the maximum entropy to aim for: it moves linearly from the first configured scale to the last."""
+    progress = min(training_steps / cfg.target_entropy_anneal_steps, 1)
+    return cfg.target_entropy_scale + progress * (cfg.target_entropy_scale_end - cfg.target_entropy_scale)
 
 
 class Critic(nn.Module):
@@ -181,7 +188,7 @@ class Experience(TensorClass):
 
 
 class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
-    hub_version = 1
+    hub_version = 2
 
     def __init__(
         self,
@@ -199,8 +206,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         self.val_env = make_env(env_cfg, val=True, opponent_np_random=self.opponent_generators[1])
         if not isinstance(self.env.action_space, Discrete):
             raise TypeError
-        # A discrete policy's entropy lies in [0, log(n_actions)]: aim for a fraction of that maximum.
-        self.target_entropy = cfg.target_entropy_scale * math.log(int(self.env.action_space.n))
+        self.max_entropy = math.log(int(self.env.action_space.n))  # of a discrete policy; the least is 0
         self.seed_all()
         self.obs, info = self.reset(self.env)
         self.mask = info.get("action_mask")
@@ -341,7 +347,8 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         batch = Experience.from_tensordict(tensordict.exclude("index"))
         optimizers = cast(List[LightningOptimizer], self.optimizers())
         actor_optimizer, critic_optimizer, alpha_optimizer = optimizers
-        self.acquire_experience()
+        for _ in range(self.cfg.env_steps_per_training_step):
+            self.acquire_experience()
 
         # CRITIC training
         with torch.no_grad():
@@ -380,7 +387,9 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
 
         # ALPHA training
         action_p = action_probs.detach()
-        entropy_error = (log_prob + self.target_entropy).detach()
+        # Lightning counts a global step per optimizer step, so one per optimizer in every training step.
+        target_entropy = target_entropy_scale(self.cfg, self.global_step / N_OPTIMIZERS) * self.max_entropy
+        entropy_error = (log_prob + target_entropy).detach()
         alpha_loss = (action_p * (-self.log_alpha.exp() * entropy_error)).mean()
         alpha_optimizer.zero_grad()
         self.manual_backward(alpha_loss)
@@ -393,6 +402,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
                 "td_error_q2": q2_error.abs().mean(),
                 "actor_loss": actor_loss,
                 "alpha": self.alpha,
+                "target_entropy": target_entropy,
                 "entropy": -(action_p * log_prob).sum(1).mean(),
                 "q": q.mean(),
                 # Zero when the policy gives every state of the batch the same logits.
@@ -471,5 +481,6 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         batch: Any,
         batch_idx: int,
     ) -> None:
-        self.polyak_update(self.critic, self.critic_target, self.cfg.tau)
+        if self.global_step // N_OPTIMIZERS % self.cfg.target_update_interval == 0:
+            self.polyak_update(self.critic, self.critic_target, self.cfg.tau)
         return super().on_train_batch_end(outputs, batch, batch_idx)

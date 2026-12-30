@@ -14,7 +14,7 @@ There is no separate benchmark script: a run is `python -m litrl` with `key=valu
 - **Store**: a file-based MLflow store at `~/mlflow` (`trainer.logger.save_dir` in the config), shared by every checkout and worktree.
 - **Metrics**: `val_reward` (once per epoch; for Expert Iteration only in the epochs that play all `val_opponents`, every 10th by default) and `epoch` for every model. SAC and MASAC add `episode_reward`,
   `critic_loss`, `td_error_q1` and `td_error_q2` (each critic's mean absolute TD error, in Q units), `actor_loss`, `alpha`,
-  `entropy`, `q` and `logits_std` (0 when the policy no longer looks at the state),
+  `target_entropy`, `entropy`, `q` and `logits_std` (0 when the policy no longer looks at the state),
   Expert Iteration `actor_loss`, `critic_loss`, the same two losses on self-play games that validation plays and that are never
   trained on (`val_actor_loss`, `val_critic_loss`: far above the training losses when the networks memorise the buffer), `actor_effective_moves`, one reward per validation pairing (`actor_reward_mcts_250`), the same reward in each seat
   (`actor_reward_mcts_250_player_0`; `player_0` moves first) and, per epoch of self-play,
