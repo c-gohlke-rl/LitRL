@@ -9,7 +9,7 @@ version = "0.0.229"
 authors = [
   { name="Clement Gohlke"},
 ]
-description = "Implementation of RL algorithms in PyTorch Lightning"
+description = "Reinforcement learning algorithms in PyTorch Lightning, with a unit commitment environment and MILP baseline"
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 keywords = [
@@ -20,6 +20,11 @@ keywords = [
   "pytorch-lightning",
   "huggingface",
   "torchrl",
+  "unit-commitment",
+  "mathematical-optimization",
+  "milp",
+  "energy",
+  "power-systems",
 ]
 classifiers = [
     "Programming Language :: Python :: 3 :: Only",
@@ -89,6 +94,7 @@ atari = [
 ]
 
 [project.urls]
+Author = "https://c-gohlke.github.io/"
 Homepage = "https://github.com/c-gohlke-rl/LitRL"
 Repository = "https://github.com/c-gohlke-rl/LitRL"
 Demo = "https://huggingface.co/spaces/c-gohlke/LitRL-Demo-Frontend"
