@@ -25,7 +25,7 @@ from litrl.common.observation import process_obs
 from litrl.common.replay_storage import FilledMemmapStorage, StackedFramesStorage
 from litrl.env.make import make_env
 from litrl.env.typing import SingleAgentEnv
-from litrl.model.base_module import EPISODE, LitRLModule
+from litrl.model.base_module import EPISODE, LitRLModule, Phase
 from litrl.schema.callback import Metric
 from litrl.schema.model import NetworkType, SacConfigSchema
 
@@ -341,7 +341,8 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
         batch = Experience.from_tensordict(tensordict.exclude("index"))
         optimizers = cast(List[LightningOptimizer], self.optimizers())
         actor_optimizer, critic_optimizer, alpha_optimizer = optimizers
-        self.acquire_experience()
+        with self.phase(Phase.SELF_PLAY):
+            self.acquire_experience()
 
         # CRITIC training
         with torch.no_grad():

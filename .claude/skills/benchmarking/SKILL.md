@@ -1,6 +1,6 @@
 ---
 name: benchmarking
-description: Use when asked to benchmark, retrain or compare LitRL models (e.g. "benchmark SAC on CartPole", "compare these two configs", "how does lr affect LunarLander"). Covers what to check before a run, how to measure the time spent on self-play, training and validation, how to launch runs, how to watch and report on them while they train, how to read the results back from MLflow by filtering on the config, and the traps that make results wrong or incomparable.
+description: Use when asked to benchmark, retrain or compare LitRL models (e.g. "benchmark SAC on CartPole", "compare these two configs", "how does lr affect LunarLander"). Covers what to check before a run, how to launch runs, how to read the time spent on self-play, training and validation, how to watch and report on them while they train, how to read the results back from MLflow by filtering on the config, and the traps that make results wrong or incomparable.
 ---
 
 # Benchmarking LitRL models
@@ -18,6 +18,7 @@ There is no separate benchmark script: a run is `python -m litrl` with `key=valu
   Expert Iteration `actor_loss`, `critic_loss`, `actor_effective_moves`, one reward per validation pairing (`actor_reward_mcts_250`), the same reward in each seat
   (`actor_reward_mcts_250_player_0`; `player_0` moves first) and, per epoch of self-play,
   `self_play_effective_moves` (1 to 7: how many moves the search spreads its simulations over) and `self_play_game_length`.
+  Every model also logs, once per epoch, `seconds_epoch`, `seconds_self_play`, `seconds_training` and `seconds_validation` (see "Check where the time goes").
   The x axis is the training step.
 - **Config as params**: the `model.cfg` block is logged as MLflow params named `cfg/<key>` and the `env` block as `env_cfg/<key>`,
   nested keys with slashes: `cfg/lr`, `cfg/seed`, `cfg/buffer/batch_size`, `env_cfg/id`.
@@ -42,33 +43,42 @@ Do these in order. Each one has cost a run or a night when skipped.
 4. **Start the new functionality first.** The variant under test runs before any baseline (see `CLAUDE.md`). Until its
    results are meaningful and the change is a candidate for merging, don't run a comparison: refer to previous runs,
    a reference that costs no new experiment.
-5. **Check where the time goes** (next section) for every config that has no measured split yet.
-6. **Time the first epoch, then give the ETA** as steps per hour and hours to the end of the budget.
+5. **Time the first epoch, then give the ETA** as steps per hour and hours to the end of the budget.
+6. **Check where the time goes** (next section) once the first epoch has ended; for Expert Iteration, the first 10.
 
 ## Check where the time goes
 
-`time_split.py`, next to this file, takes the arguments of `python -m litrl`, trains, and prints the time spent in each phase:
+Every run logs the wall-clock seconds of each epoch and of its phases. Read them as shares of `seconds_epoch`:
 
-```bash
-env -u HF_MODEL_REPO uv run python .claude/skills/benchmarking/time_split.py --config=alphago_connect_four load_path=null \
-  trainer.max_epochs=1 trainer.num_sanity_val_steps=0 trainer.logger.save_dir=<scratch dir>
+| Metric | What it covers | Share of `seconds_epoch` |
+|--------|----------------|--------------------------|
+| `seconds_training` | the gradient steps and the target network's update | at least 30%, look into it if below 80% |
+| `seconds_self_play` | collecting experience: Expert Iteration's search games; in SAC and MASAC the policy's action, the env step and the opponent's move | at most 50% |
+| `seconds_validation` | the validation games and the upload of their videos | at most 10% |
+| the rest | sampling batches, logging, checkpoints | no limit, look into it if above 10% |
+
+`seconds_epoch` runs from the end of the previous epoch to the end of this one. The warm start comes before the first epoch and is
+in none of them: it is paid once.
+
+```python
+client = mlflow.MlflowClient()
+
+
+def total(metric: str, epochs: slice) -> float:
+    return sum(point.value for point in client.get_metric_history(run_id, metric)[epochs])
+
+
+epochs = slice(0, 10)
+for phase in ("self_play", "training", "validation"):
+    print(phase, f"{total(f'seconds_{phase}', epochs) / total('seconds_epoch', epochs):.1%}")
 ```
 
-| Phase | What it covers | Share of the time |
-|-------|----------------|-------------------|
-| `training` | the gradient steps and the target network's update | at least 30%, look into it if below 80% |
-| `self_play` | collecting experience: AlphaGo's search games; in SAC and MASAC the policy's action, the env step and the opponent's move | at most 50% |
-| `validation` | the validation games | at most 10% |
-| `other` | startup, sampling batches, logging, checkpoints, videos | no limit, look into it if above 10% |
-| `warm_start` | filling the buffer before the first step | left out of the shares: it is paid once |
-
-- **Keep `trainer.limit_train_batches` at the value of the real run.** Validation and AlphaGo's self-play cost the same
-  however short the epoch is, so a short epoch overstates them.
-- **Time one run at a time.** Runs side by side slow each other's phases down unevenly.
-- **Measure again once the policy is good.** Validation grows with the episodes: CartPole's last 10 steps at first and 500 when solved.
-  Pass `load_path=<checkpoint>` and a `trainer.max_epochs` two above the epoch in the checkpoint's name.
-- **Outside the limits, report the split and propose a change before the long run.** Validation: fewer `val_episodes`, a
-  cheaper opponent in `val_opponents`, or longer epochs. Self-play: fewer `self_play_games` or `self_play_simulations`, or
+- **Sum over whole cycles of the validation.** Expert Iteration plays an opponent only every `every_n_epochs` epochs: a window of
+  10 epochs holds one epoch with all of them, a single epoch holds either none or all of the expensive games.
+- **Read it again once the policy is good.** Validation grows with the episodes: CartPole's last 10 steps at first and 500 when solved.
+- **Runs side by side slow each other's phases down unevenly.** Compare the shares of runs that had the machine to themselves, or say which ran together.
+- **Outside the limits, report the split and propose a change before the run goes on for the night.** Validation: fewer `val_episodes`, a
+  cheaper opponent or a higher `every_n_epochs` in `val_opponents`, or longer epochs. Self-play: fewer `self_play_games` or `self_play_simulations`, or
   longer epochs. These change the results or their noise, so they need the evidence that `CLAUDE.md` asks for, and all
   variants of a comparison get the same value. Making the search or the env itself faster changes neither.
 - **Don't add gradient steps only to raise the training share.** More updates per new position reuse the same data more
@@ -82,7 +92,7 @@ The limits are this project's targets for one process that does everything in tu
   SAC does one per env step, so its training share should be higher than theirs.
 - Self-play with a search: far above 50% of the compute. MuZero used 32 TPUs for self-play and 8 for training on Atari, 1000 and 16
   on board games; AlphaZero 5000 and 64 (the 5000 of an older generation). They run in parallel, so self-play does not hold up the training there.
-  A split above 50% is therefore normal for AlphaGo-like models, and the limit is a choice in favour of fast iterations.
+  A split above 50% is therefore normal for models that search like AlphaGo, and the limit is a choice in favour of fast iterations.
 
 ## Run
 

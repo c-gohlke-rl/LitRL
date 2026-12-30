@@ -21,7 +21,7 @@ from litrl.common.replay_storage import FilledMemmapStorage
 from litrl.env.make import make_env, make_opponent
 from litrl.env.static_opponent import StaticOpponentEnv
 from litrl.env.typing import SingleAgentEnv
-from litrl.model.base_module import LitRLModule
+from litrl.model.base_module import LitRLModule, Phase
 from litrl.model.expert_iteration.actor import Actor
 from litrl.model.expert_iteration.agents import ActorPrior, ExpertIterationEvaluator
 from litrl.model.expert_iteration.critic import Critic
@@ -119,12 +119,13 @@ class ExpertIteration(LitRLModule[ExpertIterationConfigSchema[EnvType]]):
     def on_train_epoch_start(self) -> None:
         """Add the games the critic's search plays against itself to the training data."""
         if self.cfg.self_play_games > 0:
-            experience = self_play(
-                self._self_play_mcts_config(),
-                games=self.cfg.self_play_games,
-                np_random=self.self_play_generator,
-            )
-            self.buffer.extend(experience.to_tensordict())
+            with self.phase(Phase.SELF_PLAY):
+                experience = self_play(
+                    self._self_play_mcts_config(),
+                    games=self.cfg.self_play_games,
+                    np_random=self.self_play_generator,
+                )
+                self.buffer.extend(experience.to_tensordict())
             # The number of moves a search spreads its simulations over: 1 when all go to one move, k when k share them.
             effective_moves = Categorical(probs=experience.visits).entropy().exp().mean()
             self.log("self_play_effective_moves", effective_moves, batch_size=1)

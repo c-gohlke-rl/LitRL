@@ -9,7 +9,7 @@ from lightning import Trainer
 from litrl.common.config import ConfigId, get_config
 from litrl.common.huggingface import HuggingfaceCallback
 from litrl.common.logger import LitRLLogger
-from litrl.model.base_module import LitRLModule
+from litrl.model.base_module import SECONDS_PREFIX, LitRLModule
 from litrl.model.make import make_model
 from litrl.schema.callback import CheckpointMode, Metric
 
@@ -97,7 +97,9 @@ def test_resumed_run_ends_with_the_weights_of_an_uninterrupted_run(
     for name, value in resumed.state_dict().items():
         assert torch.equal(value, weights[name]), name
     # A trainer holds what it logged itself: the resumed one has an episode reward once an episode ends.
-    metrics = resumed.trainer.callback_metrics
+    metrics = {
+        name: value for name, value in resumed.trainer.callback_metrics.items() if not name.startswith(SECONDS_PREFIX)
+    }
     assert Metric.VAL_REWARD.value in metrics
     assert metrics == {name: uninterrupted.trainer.callback_metrics[name] for name in metrics}
     experience = uninterrupted.buffer[: len(uninterrupted.buffer)]
