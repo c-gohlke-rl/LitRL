@@ -76,7 +76,8 @@ for phase in ("self_play", "training", "validation"):
 
 - **Sum over whole validation cycles.** Expert Iteration plays an opponent only every `every_n_epochs` epochs: read a
   window of 10 epochs, not one.
-- **Read it again once the policy is good.** Validation episodes get longer: CartPole's last 10 steps at first, 500 when solved.
+- **Read it again once the policy is good.** Validation episodes get longer: a Breakout episode is over once five balls are
+  lost, quickly at first, and lasts as long as the policy keeps them in play.
 - **Runs side by side distort the shares.** Compare runs that had the machine to themselves, or say which ran together.
 - **Outside the limits, report the split and propose a change before the run goes on for the night.** Validation: fewer
   `val_episodes`, a cheaper opponent, a higher `every_n_epochs` or longer epochs. Self-play: fewer `self_play_games` or
