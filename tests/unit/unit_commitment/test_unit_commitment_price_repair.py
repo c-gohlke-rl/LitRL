@@ -44,6 +44,21 @@ def test_a_dispatcher_gives_the_same_plan_after_other_plans() -> None:
     assert dispatcher.n_dispatches == 3
 
 
+def test_a_dispatcher_solves_only_the_hours_that_change() -> None:
+    unit_commitment_input = random_day(np.random.default_rng(5), n_buses=8)
+    everything_on = np.tile(~np.isnan(unit_commitment_input.max_output), (unit_commitment_input.horizon, 1))
+    dispatcher = Dispatcher(unit_commitment_input)
+    dispatcher.dispatch(everything_on)
+    one_hour_off = everything_on.copy()
+    one_hour_off[3] = False
+
+    plan = dispatcher.dispatch(one_hour_off)
+
+    assert dispatcher.n_hours_solved == unit_commitment_input.horizon + 1
+    assert plan.lost_load[3] == pytest.approx(unit_commitment_input.demand[3])
+    assert plan.cost == pytest.approx(dispatch(unit_commitment_input, one_hour_off).cost, rel=1e-9)
+
+
 def test_repair_then_search_bring_a_plan_that_is_short_of_generators_close_to_the_solver() -> None:
     day = PlannedDay.plan(random_day(np.random.default_rng(3), n_buses=12), tolerance=0.01)
     unit_commitment_input = day.unit_commitment_input

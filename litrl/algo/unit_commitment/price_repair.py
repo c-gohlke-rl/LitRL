@@ -1,7 +1,7 @@
 """Improve an on/off plan with the prices of power that its dispatch gives.
 
-With the on/off plan fixed, each hour is a least-cost routing of power over the lines: one sparse linear program
-for the day. Its dual values are the price of power at each bus and hour. `repair_by_price` first moves many
+With the on/off plan fixed, each hour is a least-cost routing of power over the lines: a sparse linear program.
+Its dual values are the price of power at each bus of that hour. `repair_by_price` first moves many
 generators at once: where load is lost, the idle generators that would earn the most at those prices are switched
 on; where none is lost, the runs that lose money are switched off. `search_by_price` then tries single changes.
 A move is kept when the cost of the day falls.
@@ -37,7 +37,11 @@ class Dispatch:
 
 
 class Dispatcher:
-    """The dispatch of a grid kept in HiGHS: a new on/off plan only changes bounds, so its solve starts warm."""
+    """The dispatch of a grid, one linear program per hour, each kept in HiGHS.
+
+    With the on/off plan fixed the hours do not depend on each other. A new plan changes the bounds of the hours
+    where it differs from the last one, and only those are solved again, from where their last solve ended.
+    """
 
     def __init__(self, unit_commitment_input: UnitCommitmentInput) -> None:
         network = unit_commitment_input.network
@@ -46,7 +50,7 @@ class Dispatcher:
             raise ValueError(msg)
         self._input = unit_commitment_input
         demand = unit_commitment_input.demand
-        self._n_hours, self._n_buses = demand.shape
+        n_hours, self._n_buses = demand.shape
         senders, receivers = np.nonzero(network.capacity)
         self._n_lines = len(senders)
         line = np.arange(self._n_lines)
@@ -57,8 +61,7 @@ class Dispatcher:
         )
         # The variables of an hour are the output per bus, the flow per direction of each line and the lost load
         # per bus, with demand - output + leaving - lost load <= 0 at each bus.
-        hour = sp.hstack([-sp.identity(self._n_buses), leaving, -sp.identity(self._n_buses)], format="csr")
-        matrix = sp.block_diag([hour] * self._n_hours, format="csc")
+        matrix = sp.hstack([-sp.identity(self._n_buses), leaving, -sp.identity(self._n_buses)], format="csc")
         cost = np.concatenate(
             [
                 np.nan_to_num(unit_commitment_input.marginal_cost),
@@ -66,61 +69,72 @@ class Dispatcher:
                 np.full(self._n_buses, unit_commitment_input.lost_load_cost),
             ],
         )
-        upper = np.concatenate(
-            [
-                np.zeros((self._n_hours, self._n_buses)),
-                np.tile(network.capacity[senders, receivers], (self._n_hours, 1)),
-                demand,
-            ],
-            axis=1,
-        )
-        model = highspy.HighsLp()
-        model.num_col_, model.num_row_ = matrix.shape[1], matrix.shape[0]
-        model.col_cost_ = np.tile(cost, self._n_hours)
-        model.col_lower_ = np.zeros(matrix.shape[1])
-        model.col_upper_ = upper.ravel()
-        model.row_lower_ = np.full(matrix.shape[0], -highspy.kHighsInf)
-        model.row_upper_ = -demand.ravel()
-        model.a_matrix_.format_ = highspy.MatrixFormat.kColwise
-        model.a_matrix_.start_, model.a_matrix_.index_, model.a_matrix_.value_ = (
-            matrix.indptr,
-            matrix.indices,
-            matrix.data,
-        )
-        self._solver = highspy.Highs()
-        self._solver.setOptionValue("output_flag", False)  # noqa: FBT003
-        self._solver.passModel(model)
-        per_hour = 2 * self._n_buses + self._n_lines
-        self._output_columns = (
-            (np.arange(self._n_hours)[:, np.newaxis] * per_hour + np.arange(self._n_buses)[np.newaxis, :])
-            .ravel()
-            .astype(np.int32)
-        )
+        self._solvers = []
+        for hour in range(n_hours):
+            model = highspy.HighsLp()
+            model.num_col_, model.num_row_ = matrix.shape[1], matrix.shape[0]
+            model.col_cost_ = cost
+            model.col_lower_ = np.zeros(matrix.shape[1])
+            model.col_upper_ = np.concatenate(
+                [np.zeros(self._n_buses), network.capacity[senders, receivers], demand[hour]],
+            )
+            model.row_lower_ = np.full(matrix.shape[0], -highspy.kHighsInf)
+            model.row_upper_ = -demand[hour]
+            model.a_matrix_.format_ = highspy.MatrixFormat.kColwise
+            model.a_matrix_.start_, model.a_matrix_.index_, model.a_matrix_.value_ = (
+                matrix.indptr,
+                matrix.indices,
+                matrix.data,
+            )
+            solver = highspy.Highs()
+            solver.setOptionValue("output_flag", False)  # noqa: FBT003
+            solver.passModel(model)
+            self._solvers.append(solver)
+        self._output_columns = np.arange(self._n_buses, dtype=np.int32)
+        self._solved: npt.NDArray[np.bool_] | None = None  # the plan the solvers hold
+        self._hour_cost = np.zeros(n_hours)
+        self._output = np.zeros(demand.shape)
+        self._lost_load = np.zeros(demand.shape)
+        self._price = np.zeros(demand.shape)
         self.n_dispatches = 0
+        self.n_hours_solved = 0
 
     def dispatch(self, commitment: npt.NDArray[np.bool_]) -> Dispatch:
         """Choose the outputs of the generators that are on and route the power."""
         is_on = commitment.astype(np.float64)
         max_output = np.nan_to_num(self._input.max_output)
-        self._solver.changeColsBounds(
-            len(self._output_columns),
-            self._output_columns,
-            (is_on * self._input.min_output[np.newaxis, :]).ravel(),
-            (is_on * max_output[np.newaxis, :]).ravel(),
+        changed = (
+            np.arange(len(commitment))
+            if self._solved is None
+            else np.flatnonzero((commitment != self._solved).any(axis=1))
         )
-        self._solver.run()
+        for hour in changed:
+            solver = self._solvers[hour]
+            solver.changeColsBounds(
+                self._n_buses,
+                self._output_columns,
+                is_on[hour] * self._input.min_output,
+                is_on[hour] * max_output,
+            )
+            solver.run()
+            solution = solver.getSolution()
+            values = np.asarray(solution.col_value)
+            self._hour_cost[hour] = solver.getObjectiveValue()
+            self._output[hour] = values[: self._n_buses]
+            self._lost_load[hour] = values[self._n_buses + self._n_lines :]
+            self._price[hour] = -np.asarray(solution.row_dual)
+        self._solved = commitment.copy()
         self.n_dispatches += 1
-        solution = self._solver.getSolution()
-        values = np.asarray(solution.col_value).reshape(self._n_hours, -1)
+        self.n_hours_solved += len(changed)
         started = np.maximum(np.diff(is_on, axis=0, prepend=self._input.running[np.newaxis, :].astype(np.float64)), 0.0)
         fixed_cost = (is_on * np.nan_to_num(self._input.no_load_cost)[np.newaxis, :]).sum() + (
             started * np.nan_to_num(self._input.startup_cost)[np.newaxis, :]
         ).sum()
         return Dispatch(
-            cost=float(self._solver.getObjectiveValue() + fixed_cost),
-            output=values[:, : self._n_buses],
-            lost_load=values[:, self._n_buses + self._n_lines :],
-            price=-np.asarray(solution.row_dual).reshape(self._n_hours, self._n_buses),
+            cost=float(self._hour_cost.sum() + fixed_cost),
+            output=self._output.copy(),
+            lost_load=self._lost_load.copy(),
+            price=self._price.copy(),
         )
 
 
