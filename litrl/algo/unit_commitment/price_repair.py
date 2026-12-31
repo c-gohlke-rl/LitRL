@@ -24,6 +24,10 @@ if TYPE_CHECKING:
     from litrl.algo.unit_commitment.interface import UnitCommitmentInput
 
 _NO_LOST_LOAD = 1e-6  # MW
+_SAME_PRICE = 1e-6  # $/MWh
+# A run is not switched off when its generator sets the price in this share of its hours: the price is then its
+# own cost, the run looks like a loss, and without it the price rises.
+_PRICE_SETTER_SHARE = 0.5
 
 
 @dataclass(frozen=True)
@@ -246,15 +250,18 @@ def _single_moves(
     """($ expected, generator, start, end, new state) of the changes that pay at the plan's prices, the best first.
 
     A change switches a whole run off, or switches an idle generator on for the stretch that would earn the most.
+    Runs of a generator that mostly sets the price itself are left alone.
     """
     profit = hourly_profit(unit_commitment_input, plan.price)
     startup_cost = np.nan_to_num(unit_commitment_input.startup_cost)
+    sets_price = np.abs(plan.price - np.nan_to_num(unit_commitment_input.marginal_cost)[np.newaxis, :]) < _SAME_PRICE
     found = []
     for generator in np.flatnonzero(~np.isnan(unit_commitment_input.max_output)):
         for start, end, is_on in runs(commitment[:, generator]):
             earned = profit[start:end, generator]
             if is_on:
-                if start > 0 or not unit_commitment_input.running[generator]:
+                is_free = start > 0 or not unit_commitment_input.running[generator]
+                if is_free and sets_price[start:end, generator].mean() < _PRICE_SETTER_SHARE:
                     found.append((float(startup_cost[generator] - earned.sum()), int(generator), start, end, False))
                 continue
             best, best_start, best_end, current, current_start = -np.inf, start, start, 0.0, start
