@@ -2,8 +2,15 @@ import numpy as np
 import pytest
 
 from litrl.algo.unit_commitment.dataset import PlannedDay, random_day
+from litrl.algo.unit_commitment.interface import Network, UnitCommitmentInput
 from litrl.algo.unit_commitment.merit_order import block_sizes, fuel_cost_score, repair_minimum_times, stack_blocks
-from litrl.algo.unit_commitment.price_repair import Dispatcher, dispatch, repair_by_price, search_by_price
+from litrl.algo.unit_commitment.price_repair import (
+    Dispatcher,
+    dispatch,
+    handover_by_price,
+    repair_by_price,
+    search_by_price,
+)
 from litrl.algo.unit_commitment.unit_commitment import UnitCommitmentMILP
 
 N_BLOCKS = 4
@@ -89,3 +96,30 @@ def test_repair_then_search_bring_a_plan_that_is_short_of_generators_close_to_th
     assert plan.cost == pytest.approx(
         UnitCommitmentMILP.cost_of_plan(unit_commitment_input, commitment, None), rel=1e-6
     )
+
+
+def test_a_handover_makes_the_change_that_neither_generator_makes_alone() -> None:
+    # 70 MW to serve for four hours. Each generator runs between 60 and 100 MW, so both together produce too much.
+    unit_commitment_input = UnitCommitmentInput(
+        demand=np.tile([[35.0, 35.0]], (4, 1)),
+        hours_since_switch=np.array([-1, -1]),
+        min_output=np.array([60.0, 60.0]),
+        max_output=np.array([100.0, 100.0]),
+        marginal_cost=np.array([20.0, 60.0]),
+        no_load_cost=np.array([0.0, 0.0]),
+        startup_cost=np.array([0.0, 0.0]),
+        min_up=np.array([1, 1]),
+        min_down=np.array([1, 1]),
+        lost_load_cost=1000.0,
+        network=Network(capacity=np.array([[0.0, 500.0], [500.0, 0.0]])),
+    )
+    costly_one_on = np.tile([[False, True]], (4, 1))
+    dispatcher = Dispatcher(unit_commitment_input)
+
+    searched, searched_plan = search_by_price(unit_commitment_input, dispatcher, costly_one_on, max_dispatches=100)
+    handed, plan = handover_by_price(unit_commitment_input, dispatcher, searched, n_givers=3, max_candidates=50)
+
+    assert searched.tolist() == costly_one_on.tolist()
+    assert searched_plan.cost == pytest.approx(4 * 70 * 60)
+    assert handed.tolist() == np.tile([[True, False]], (4, 1)).tolist()
+    assert plan.cost == pytest.approx(4 * 70 * 20)

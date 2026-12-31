@@ -3,8 +3,8 @@
 With the on/off plan fixed, each hour is a least-cost routing of power over the lines: a sparse linear program.
 Its dual values are the price of power at each bus of that hour. `repair_by_price` first moves many
 generators at once: where load is lost, the idle generators that would earn the most at those prices are switched
-on; where none is lost, the runs that lose money are switched off. `search_by_price` then tries single changes.
-A move is kept when the cost of the day falls.
+on; where none is lost, the runs that lose money are switched off. `search_by_price` then tries single changes,
+and `handover_by_price` changes on two generators at once. A move is kept when the cost of the day falls.
 """
 
 from __future__ import annotations
@@ -304,6 +304,105 @@ def search_by_price(
                 continue
             candidate_plan = dispatcher.dispatch(candidate)
             n_left -= 1
+            if candidate_plan.cost < plan.cost:
+                commitment, plan, improved = candidate, candidate_plan, True
+                break
+    return commitment, plan
+
+
+_STRETCHES = (2, 4, 8)  # hours of an idle period that a handover fills from the side where a run touches it
+
+
+def _stretches(start: int, end: int, horizon: int, min_up: int) -> list[tuple[int, int]]:
+    """Parts of an idle period [start, end) that its generator could run.
+
+    The whole of it, or a few hours next to the run before or after it, which they extend.
+    """
+    found = set()
+    if end - start >= min_up:
+        found.add((start, end))
+    if start > 0:
+        found |= {(start, min(start + length, end)) for length in _STRETCHES}
+    if end < horizon:
+        found |= {(max(end - length, start), end) for length in _STRETCHES}
+    return sorted(found)
+
+
+def _handovers(
+    unit_commitment_input: UnitCommitmentInput,
+    commitment: npt.NDArray[np.bool_],
+    plan: Dispatch,
+    n_givers: int,
+) -> list[tuple[float, int, int, int, int, int, int]]:
+    """($ expected, taker, start, end, giver, start, end): an idle generator runs a stretch, a costlier one stops.
+
+    The giver is on during the stretch and gives up the part of its run inside it, when that part is at an end of
+    the run and what is left respects its minimum up time. The costliest `n_givers` are kept for each stretch.
+    """
+    profit = hourly_profit(unit_commitment_input, plan.price)
+    marginal_cost = np.nan_to_num(unit_commitment_input.marginal_cost)
+    horizon = len(commitment)
+    has_generator = np.flatnonzero(~np.isnan(unit_commitment_input.max_output))
+    on_runs = [
+        (int(generator), start, end)
+        for generator in has_generator
+        for start, end, is_on in runs(commitment[:, generator])
+        if is_on and (start > 0 or not unit_commitment_input.running[generator])
+    ]
+    found = []
+    for taker in has_generator:
+        for idle_start, idle_end, is_on in runs(commitment[:, taker]):
+            if is_on:
+                continue
+            for start, end in _stretches(idle_start, idle_end, horizon, int(unit_commitment_input.min_up[taker])):
+                costlier = [
+                    run
+                    for run in on_runs
+                    if run[1] < end and run[2] > start and marginal_cost[run[0]] > marginal_cost[taker]
+                ]
+                givers = sorted(costlier, key=lambda run: -marginal_cost[run[0]])
+                for giver, run_start, run_end in givers[:n_givers]:
+                    cut_start, cut_end = max(run_start, start), min(run_end, end)
+                    hours_left = (run_end - run_start) - (cut_end - cut_start)
+                    is_inside = cut_start > run_start and cut_end < run_end
+                    if is_inside or 0 < hours_left < unit_commitment_input.min_up[giver]:
+                        continue
+                    expected = float(profit[start:end, taker].sum() - profit[cut_start:cut_end, giver].sum())
+                    found.append((expected, int(taker), start, end, giver, cut_start, cut_end))
+    return sorted(found, reverse=True)
+
+
+def handover_by_price(
+    unit_commitment_input: UnitCommitmentInput,
+    dispatcher: Dispatcher,
+    commitment: npt.NDArray[np.bool_],
+    *,
+    n_givers: int,
+    max_candidates: int,
+) -> tuple[npt.NDArray[np.bool_], Dispatch]:
+    """Improve the on/off plan with changes on two generators at once. Return it and its dispatch.
+
+    A cheaper idle generator runs a stretch while a costlier one gives up its hours there. Neither half pays
+    alone when both at their minimum output produce more than is needed. After each change that is kept, the
+    `max_candidates` most promising handovers at the new prices are tried.
+    """
+    plan = dispatcher.dispatch(commitment)
+    rejected: set[tuple[int, int, int, int, int, int]] = set()
+    improved = True
+    while improved:
+        improved = False
+        candidates = _handovers(unit_commitment_input, commitment, plan, n_givers)[:max_candidates]
+        for _, taker, start, end, giver, cut_start, cut_end in candidates:
+            if (taker, start, end, giver, cut_start, cut_end) in rejected:
+                continue
+            rejected.add((taker, start, end, giver, cut_start, cut_end))
+            candidate = commitment.copy()
+            candidate[start:end, taker] = True
+            candidate[cut_start:cut_end, giver] = False
+            candidate, _ = repair_minimum_times(candidate, unit_commitment_input.min_up, unit_commitment_input.min_down)
+            if np.array_equal(candidate, commitment):
+                continue
+            candidate_plan = dispatcher.dispatch(candidate)
             if candidate_plan.cost < plan.cost:
                 commitment, plan, improved = candidate, candidate_plan, True
                 break
