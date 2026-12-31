@@ -56,6 +56,13 @@ class FireOnLifeLossEnv(gym.Wrapper[Any, Any, Any, Any]):
         return step
 
 
+class AtariEnv(GymEnv[Any, Any]):
+    """An Atari game, of which a training episode is one life."""
+
+    def game_step(self) -> int:
+        return int(self.env.unwrapped.ale.getEpisodeFrameNumber()) // ATARI_FRAME_SKIP  # type: ignore[attr-defined]
+
+
 class ResumableEmulator(gym.Wrapper[Any, Any, Any, Any]):
     """Give a pickle or a deep copy of an Atari env the emulator's state and the game's random stream.
 
@@ -179,6 +186,7 @@ def make(
             env = PicklableGrayscaleObservation(env)
             env = FrameStackObservation(env, stack_size=4)
             env.metadata = {**env.metadata, "render_fps": ATARI_CONSOLE_FPS // ATARI_FRAME_SKIP}
+            return AtariEnv(env)
         case GymId.UNIT_COMMITMENT:
             env = UnitCommitment(render_mode=render_mode)
     return GymEnv(env)

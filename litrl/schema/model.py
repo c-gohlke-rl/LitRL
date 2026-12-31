@@ -58,6 +58,9 @@ class SacConfigSchema(ModelConfigSchema[EnvType]):
     env_steps_per_training_step: PositiveInt  # steps of experience collected before each training step
     target_update_interval: PositiveInt  # training steps between two updates of the critic's target
     tau: float  # share of the critic copied into its target at each of those updates; 1 copies it whole
+    # None samples the replay buffer's transitions uniformly. A share samples the steps of a game equally often;
+    # a step that fewer than this share of the games reached is sampled as if that share had reached it.
+    game_step_sampling_floor: float | None
 
 
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))

@@ -76,6 +76,8 @@ class SingleAgentEnv(Protocol, Generic[ObsType_co, ActType]):
         action: ActType,
     ) -> tuple[ObsType_co, float, bool, bool, dict[str, Any]]: ...
 
+    def game_step(self) -> int: ...
+
     def reset(
         self,
         seed: int | None = None,

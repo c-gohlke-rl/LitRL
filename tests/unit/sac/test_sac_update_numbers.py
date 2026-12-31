@@ -56,11 +56,11 @@ def set_outputs(net: nn.Sequential, outputs: list[float]) -> None:
 
 
 def make_batch(model: Sac[Any], fields: dict[str, torch.Tensor]) -> TensorDict:
-    """Fill in what the test leaves out: states of zeros and transitions that neither terminate nor truncate."""
+    """Fill in what the test leaves out: states of zeros and first steps that neither terminate nor truncate."""
     batch_size = len(fields["reward"])
     zeros = torch.zeros(batch_size, dtype=torch.int8)
     obs = torch.zeros(batch_size, *model.obs.shape[1:])
-    defaults = {"obs": obs, "next_obs": obs, "terminated": zeros, "truncated": zeros}
+    defaults = {"obs": obs, "next_obs": obs, "terminated": zeros, "truncated": zeros, "game_step": zeros.long()}
     return TensorDict({**defaults, **fields}, batch_size=batch_size)
 
 

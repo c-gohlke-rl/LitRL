@@ -17,11 +17,13 @@ from torch import nn
 from torch.distributions.categorical import Categorical
 from torchmetrics.aggregation import RunningMean
 from torchrl.data.replay_buffers.replay_buffers import TensorDictReplayBuffer
+from torchrl.data.replay_buffers.samplers import RandomSampler
 
 from litrl.common.buffer_loader import BufferLoader
 from litrl.common.constants import ILLEGAL_LOGIT
 from litrl.common.dummy_loader import DummyLoader
 from litrl.common.observation import process_obs
+from litrl.common.replay_sampler import GameStepSampler
 from litrl.common.replay_storage import FilledMemmapStorage, StackedFramesStorage
 from litrl.env.make import make_env
 from litrl.env.typing import SingleAgentEnv
@@ -186,6 +188,7 @@ class Experience(TensorClass):
     reward: torch.Tensor
     terminated: torch.Tensor
     truncated: torch.Tensor
+    game_step: torch.Tensor  # of `next_obs`
 
 
 class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
@@ -217,7 +220,12 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
             storage = StackedFramesStorage(max_size=self.cfg.buffer.max_size)
         else:
             storage = FilledMemmapStorage(max_size=self.cfg.buffer.max_size)
-        self.buffer = TensorDictReplayBuffer(storage=storage, batch_size=self.cfg.buffer.batch_size)
+        sampler = (
+            RandomSampler()
+            if self.cfg.game_step_sampling_floor is None
+            else GameStepSampler(self.cfg.game_step_sampling_floor)
+        )
+        self.buffer = TensorDictReplayBuffer(storage=storage, sampler=sampler, batch_size=self.cfg.buffer.batch_size)
         # A running mean that is read while its window is empty warns: MaSac reads it at the end of every epoch.
         warnings.filterwarnings(
             "ignore",
@@ -299,6 +307,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
             reward=torch.tensor(reward, dtype=torch.float32).unsqueeze(0),
             terminated=torch.tensor(terminated, dtype=torch.int8).unsqueeze(0),
             truncated=torch.tensor(truncated, dtype=torch.int8).unsqueeze(0),
+            game_step=torch.tensor(self.env.game_step(), dtype=torch.int64).unsqueeze(0),
             batch_size=(1,),
         )
         self.buffer.extend(experience.to_tensordict())
@@ -409,6 +418,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
                 "q": q.mean(),
                 # Zero when the policy gives every state of the batch the same logits.
                 "logits_std": logits.std(0).mean(),
+                "batch_game_step": batch.game_step.float().mean(),
             },
         )
 

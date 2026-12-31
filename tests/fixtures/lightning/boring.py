@@ -32,6 +32,7 @@ class BoringValRewardLoggingActor(BoringModel):
         gamma=0.99,
         env_steps_per_training_step=1,
         target_update_interval=1,
+        game_step_sampling_floor=None,
         tau=0.005,
     )
     default_env_config = EnvSchema(id=GymId.CARTPOLE, opponent=None, val_opponent=None)

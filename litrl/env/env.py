@@ -112,6 +112,10 @@ class Env(gym.Env[ObsType, ActType]):
             self._write_frame()
         return obs, reward, terminated, truncated, info
 
+    def game_step(self) -> int:
+        """Count the steps played since the game started."""
+        return self._episode_length
+
     def render(self) -> Any:
         return self.env.render()
 
