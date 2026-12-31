@@ -17,11 +17,13 @@ from torch import nn
 from torch.distributions.categorical import Categorical
 from torchmetrics.aggregation import RunningMean
 from torchrl.data.replay_buffers.replay_buffers import TensorDictReplayBuffer
+from torchrl.data.replay_buffers.samplers import RandomSampler
 
 from litrl.common.buffer_loader import BufferLoader
 from litrl.common.constants import ILLEGAL_LOGIT
 from litrl.common.dummy_loader import DummyLoader
 from litrl.common.observation import process_obs
+from litrl.common.replay_sampler import PRIORITY_WEIGHT, TdErrorSampler
 from litrl.common.replay_storage import FilledMemmapStorage, StackedFramesStorage
 from litrl.env.make import make_env
 from litrl.env.typing import SingleAgentEnv
@@ -217,7 +219,15 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
             storage = StackedFramesStorage(max_size=self.cfg.buffer.max_size)
         else:
             storage = FilledMemmapStorage(max_size=self.cfg.buffer.max_size)
-        self.buffer = TensorDictReplayBuffer(storage=storage, batch_size=self.cfg.buffer.batch_size)
+        if self.cfg.prioritized_replay is None:
+            sampler = RandomSampler()
+        else:
+            sampler = TdErrorSampler(
+                self.cfg.buffer.max_size,
+                self.cfg.prioritized_replay.exponent,
+                self.cfg.prioritized_replay.weight_exponent,
+            )
+        self.buffer = TensorDictReplayBuffer(storage=storage, sampler=sampler, batch_size=self.cfg.buffer.batch_size)
         # A running mean that is read while its window is empty warns: MaSac reads it at the end of every epoch.
         warnings.filterwarnings(
             "ignore",
@@ -345,7 +355,7 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
 
     def training_step(self, tensordict: TensorDictBase, _: int) -> None:
         # The buffer stores plain tensordicts: torchrl can neither sample nor checkpoint tensorclass storage.
-        batch = Experience.from_tensordict(tensordict.exclude("index"))
+        batch = Experience.from_tensordict(tensordict.exclude("index", PRIORITY_WEIGHT))
         optimizers = cast(List[LightningOptimizer], self.optimizers())
         actor_optimizer, critic_optimizer, alpha_optimizer = optimizers
         with self.phase_timer.phase(Phase.SELF_PLAY, self.device):
@@ -371,7 +381,13 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
 
         q1_error = q1 - q_target
         q2_error = q2 - q_target
-        critic_loss = q1_error.square().mean() + q2_error.square().mean()
+        if self.cfg.prioritized_replay is None:
+            critic_loss = q1_error.square().mean() + q2_error.square().mean()
+        else:
+            weight = tensordict[PRIORITY_WEIGHT]
+            critic_loss = (weight * q1_error.square()).mean() + (weight * q2_error.square()).mean()
+            td_error = (q1_error.abs() + q2_error.abs()) / 2
+            self.buffer.update_priority(tensordict["index"].cpu(), td_error.detach().cpu())
         critic_optimizer.zero_grad()
         self.manual_backward(critic_loss)
         critic_optimizer.step()

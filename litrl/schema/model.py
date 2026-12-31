@@ -25,6 +25,14 @@ class BufferSchema:
 
 
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))
+class PrioritizedReplaySchema:
+    """Sample the replay buffer in proportion to a power of the transitions' temporal-difference errors."""
+
+    exponent: float  # of the error in a transition's chance of being sampled; 0 samples uniformly
+    weight_exponent: float  # of the importance weights in the critic loss; 1 corrects the sampling bias in full
+
+
+@pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))
 class ModelConfigSchema(Generic[EnvType]):
     """Config that every model reads."""
 
@@ -58,6 +66,7 @@ class SacConfigSchema(ModelConfigSchema[EnvType]):
     env_steps_per_training_step: PositiveInt  # steps of experience collected before each training step
     target_update_interval: PositiveInt  # training steps between two updates of the critic's target
     tau: float  # share of the critic copied into its target at each of those updates; 1 copies it whole
+    prioritized_replay: PrioritizedReplaySchema | None  # None samples the replay buffer uniformly
 
 
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))
