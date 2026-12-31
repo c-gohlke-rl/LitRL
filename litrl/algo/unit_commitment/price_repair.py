@@ -334,7 +334,9 @@ def _handovers(
     plan: Dispatch,
     n_givers: int,
 ) -> list[tuple[float, int, int, int, int, int, int]]:
-    """($ expected, taker, start, end, giver, start, end): an idle generator runs a stretch, a costlier one stops.
+    """($ expected, taker, start, end, giver, start, end) of the handovers that pay at the plan's prices, best first.
+
+    An idle generator runs a stretch and a costlier one stops there.
 
     The giver is on during the stretch and gives up the part of its run inside it, when that part is at an end of
     the run and what is left respects its minimum up time. The costliest `n_givers` are kept for each stretch.
@@ -369,7 +371,7 @@ def _handovers(
                         continue
                     expected = float(profit[start:end, taker].sum() - profit[cut_start:cut_end, giver].sum())
                     found.append((expected, int(taker), start, end, giver, cut_start, cut_end))
-    return sorted(found, reverse=True)
+    return sorted((move for move in found if move[0] > 0), reverse=True)
 
 
 def handover_by_price(
@@ -383,18 +385,19 @@ def handover_by_price(
     """Improve the on/off plan with changes on two generators at once. Return it and its dispatch.
 
     A cheaper idle generator runs a stretch while a costlier one gives up its hours there. Neither half pays
-    alone when both at their minimum output produce more than is needed. After each change that is kept, the
-    `max_candidates` most promising handovers at the new prices are tried.
+    alone when both at their minimum output produce more than is needed. The handovers that would pay at the plan's
+    prices are tried, the most promising first, and the list is made again at the new prices after one is kept.
+    The search ends when `max_candidates` of them in a row are rejected.
     """
     plan = dispatcher.dispatch(commitment)
     rejected: set[tuple[int, int, int, int, int, int]] = set()
     improved = True
     while improved:
         improved = False
-        candidates = _handovers(unit_commitment_input, commitment, plan, n_givers)[:max_candidates]
-        for _, taker, start, end, giver, cut_start, cut_end in candidates:
-            if (taker, start, end, giver, cut_start, cut_end) in rejected:
-                continue
+        untried = [
+            move for move in _handovers(unit_commitment_input, commitment, plan, n_givers) if move[1:] not in rejected
+        ]
+        for _, taker, start, end, giver, cut_start, cut_end in untried[:max_candidates]:
             rejected.add((taker, start, end, giver, cut_start, cut_end))
             candidate = commitment.copy()
             candidate[start:end, taker] = True
