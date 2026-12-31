@@ -3,7 +3,7 @@ import pytest
 
 from litrl.algo.unit_commitment.dataset import PlannedDay, random_day
 from litrl.algo.unit_commitment.merit_order import block_sizes, fuel_cost_score, repair_minimum_times, stack_blocks
-from litrl.algo.unit_commitment.price_repair import dispatch, repair_by_price
+from litrl.algo.unit_commitment.price_repair import Dispatcher, dispatch, repair_by_price, search_by_price
 from litrl.algo.unit_commitment.unit_commitment import UnitCommitmentMILP
 
 N_BLOCKS = 4
@@ -32,7 +32,19 @@ def test_dispatch_prices_lost_load_at_its_cost() -> None:
     assert plan.cost == pytest.approx(unit_commitment_input.lost_load_cost * unit_commitment_input.demand.sum())
 
 
-def test_repair_brings_a_plan_that_is_short_of_generators_close_to_the_solver() -> None:
+def test_a_dispatcher_gives_the_same_plan_after_other_plans() -> None:
+    day = PlannedDay.plan(random_day(np.random.default_rng(4), n_buses=8), tolerance=0.01)
+    dispatcher = Dispatcher(day.unit_commitment_input)
+
+    dispatcher.dispatch(np.zeros(day.commitment.shape, dtype=np.bool_))
+    dispatcher.dispatch(~day.commitment & ~np.isnan(day.unit_commitment_input.max_output)[np.newaxis, :])
+    plan = dispatcher.dispatch(day.commitment)
+
+    assert plan.cost == pytest.approx(day.objective_value, rel=1e-6)
+    assert dispatcher.n_dispatches == 3
+
+
+def test_repair_then_search_bring_a_plan_that_is_short_of_generators_close_to_the_solver() -> None:
     day = PlannedDay.plan(random_day(np.random.default_rng(3), n_buses=12), tolerance=0.01)
     unit_commitment_input = day.unit_commitment_input
     # A fuel-cost merit order that stops at 90% of the load: it loses load before the repair.
@@ -43,19 +55,22 @@ def test_repair_brings_a_plan_that_is_short_of_generators_close_to_the_solver() 
         committed=None,
     )
     start, _ = repair_minimum_times(stacked > 0, unit_commitment_input.min_up, unit_commitment_input.min_down)
-    cost_before = dispatch(unit_commitment_input, start).cost
+    dispatcher = Dispatcher(unit_commitment_input)
+    cost_before = dispatcher.dispatch(start).cost
 
-    commitment, plan, n_dispatches = repair_by_price(
+    repaired, repaired_plan = repair_by_price(
         unit_commitment_input,
+        dispatcher,
         start,
         max_dispatches=40,
         share_of_lost_load=0.5,
     )
+    commitment, plan = search_by_price(unit_commitment_input, dispatcher, repaired, max_dispatches=200)
 
-    assert plan.lost_load.sum() == pytest.approx(0.0, abs=1e-6)
-    assert day.objective_value * (1 - 1e-6) <= plan.cost < 1.05 * day.objective_value
-    assert plan.cost < cost_before
-    assert 1 < n_dispatches <= 40
+    assert repaired_plan.lost_load.sum() == pytest.approx(0.0, abs=1e-6)
+    assert repaired_plan.cost < cost_before
+    assert plan.cost <= repaired_plan.cost
+    assert day.objective_value * (1 - 1e-3) <= plan.cost < 1.02 * day.objective_value
     assert plan.cost == pytest.approx(
         UnitCommitmentMILP.cost_of_plan(unit_commitment_input, commitment, None), rel=1e-6
     )
