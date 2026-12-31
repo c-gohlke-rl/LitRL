@@ -147,6 +147,30 @@ def dispatch(unit_commitment_input: UnitCommitmentInput, commitment: npt.NDArray
     return Dispatcher(unit_commitment_input).dispatch(commitment)
 
 
+def repair_from_state(
+    commitment: npt.NDArray[np.bool_],
+    unit_commitment_input: UnitCommitmentInput,
+) -> tuple[npt.NDArray[np.bool_], int]:
+    """Make the plan respect the minimum up and down times, counting the hours before the day.
+
+    A generator that stopped less than its minimum down time ago stays off until that time has passed. The hours a
+    generator has been on are put before the plan, so that a run that began before the day lasts its minimum up
+    time and a stop that is too short is closed. Also return the number of runs changed.
+    """
+    since = unit_commitment_input.hours_since_switch
+    hours = np.arange(len(commitment))[:, np.newaxis]
+    held_off = ~unit_commitment_input.running[np.newaxis, :] & (hours < unit_commitment_input.min_down + since)
+    n_before = int(unit_commitment_input.min_up.max())
+    hours_ago = np.arange(n_before, 0, -1)[:, np.newaxis]
+    was_on = unit_commitment_input.has_generator[np.newaxis, :] & (hours_ago <= since)
+    repaired, n_changed = repair_minimum_times(
+        np.concatenate([was_on, commitment & ~held_off]),
+        unit_commitment_input.min_up,
+        unit_commitment_input.min_down,
+    )
+    return repaired[n_before:], n_changed
+
+
 def hourly_profit(
     unit_commitment_input: UnitCommitmentInput,
     price: npt.NDArray[np.float64],
@@ -229,7 +253,7 @@ def repair_by_price(
             candidate = commitment.copy()
             for _, generator, start, end in losing[:n_runs]:
                 candidate[start:end, generator] = False
-        candidate, _ = repair_minimum_times(candidate, unit_commitment_input.min_up, unit_commitment_input.min_down)
+        candidate, _ = repair_from_state(candidate, unit_commitment_input)
         if np.array_equal(candidate, commitment):
             break
         candidate_plan = dispatcher.dispatch(candidate)
@@ -299,7 +323,7 @@ def search_by_price(
             rejected.add((generator, start, end, state))
             candidate = commitment.copy()
             candidate[start:end, generator] = state
-            candidate, _ = repair_minimum_times(candidate, unit_commitment_input.min_up, unit_commitment_input.min_down)
+            candidate, _ = repair_from_state(candidate, unit_commitment_input)
             if np.array_equal(candidate, commitment):
                 continue
             candidate_plan = dispatcher.dispatch(candidate)
@@ -402,7 +426,7 @@ def handover_by_price(
             candidate = commitment.copy()
             candidate[start:end, taker] = True
             candidate[cut_start:cut_end, giver] = False
-            candidate, _ = repair_minimum_times(candidate, unit_commitment_input.min_up, unit_commitment_input.min_down)
+            candidate, _ = repair_from_state(candidate, unit_commitment_input)
             if np.array_equal(candidate, commitment):
                 continue
             candidate_plan = dispatcher.dispatch(candidate)

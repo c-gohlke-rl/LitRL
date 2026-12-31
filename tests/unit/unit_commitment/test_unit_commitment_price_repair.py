@@ -9,6 +9,7 @@ from litrl.algo.unit_commitment.price_repair import (
     dispatch,
     handover_by_price,
     repair_by_price,
+    repair_from_state,
     search_by_price,
 )
 from litrl.algo.unit_commitment.unit_commitment import UnitCommitmentMILP
@@ -123,3 +124,27 @@ def test_a_handover_makes_the_change_that_neither_generator_makes_alone() -> Non
     assert searched_plan.cost == pytest.approx(4 * 70 * 60)
     assert handed.tolist() == np.tile([[True, False]], (4, 1)).tolist()
     assert plan.cost == pytest.approx(4 * 70 * 20)
+
+
+def test_repair_counts_the_hours_before_the_day() -> None:
+    # On for 1 hour with 3 to stay on; off for 1 hour with 3 to stay off; on for long, with a stop of 2 hours at least.
+    unit_commitment_input = UnitCommitmentInput(
+        demand=np.zeros((6, 3)),
+        hours_since_switch=np.array([1, -1, 5]),
+        min_output=np.array([10.0, 10.0, 10.0]),
+        max_output=np.array([50.0, 50.0, 50.0]),
+        marginal_cost=np.array([20.0, 20.0, 20.0]),
+        no_load_cost=np.array([0.0, 0.0, 0.0]),
+        startup_cost=np.array([0.0, 0.0, 0.0]),
+        min_up=np.array([3, 3, 3]),
+        min_down=np.array([3, 3, 2]),
+        lost_load_cost=1000.0,
+        network=Network(capacity=np.zeros((3, 3))),
+    )
+    plan = np.array([[False, True, False]] + [[False, True, True]] * 5)
+
+    repaired, _ = repair_from_state(plan, unit_commitment_input)
+
+    assert repaired[:, 0].tolist() == [True, True, False, False, False, False]
+    assert repaired[:, 1].tolist() == [False, False, True, True, True, True]
+    assert repaired[:, 2].tolist() == [True] * 6
