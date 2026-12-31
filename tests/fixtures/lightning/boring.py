@@ -33,6 +33,7 @@ class BoringValRewardLoggingActor(BoringModel):
         env_steps_per_training_step=1,
         target_update_interval=1,
         tau=0.005,
+        termination_reward=0,
     )
     default_env_config = EnvSchema(id=GymId.CARTPOLE, opponent=None, val_opponent=None)
 
