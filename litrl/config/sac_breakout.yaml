@@ -7,6 +7,7 @@ env:
   id: BreakoutNoFrameskip-v4
   opponent: null
   val_opponent: null
+  life_loss_reward: null # added to the reward of a training step that loses a life; a training episode is one life
 
 model:
   id: sac
@@ -24,7 +25,6 @@ model:
     target_entropy_scale: 0.89 # entropy target as a fraction of the maximum, log(n_actions)
     target_entropy_scale_end: 0.5 # the target moves there over the anneal steps
     target_entropy_anneal_steps: 25000 # training steps, so 100000 steps of experience
-    termination_reward: 0 # added to the reward of a training step that ends an episode; a training episode is one life
     val_episodes: 10 # episodes per validation
     buffer:
       batch_size: 64

@@ -12,3 +12,4 @@ class EnvSchema:
     id: GymId | PettingZooId  # noqa: A003
     opponent: OpponentSchema | None  # the other player of a two-player env while training
     val_opponent: OpponentSchema | None  # the other player of a two-player env while validating
+    life_loss_reward: float | None  # added to the reward of a training step that loses a life of an Atari game
