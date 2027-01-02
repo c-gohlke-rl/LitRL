@@ -23,8 +23,6 @@ STARTUP_COST = np.array([5000.0, 1500.0, 200.0])  # $
 MIN_UP = np.array([6, 3, 1])  # hours a generator stays on once started
 MIN_DOWN = np.array([4, 2, 1])  # hours a generator stays off once stopped
 N_GENERATORS = len(MIN_OUTPUT)
-# Each generator sits at its own bus. The buses share the demand, and power moves between them without limit.
-DEMAND_SHARE = np.full(N_GENERATORS, 1 / N_GENERATORS)
 
 HORIZON = 24  # hours
 LOST_LOAD_COST = 1000.0  # $/MWh of demand that is not served
@@ -68,7 +66,8 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         hours = np.arange(HORIZON + 1)
         daily_shape = 350 - 130 * np.cos(2 * np.pi * (hours - 4) / 24)
         total_demand = daily_shape * self.np_random.uniform(0.9, 1.15)
-        self.demand = total_demand[:, np.newaxis] * DEMAND_SHARE[np.newaxis, :]  # (hours, buses), MW
+        # (hours, buses), MW. Each generator sits at its own bus, which demands no more than the generator can produce.
+        self.demand = total_demand[:, np.newaxis] * MAX_OUTPUT / MAX_OUTPUT.sum()
         self.outputs = np.zeros((HORIZON, N_GENERATORS))
         self.costs = np.zeros((HORIZON, len(COST_COMPONENTS)))
         return self._observation(), {}
@@ -87,10 +86,12 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         if ((commitment != running) & ~may_switch).any():
             msg = f"Outputs {output} break a minimum up or down time"
             raise ValueError(msg)
+        # MW per bus: a bus is served by its own generator only.
+        lost_load = np.maximum(self.demand[self.hour] - output, 0.0)
         self.costs[self.hour] = (
             (commitment * (NO_LOAD_COST + MARGINAL_COST * output)).sum(),
             STARTUP_COST[commitment & ~running].sum(),
-            LOST_LOAD_COST * max(self.demand[self.hour].sum() - output.sum(), 0.0),
+            LOST_LOAD_COST * lost_load.sum(),
         )
         cost = self.costs[self.hour].sum()
         self.hours_since_switch = np.where(
