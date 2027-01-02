@@ -16,13 +16,12 @@ from loguru import logger
 from litrl.algo.unit_commitment.interface import UnitCommitmentInput
 from litrl.algo.unit_commitment.unit_commitment import UnitCommitmentMILP
 from litrl.common.config import CONFIG_DIR, get_unit_commitment_config
-from litrl.env.typing import GymId
 from litrl.env.unit_commitment import FLOW_TOLERANCE, HORIZON, UnitCommitment
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from litrl.schema.unit_commitment import GeneratorSchema, LineSchema
+    from litrl.schema.unit_commitment import GeneratorSchema, UnitCommitmentEnvSchema
 
 # $/MWh. At this price a plan has an imbalance only when no schedule of the generators avoids it.
 UNAVOIDABLE_IMBALANCE_COST = 1e6
@@ -40,13 +39,9 @@ def draw_demand(rng: np.random.Generator, generators: Sequence[GeneratorSchema])
     return demand
 
 
-def is_servable(
-    demand: npt.NDArray[np.float64],
-    generators: Sequence[GeneratorSchema],
-    lines: Sequence[LineSchema],
-) -> bool:
+def is_servable(demand: npt.NDArray[np.float64], config: UnitCommitmentEnvSchema) -> bool:
     """Tell whether the generators can serve the `demand` of a day in every hour and at every bus, without imbalance."""
-    env = UnitCommitment(generators, lines, demand[np.newaxis])
+    env = UnitCommitment(config, demand[np.newaxis])
     env.reset()
     plan = UnitCommitmentMILP.optimize(
         replace(UnitCommitmentInput.from_env(env), imbalance_cost=UNAVOIDABLE_IMBALANCE_COST),
@@ -64,14 +59,12 @@ def write_scenarios(scenarios: npt.NDArray[np.float64], path: Path) -> None:
 
 
 if __name__ == "__main__":
+    config = get_unit_commitment_config()
     parser = argparse.ArgumentParser()
-    parser.add_argument("--env", required=True, type=GymId, help="the unit commitment env, e.g. UnitCommitment-v0")
     parser.add_argument("--scenarios", required=True, type=int, help="the number of days to write")
     parser.add_argument("--seed", required=True, type=int, help="the seed of the demand")
-    parser.add_argument("--path", type=Path, help="the file to write, by default the one the env's config names")
+    parser.add_argument("--path", type=Path, default=CONFIG_DIR.joinpath("env", config.scenarios))
     args = parser.parse_args()
-    config = get_unit_commitment_config(args.env)
-    path = CONFIG_DIR.joinpath("env", config.scenarios) if args.path is None else args.path
 
     generator = np.random.default_rng(args.seed)
     servable: list[npt.NDArray[np.float64]] = []
@@ -79,9 +72,9 @@ if __name__ == "__main__":
     while len(servable) < args.scenarios:
         day = draw_demand(generator, config.generators)
         drawn += 1
-        if is_servable(day, config.generators, config.lines):
+        if is_servable(day, config):
             servable.append(day)
-    write_scenarios(np.stack(servable), path)
+    write_scenarios(np.stack(servable), args.path)
     logger.info(
-        f"Wrote {len(servable)} scenarios to {path}; {drawn - len(servable)} of {drawn} drawn were rejected",
+        f"Wrote {len(servable)} scenarios to {args.path}; {drawn - len(servable)} of {drawn} drawn were rejected",
     )

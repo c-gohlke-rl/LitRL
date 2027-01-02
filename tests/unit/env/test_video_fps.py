@@ -29,7 +29,7 @@ def test_validation_env_declares_its_frame_rate(env_id: Any, fps: int) -> None:
 def test_unit_commitment_video_plays_at_the_declared_frame_rate() -> None:
     env = make(GymId.UNIT_COMMITMENT, val=True)
     env.reset(seed=0, options={"record": True})
-    generators = get_unit_commitment_config(GymId.UNIT_COMMITMENT).generators
+    generators = get_unit_commitment_config().generators
     all_on_without_flows = np.zeros_like(env.action_space.sample())
     all_on_without_flows[: len(generators)] = [generator.max_output for generator in generators]
     env.step(all_on_without_flows)

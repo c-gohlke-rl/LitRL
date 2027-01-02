@@ -15,14 +15,12 @@ from plotly.subplots import make_subplots
 from litrl.common.config import CONFIG_DIR, get_unit_commitment_config
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
     from pathlib import Path
 
     import plotly.graph_objects as go
     from typing_extensions import Self
 
-    from litrl.env.typing import GymId
-    from litrl.schema.unit_commitment import GeneratorSchema, LineSchema
+    from litrl.schema.unit_commitment import UnitCommitmentEnvSchema
 
 HORIZON = 24  # hours
 IMBALANCE_COST = 1000.0  # $/MWh that a bus has above or below its demand
@@ -58,8 +56,9 @@ def read_scenarios(path: Path, n_buses: int) -> npt.NDArray[np.float64]:
 class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
     """Decide each hour of a day how much each generator produces, to serve the demand at the lowest cost.
 
-    A day is one of `scenarios`, the demand in MW per scenario, hour and bus. A scenario has one more hour than the
-    horizon: the last observation shows the demand after the day.
+    The buses, the generators and the lines are those of `config`. A day is one of `scenarios`, the demand in MW per
+    scenario, hour and bus. A scenario has one more hour than the horizon: the last observation shows the demand
+    after the day.
 
     The action is the output of each generator in MW, then the flow of each line in MW. An output of zero stops the
     generator, an output within its range runs it, and a generator switches on or off only after its minimum up or
@@ -73,13 +72,14 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
 
     def __init__(
         self,
-        generators: Sequence[GeneratorSchema],
-        lines: Sequence[LineSchema],
+        config: UnitCommitmentEnvSchema,
         scenarios: npt.NDArray[np.float64],
         render_mode: str | None = None,
     ) -> None:
         self.render_mode = render_mode
         self.scenarios = scenarios
+        self.n_buses = config.n_buses
+        generators, lines = config.generators, config.lines
         # One entry per generator.
         self.generators = [generator.name for generator in generators]
         self.min_output = np.array([generator.min_output for generator in generators])  # MW
@@ -89,28 +89,27 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         self.startup_cost = np.array([generator.startup_cost for generator in generators])  # $
         self.min_up = np.array([generator.min_up for generator in generators])  # hours
         self.min_down = np.array([generator.min_down for generator in generators])  # hours
-        self.n_generators = len(generators)
         # One entry per line: the bus a positive flow leaves and the bus it reaches.
         self.senders = np.array([line.sender for line in lines], dtype=np.intp)
         self.receivers = np.array([line.receiver for line in lines], dtype=np.intp)
         self.line_capacity = np.array([line.capacity for line in lines])  # MW, one entry per line
         # One row per line: +1 at the bus a positive flow leaves, -1 at the bus it reaches.
-        self.incidence = np.zeros((len(lines), self.n_generators))
+        self.incidence = np.zeros((len(lines), self.n_buses))
         self.incidence[np.arange(len(lines)), self.senders] = 1
         self.incidence[np.arange(len(lines)), self.receivers] = -1
         self.action_space = Box(
-            low=np.concatenate([np.zeros(self.n_generators), -self.line_capacity]).astype(np.float32),
+            low=np.concatenate([np.zeros(self.n_buses), -self.line_capacity]).astype(np.float32),
             high=np.concatenate([self.max_output, self.line_capacity]).astype(np.float32),
             dtype=np.float32,
         )
-        self.observation_space = Box(low=-1, high=1, shape=(self.n_generators + 2,), dtype=np.float32)
+        self.observation_space = Box(low=-1, high=1, shape=(self.n_buses + 2,), dtype=np.float32)
 
     @classmethod
-    def from_config(cls: type[Self], env_id: GymId, render_mode: str | None = None) -> Self:
-        """Build the unit commitment env `env_id` from its config in `litrl/config/env`."""
-        config = get_unit_commitment_config(env_id)
-        scenarios = read_scenarios(CONFIG_DIR.joinpath("env", config.scenarios), len(config.generators))
-        return cls(config.generators, config.lines, scenarios, render_mode)
+    def from_config(cls: type[Self], render_mode: str | None = None) -> Self:
+        """Build the env of `litrl/config/env/unit_commitment.yaml`."""
+        config = get_unit_commitment_config()
+        scenarios = read_scenarios(CONFIG_DIR.joinpath("env", config.scenarios), config.n_buses)
+        return cls(config, scenarios, render_mode)
 
     def reset(
         self,
@@ -123,7 +122,7 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         # Hours since the generator last switched: positive while on, negative while off.
         self.hours_since_switch = -self.min_down
         self.demand = self.scenarios[self.np_random.integers(len(self.scenarios))].copy()  # (hours, buses), MW
-        self.outputs = np.zeros((HORIZON, self.n_generators))
+        self.outputs = np.zeros((HORIZON, self.n_buses))
         self.costs = np.zeros((HORIZON, len(COST_COMPONENTS)))
         return self._observation(), {}
 
@@ -131,8 +130,8 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         self,
         action: npt.NDArray[np.float32],
     ) -> tuple[npt.NDArray[np.float32], float, bool, bool, dict[str, Any]]:
-        output = action[: self.n_generators].astype(np.float64)
-        flow = action[self.n_generators :].astype(np.float64)
+        output = action[: self.n_buses].astype(np.float64)
+        flow = action[self.n_buses :].astype(np.float64)
         commitment = output > 0
         if ((output != 0) & ((output < self.min_output) | (output > self.max_output))).any():
             msg = f"Outputs {output} leave the output range of a running generator"
@@ -143,7 +142,7 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
             msg = f"Outputs {output} break a minimum up or down time"
             raise ValueError(msg)
         # Compared as 32-bit numbers, as the action holds them: a capacity may have no exact 32-bit value.
-        if (np.abs(action[self.n_generators :]) > self.line_capacity.astype(np.float32)).any():
+        if (np.abs(action[self.n_buses :]) > self.line_capacity.astype(np.float32)).any():
             msg = f"Flows {flow} exceed the capacity of a line"
             raise ValueError(msg)
         # MW each bus has for its demand: what it produces and what the lines bring, less what they take away.

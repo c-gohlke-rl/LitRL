@@ -89,7 +89,7 @@ class UnitCommitmentInput:
     @classmethod
     def from_env(cls: type[Self], env: UnitCommitment) -> Self:
         """Read the hours of the day that are left to play."""
-        capacity = np.zeros((env.n_generators, env.n_generators))
+        capacity = np.zeros((env.n_buses, env.n_buses))
         for sender, receiver, line_capacity in zip(env.senders, env.receivers, env.line_capacity, strict=True):
             capacity[sender, receiver] = capacity[receiver, sender] = line_capacity
         return cls(

@@ -2,7 +2,6 @@ from pathlib import Path
 
 import pytest
 
-from litrl.env.typing import GymId
 from litrl.env.unit_commitment import COST_COMPONENTS, HORIZON, IMBALANCE_COST
 from scripts.unit_commitment.dashboard import (
     cost_figure,
@@ -15,11 +14,10 @@ from scripts.unit_commitment.dashboard import (
 from scripts.unit_commitment.run import log_day, play_day
 
 
-@pytest.mark.parametrize("env_id", [GymId.UNIT_COMMITMENT, GymId.UNIT_COMMITMENT_10_BUSES])
-def test_logged_day_is_read_back_and_drawn(env_id: GymId, tmp_path: Path) -> None:
-    env, network = play_day(env_id, seed=7)
+def test_logged_day_is_read_back_and_drawn(tmp_path: Path) -> None:
+    env, network = play_day(seed=7)
 
-    run_id = log_day(env, network, env_id, seed=7, save_dir=tmp_path)
+    run_id = log_day(env, network, seed=7, save_dir=tmp_path)
 
     assert [option["value"] for option in run_options()] == [run_id]
     day = load_day(run_id)
@@ -39,7 +37,7 @@ def test_logged_day_is_read_back_and_drawn(env_id: GymId, tmp_path: Path) -> Non
     assert bus_labels[0] == (
         f"<b>Bus 0</b><br>produces {env.outputs[12, 0]:.0f} MW<br>demands {env.demand[12, 0]:.0f} MW"
     )
-    assert len(bus_labels) == env.n_generators
+    assert len(bus_labels) == env.n_buses
 
 
 def test_energy_imbalance_is_what_the_day_was_charged() -> None:

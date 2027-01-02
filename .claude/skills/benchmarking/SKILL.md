@@ -175,7 +175,7 @@ play it. Two scripts log a day and show it.
 
 ```bash
 uv sync --locked --extra dashboard
-uv run python -m scripts.unit_commitment.run --env UnitCommitment-v0 --seed 1 --save-dir ~/mlflow
+uv run python -m scripts.unit_commitment.run --seed 1 --save-dir ~/mlflow
 uv run python -m scripts.unit_commitment.dashboard --save-dir ~/mlflow --port 8050
 ```
 

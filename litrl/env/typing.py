@@ -34,7 +34,6 @@ class GymId(StrEnum):
     BREAKOUT = "BreakoutNoFrameskip-v4"
     LUNAR_LANDER = "LunarLander-v3"
     UNIT_COMMITMENT = "UnitCommitment-v0"
-    UNIT_COMMITMENT_10_BUSES = "UnitCommitment10Buses-v0"
 
 
 ActType = TypeVar("ActType")

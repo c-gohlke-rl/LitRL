@@ -10,7 +10,7 @@ from litrl.common.config import get_unit_commitment_config
 from litrl.env.make import make
 from litrl.env.typing import GymId
 from litrl.env.unit_commitment import HORIZON, REWARD_SCALE, UnitCommitment
-from litrl.schema.unit_commitment import GeneratorSchema, LineSchema
+from litrl.schema.unit_commitment import GeneratorSchema, LineSchema, UnitCommitmentEnvSchema
 
 
 def outputs(
@@ -59,19 +59,26 @@ GENERATORS = [
 ALL_ON = outputs(300, 200, 100)
 # From the baseload bus to the mid-merit bus, and from there to the peaker bus.
 LINES = [LineSchema(sender=0, receiver=1, capacity=150), LineSchema(sender=1, receiver=2, capacity=50)]
+CONFIG = UnitCommitmentEnvSchema(
+    id=GymId.UNIT_COMMITMENT,
+    n_buses=3,
+    generators=GENERATORS,
+    lines=LINES,
+    scenarios="scenarios.parquet",
+)
 # Two days, each with the same demand in every hour: (scenarios, hours, buses) in MW.
 SCENARIOS = np.array([[150.0, 100.0, 50.0], [200.0, 150.0, 75.0]])[:, np.newaxis, :].repeat(HORIZON + 1, axis=1)
 
 
 @pytest.fixture()
 def env() -> UnitCommitment:
-    env = UnitCommitment(GENERATORS, LINES, SCENARIOS)
+    env = UnitCommitment(CONFIG, SCENARIOS)
     env.reset(seed=123)
     return env
 
 
 def test_reset_plays_one_of_the_scenarios() -> None:
-    env = UnitCommitment(GENERATORS, LINES, SCENARIOS)
+    env = UnitCommitment(CONFIG, SCENARIOS)
     played = set()
     for seed in range(10):
         env.reset(seed=seed)
@@ -147,13 +154,12 @@ def test_minimum_up_and_down_times_are_enforced(env: UnitCommitment) -> None:
     assert info["cost"] == pytest.approx(100 + 80 * 50 + 200 + 1000 * imbalance)
 
 
-@pytest.mark.parametrize("env_id", [GymId.UNIT_COMMITMENT, GymId.UNIT_COMMITMENT_10_BUSES])
-def test_episode_lasts_a_day_and_is_reproducible(env_id: GymId) -> None:
+def test_episode_lasts_a_day_and_is_reproducible() -> None:
     episodes = []
     for _ in range(2):
-        env = make(env_id, val=False)
+        env = make(GymId.UNIT_COMMITMENT, val=False)
         obs, _ = env.reset(seed=7)
-        generators = get_unit_commitment_config(env_id).generators
+        generators = get_unit_commitment_config().generators
         all_on_without_flows = np.zeros_like(env.action_space.sample())
         all_on_without_flows[: len(generators)] = [generator.max_output for generator in generators]
         observations, rewards, terminated = [obs], [], False
@@ -189,10 +195,8 @@ def test_close_stops_the_browser_that_render_started(env: UnitCommitment) -> Non
 def test_close_without_a_render_does_not_import_kaleido() -> None:
     """Importing kaleido reads the command line of the running program."""
     code = (
-        "import sys; from litrl.env.typing import GymId; "
-        "from litrl.env.unit_commitment import UnitCommitment; "
-        "env = UnitCommitment.from_config(GymId.UNIT_COMMITMENT); env.reset(seed=0); env.close(); "
-        "print('kaleido' in sys.modules)"
+        "import sys; from litrl.env.unit_commitment import UnitCommitment; "
+        "env = UnitCommitment.from_config(); env.reset(seed=0); env.close(); print('kaleido' in sys.modules)"
     )
     result = subprocess.run(  # nosec B603  # fixed command, no outside input
         [sys.executable, "-c", code], capture_output=True, text=True, check=True

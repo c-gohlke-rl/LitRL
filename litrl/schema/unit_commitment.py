@@ -1,11 +1,14 @@
 from __future__ import annotations
 
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
-from pydantic import ConfigDict, NonNegativeFloat, NonNegativeInt, PositiveFloat, PositiveInt
+from pydantic import ConfigDict, NonNegativeFloat, NonNegativeInt, PositiveFloat, PositiveInt, model_validator
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
 from litrl.env.typing import GymId
+
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))
@@ -29,7 +32,19 @@ class LineSchema:
 
 @pydantic_dataclass(frozen=True, kw_only=True, config=ConfigDict(extra="forbid"))
 class UnitCommitmentEnvSchema:
-    id: Literal[GymId.UNIT_COMMITMENT, GymId.UNIT_COMMITMENT_10_BUSES]  # noqa: A003
-    generators: list[GeneratorSchema]  # generator i sits at bus i
+    id: Literal[GymId.UNIT_COMMITMENT]  # noqa: A003
+    n_buses: PositiveInt
+    generators: list[GeneratorSchema]  # one per bus: generator i sits at bus i
     lines: list[LineSchema]
     scenarios: str  # parquet file next to the config with the demand of each day the env plays
+
+    @model_validator(mode="after")
+    def validate_buses(self) -> Self:
+        if len(self.generators) != self.n_buses:
+            msg = f"'generators' needs one entry per bus, got {len(self.generators)} for {self.n_buses} buses"
+            raise ValueError(msg)
+        for line in self.lines:
+            if max(line.sender, line.receiver) >= self.n_buses:
+                msg = f"A line joins buses {line.sender} and {line.receiver}, but there are {self.n_buses} buses"
+                raise ValueError(msg)
+        return self
