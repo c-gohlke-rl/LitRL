@@ -62,6 +62,7 @@ dependencies = [
   "cvxpy==1.10.0",
   "plotly==7.3.0",
   "kaleido==1.5.2",
+  "pyarrow==23.0.1",
 ]
 
 [project.optional-dependencies]
@@ -107,7 +108,7 @@ Demo = "https://huggingface.co/spaces/c-gohlke/LitRL-Demo-Frontend"
 include = ["litrl*"]
 
 [tool.setuptools.package-data]
-litrl = ["config/**/*.yaml"]
+litrl = ["config/**/*.yaml", "config/**/*.parquet"]
 
 # Code Quality
 ## PYTEST

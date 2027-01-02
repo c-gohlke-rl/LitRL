@@ -179,8 +179,8 @@ uv run python -m scripts.unit_commitment.run --seed 1 --save-dir ~/mlflow
 uv run python -m scripts.unit_commitment.dashboard --save-dir ~/mlflow --port 8050
 ```
 
-- **`run`** plays one day with the MILP agent and logs it as one MLflow run. The seed draws the day's demand: the same
-  seed is the same day, so compare agents over the same set of seeds.
+- **`run`** plays one day with the MILP agent and logs it as one MLflow run. The seed picks the day among the env's
+  scenarios: the same seed is the same day, so compare agents over the same set of seeds.
 - **What a run holds**: `tags.env = 'UnitCommitment-v0'` and `tags.agent`; `params.seed`; the day's cost in $ as
   `cost/Total`, `cost/Fuel`, `cost/Start-up` and `cost/Imbalance`; the artifact `unit_commitment/day.json` with the
   demand of each bus (MW), the output of each generator (MW) and the cost by component ($) for each hour; the artifact
