@@ -48,6 +48,20 @@ class Network:
     def n_buses(self) -> int:
         return len(self.capacity)
 
+    @property
+    def senders(self) -> npt.NDArray[np.intp]:
+        """The bus each line sends from. A pair of buses that exchange both ways has one line per direction."""
+        return np.nonzero(self.capacity)[0]
+
+    @property
+    def receivers(self) -> npt.NDArray[np.intp]:
+        """The bus each line sends to, in the order of `senders`."""
+        return np.nonzero(self.capacity)[1]
+
+    @property
+    def n_lines(self) -> int:
+        return len(self.senders)
+
 
 @dataclass(frozen=True)
 class UnitCommitmentInput:
