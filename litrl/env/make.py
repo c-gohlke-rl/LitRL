@@ -56,6 +56,24 @@ class FireOnLifeLossEnv(gym.Wrapper[Any, Any, Any, Any]):
         return step
 
 
+class NoRewardTruncationEnv(gym.Wrapper[Any, Any, Any, Any]):
+    """Truncate an episode at its `max_steps`-th step in a row without a reward."""
+
+    def __init__(self, env: gym.Env[Any, Any], max_steps: int) -> None:
+        super().__init__(env)
+        self.max_steps = max_steps
+        self._steps_without_reward = 0
+
+    def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None) -> tuple[Any, dict[str, Any]]:
+        self._steps_without_reward = 0
+        return self.env.reset(seed=seed, options=options)
+
+    def step(self, action: Any) -> tuple[Any, SupportsFloat, bool, bool, dict[str, Any]]:
+        obs, reward, terminated, truncated, info = self.env.step(action)
+        self._steps_without_reward = 0 if float(reward) != 0 else self._steps_without_reward + 1
+        return obs, reward, terminated, truncated or self._steps_without_reward >= self.max_steps, info
+
+
 class TerminationRewardEnv(gym.Wrapper[Any, Any, Any, Any]):
     """Add `termination_reward` to the reward of a step that terminates its episode."""
 
@@ -162,6 +180,7 @@ def make(
     *,
     val: bool = False,
     opponent: Agent[Any, Any] | None = None,
+    max_steps_without_reward: int | None = None,
     life_loss_reward: float | None = None,
 ) -> Env[Any, Any]:
     logger.debug(f"Creating environment: {env_id.value}")
@@ -183,6 +202,9 @@ def make(
             env = ResumableEmulator(gym.make(env_id.value, render_mode=render_mode))
             env = atari_wrappers.NoopResetEnv(env, noop_max=30)
             env = atari_wrappers.MaxAndSkipEnv(env, skip=ATARI_FRAME_SKIP)
+            if max_steps_without_reward is not None:
+                # Inside the wrapper that ends training episodes at a lost life, which then starts a new game.
+                env = NoRewardTruncationEnv(env, max_steps_without_reward)
             # Training ends an episode at each lost life and clips the rewards to their sign;
             # validation plays whole games and scores them in the game's points.
             env = FireOnLifeLossEnv(env) if val else atari_wrappers.EpisodicLifeEnv(env)
@@ -224,6 +246,7 @@ def make_env(cfg: EnvSchema, *, val: bool, opponent_np_random: np.random.Generat
         cfg.id,
         val=val,
         opponent=None if opponent is None else make_opponent(opponent, opponent_np_random),
+        max_steps_without_reward=cfg.max_steps_without_reward,
         life_loss_reward=cfg.life_loss_reward,
     )
     return cast(SingleAgentEnv[Any, Any], env)
