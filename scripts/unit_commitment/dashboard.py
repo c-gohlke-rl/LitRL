@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +13,7 @@ import plotly.graph_objects as go
 from dash import Dash, Input, Output, dcc, html
 from dash.exceptions import PreventUpdate
 
-from litrl.env.typing import GymId
+from litrl.common.config import UNIT_COMMITMENT_CONFIGS
 from litrl.env.unit_commitment import COST_COLORS, DEMAND_COLOR, GENERATOR_COLORS, HORIZON, IMBALANCE_COST
 from scripts.unit_commitment.run import DAY_ARTIFACT, NETWORK_ARTIFACT
 
@@ -24,20 +25,26 @@ LEGEND = {"orientation": "h", "x": 0, "y": 1.0, "yanchor": "bottom", "traceorder
 
 def run_options() -> list[dict[str, str]]:
     """List the unit commitment runs of the store, the one started last first."""
-    runs = mlflow.search_runs(
-        search_all_experiments=True,
-        filter_string=f"tags.env = '{GymId.UNIT_COMMITMENT.value}'",
-        order_by=["attributes.start_time DESC"],
-    )
+    # One search per env: MLflow compares a tag with a single value.
+    runs = [
+        run
+        for env_id in UNIT_COMMITMENT_CONFIGS
+        for run in mlflow.search_runs(
+            search_all_experiments=True,
+            filter_string=f"tags.env = '{env_id.value}'",
+            output_format="list",
+        )
+    ]
     return [
         {
             "label": (
-                f"{run['start_time'].to_pydatetime().astimezone():%Y-%m-%d %H:%M} · {run['tags.agent']} · "
-                f"seed {run['params.seed']} · {run['metrics.cost/Total']:,.0f} $"
+                f"{datetime.fromtimestamp(run.info.start_time / 1000).astimezone():%Y-%m-%d %H:%M} · "
+                f"{run.data.tags['env']} · {run.data.tags['agent']} · seed {run.data.params['seed']} · "
+                f"{run.data.metrics['cost/Total']:,.0f} $"
             ),
-            "value": run["run_id"],
+            "value": run.info.run_id,
         }
-        for _, run in runs.iterrows()
+        for run in sorted(runs, key=lambda run: run.info.start_time, reverse=True)
     ]
 
 
@@ -73,7 +80,7 @@ def dispatch_figure(day: Day) -> go.Figure:
         barmode="stack",
         template="plotly_white",
         margin=MARGIN,
-        legend=LEGEND,
+        legend={"traceorder": "normal"},
     )
     return figure
 

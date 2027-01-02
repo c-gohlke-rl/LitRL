@@ -219,8 +219,8 @@ def make(
             env = PicklableGrayscaleObservation(env)
             env = FrameStackObservation(env, stack_size=4)
             env.metadata = {**env.metadata, "render_fps": ATARI_CONSOLE_FPS // ATARI_FRAME_SKIP}
-        case GymId.UNIT_COMMITMENT:
-            env = UnitCommitment.from_config(render_mode)
+        case GymId.UNIT_COMMITMENT | GymId.UNIT_COMMITMENT_10_BUSES:
+            env = UnitCommitment.from_config(env_id, render_mode)
     return GymEnv(env)
 
 

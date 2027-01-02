@@ -7,10 +7,16 @@ from typing import Any
 import yaml
 from loguru import logger
 
+from litrl.env.typing import GymId
 from litrl.schema.config import ConfigSchema
 from litrl.schema.unit_commitment import UnitCommitmentEnvSchema
 
 CONFIG_DIR = Path(__file__).parents[1].joinpath("config")  # shipped inside the package
+# The file of each unit commitment env in `litrl/config/env`.
+UNIT_COMMITMENT_CONFIGS = {
+    GymId.UNIT_COMMITMENT: "unit_commitment.yaml",
+    GymId.UNIT_COMMITMENT_10_BUSES: "unit_commitment_10_buses.yaml",
+}
 
 
 class ConfigId(Enum):
@@ -50,7 +56,7 @@ def get_config(name: ConfigId, overrides: list[str] | None = None) -> ConfigSche
     return cfg
 
 
-def get_unit_commitment_config() -> UnitCommitmentEnvSchema:
-    """Read `litrl/config/env/unit_commitment.yaml`."""
-    with CONFIG_DIR.joinpath("env", "unit_commitment.yaml").open() as file:
+def get_unit_commitment_config(env_id: GymId) -> UnitCommitmentEnvSchema:
+    """Read the config of a unit commitment env in `litrl/config/env`."""
+    with CONFIG_DIR.joinpath("env", UNIT_COMMITMENT_CONFIGS[env_id]).open() as file:
         return UnitCommitmentEnvSchema(**yaml.safe_load(file))

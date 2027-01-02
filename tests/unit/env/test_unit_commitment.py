@@ -6,10 +6,11 @@ import numpy as np
 import numpy.typing as npt
 import pytest
 
+from litrl.common.config import get_unit_commitment_config
 from litrl.env.make import make
 from litrl.env.typing import GymId
-from litrl.env.unit_commitment import HORIZON, MAX_OUTPUT, REWARD_SCALE, UnitCommitment
-from litrl.schema.unit_commitment import LineSchema
+from litrl.env.unit_commitment import HORIZON, REWARD_SCALE, UnitCommitment
+from litrl.schema.unit_commitment import GeneratorSchema, LineSchema
 
 
 def outputs(
@@ -23,7 +24,39 @@ def outputs(
     return np.array([baseload, mid_merit, peaker, to_mid_merit, to_peaker], dtype=np.float32)
 
 
-ALL_ON = outputs(*MAX_OUTPUT)
+GENERATORS = [
+    GeneratorSchema(
+        name="Baseload",
+        min_output=150,
+        max_output=300,
+        marginal_cost=20,
+        no_load_cost=500,
+        startup_cost=5000,
+        min_up=6,
+        min_down=4,
+    ),
+    GeneratorSchema(
+        name="Mid-merit",
+        min_output=80,
+        max_output=200,
+        marginal_cost=35,
+        no_load_cost=300,
+        startup_cost=1500,
+        min_up=3,
+        min_down=2,
+    ),
+    GeneratorSchema(
+        name="Peaker",
+        min_output=20,
+        max_output=100,
+        marginal_cost=80,
+        no_load_cost=100,
+        startup_cost=200,
+        min_up=1,
+        min_down=1,
+    ),
+]
+ALL_ON = outputs(300, 200, 100)
 # From the baseload bus to the mid-merit bus, and from there to the peaker bus.
 LINES = [LineSchema(sender=0, receiver=1, capacity=150), LineSchema(sender=1, receiver=2, capacity=50)]
 # Two days, each with the same demand in every hour: (scenarios, hours, buses) in MW.
@@ -32,13 +65,13 @@ SCENARIOS = np.array([[150.0, 100.0, 50.0], [200.0, 150.0, 75.0]])[:, np.newaxis
 
 @pytest.fixture()
 def env() -> UnitCommitment:
-    env = UnitCommitment(LINES, SCENARIOS)
+    env = UnitCommitment(GENERATORS, LINES, SCENARIOS)
     env.reset(seed=123)
     return env
 
 
 def test_reset_plays_one_of_the_scenarios() -> None:
-    env = UnitCommitment(LINES, SCENARIOS)
+    env = UnitCommitment(GENERATORS, LINES, SCENARIOS)
     played = set()
     for seed in range(10):
         env.reset(seed=seed)
@@ -114,14 +147,18 @@ def test_minimum_up_and_down_times_are_enforced(env: UnitCommitment) -> None:
     assert info["cost"] == pytest.approx(100 + 80 * 50 + 200 + 1000 * imbalance)
 
 
-def test_episode_lasts_a_day_and_is_reproducible() -> None:
+@pytest.mark.parametrize("env_id", [GymId.UNIT_COMMITMENT, GymId.UNIT_COMMITMENT_10_BUSES])
+def test_episode_lasts_a_day_and_is_reproducible(env_id: GymId) -> None:
     episodes = []
     for _ in range(2):
-        env = make(GymId.UNIT_COMMITMENT, val=False)
+        env = make(env_id, val=False)
         obs, _ = env.reset(seed=7)
+        generators = get_unit_commitment_config(env_id).generators
+        all_on_without_flows = np.zeros_like(env.action_space.sample())
+        all_on_without_flows[: len(generators)] = [generator.max_output for generator in generators]
         observations, rewards, terminated = [obs], [], False
         while not terminated:
-            obs, reward, terminated, _, _ = env.step(ALL_ON)
+            obs, reward, terminated, _, _ = env.step(all_on_without_flows)
             assert env.observation_space.contains(obs)
             observations.append(obs)
             rewards.append(reward)
@@ -152,8 +189,10 @@ def test_close_stops_the_browser_that_render_started(env: UnitCommitment) -> Non
 def test_close_without_a_render_does_not_import_kaleido() -> None:
     """Importing kaleido reads the command line of the running program."""
     code = (
-        "import sys; from litrl.env.unit_commitment import UnitCommitment; "
-        "env = UnitCommitment.from_config(); env.reset(seed=0); env.close(); print('kaleido' in sys.modules)"
+        "import sys; from litrl.env.typing import GymId; "
+        "from litrl.env.unit_commitment import UnitCommitment; "
+        "env = UnitCommitment.from_config(GymId.UNIT_COMMITMENT); env.reset(seed=0); env.close(); "
+        "print('kaleido' in sys.modules)"
     )
     result = subprocess.run(  # nosec B603  # fixed command, no outside input
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
