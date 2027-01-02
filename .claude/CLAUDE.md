@@ -97,6 +97,9 @@ follow-ups) goes below in foldable `<details>` sections, one per topic, each wit
 - **Tests.** Assert on outputs, not only that nothing raised. Don't add a test for a trivial change. Test file
   basenames are unique across the repo: test directories are not packages, so a duplicate breaks collection for the
   whole suite.
+- **Test duration.** A test takes at most 15 seconds in CI, whose Pytest run prints the 30 slowest. CI is several
+  times slower than a workstation. A test that trains Expert Iteration sets the search sizes it does not assert on
+  (`dataset_simulations`, `self_play_games`, `self_play_simulations`, `val_self_play_games`) to a few.
 
 ## Comments and docstrings
 

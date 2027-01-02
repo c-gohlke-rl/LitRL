@@ -79,6 +79,7 @@ lint = [
 test = [
   "pytest==9.2.0",
   "pytest-cov==7.1.0",
+  "pytest-xdist==3.9.0",
   "nbmake==1.5.5",
   "httpx==0.29.0",
   "litrl[demo,atari,dashboard]",
