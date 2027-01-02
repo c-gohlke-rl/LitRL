@@ -13,8 +13,8 @@ from dash import Dash, Input, Output, dcc, html
 from dash.exceptions import PreventUpdate
 
 from litrl.env.typing import GymId
-from litrl.env.unit_commitment import COST_COLORS, DEMAND_COLOR, GENERATOR_COLORS
-from scripts.unit_commitment.run import DAY_ARTIFACT
+from litrl.env.unit_commitment import COST_COLORS, DEMAND_COLOR, GENERATOR_COLORS, HORIZON
+from scripts.unit_commitment.run import DAY_ARTIFACT, NETWORK_ARTIFACT
 
 Day = dict[str, Any]
 
@@ -44,6 +44,12 @@ def run_options() -> list[dict[str, str]]:
 def load_day(run_id: str) -> Day:
     day: Day = mlflow.artifacts.load_dict(f"runs:/{run_id}/{DAY_ARTIFACT}")
     return day
+
+
+def load_network_figure(run_id: str, hour: int) -> go.Figure:
+    """Read the network in one hour of the day's plan."""
+    network = mlflow.artifacts.load_dict(f"runs:/{run_id}/{NETWORK_ARTIFACT}")
+    return go.Figure(network["hours"][hour])
 
 
 def dispatch_figure(day: Day) -> go.Figure:
@@ -120,6 +126,10 @@ def layout() -> html.Div:
             html.Div(id="totals", style={"display": "flex", "gap": "12px", "flexWrap": "wrap", "margin": "16px 0"}),
             dcc.Graph(id="dispatch"),
             dcc.Graph(id="cost"),
+            html.H2("Network in one hour of the MILP's plan for the day"),
+            html.Label("Hour", htmlFor="hour"),
+            dcc.Slider(id="hour", min=0, max=HORIZON - 1, step=1, value=0, marks={h: str(h) for h in range(HORIZON)}),
+            dcc.Graph(id="network"),
         ],
     )
 
@@ -152,6 +162,12 @@ def make_app(save_dir: Path) -> Dash:
             for name, value in totals(day).items()
         ]
         return tiles, dispatch_figure(day), cost_figure(day)
+
+    @app.callback(Output("network", "figure"), Input("run", "value"), Input("hour", "value"))
+    def show_network(run_id: str | None, hour: int) -> go.Figure:
+        if run_id is None:
+            raise PreventUpdate
+        return load_network_figure(run_id, hour)
 
     return app
 
