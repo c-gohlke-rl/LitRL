@@ -122,7 +122,7 @@ def plan_by_merit_order(
     number of runs that had to be changed to respect the minimum up and down times.
     """
     sizes = block_sizes(unit_commitment_input, n_blocks=score.shape[2] - 1)
-    load = unit_commitment_input.demand.reshape(unit_commitment_input.horizon, -1).sum(axis=1) * (1 + margin)
+    load = unit_commitment_input.demand.sum(axis=1) * (1 + margin)
     first = stack_blocks(score, load, sizes, committed=None)
     commitment, n_changed = repair_minimum_times(
         first > 0,

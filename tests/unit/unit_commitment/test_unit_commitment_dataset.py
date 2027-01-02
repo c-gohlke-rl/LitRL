@@ -13,7 +13,6 @@ def test_random_day_has_a_connected_grid_and_demand_within_its_capacity() -> Non
     unit_commitment_input = random_day(np.random.default_rng(0), n_buses=N_BUSES)
 
     assert unit_commitment_input.demand.shape == (HORIZON, N_BUSES)
-    assert unit_commitment_input.network is not None
     capacity = unit_commitment_input.network.capacity
     assert (capacity == capacity.T).all()
     # The ring gives every bus a line to the next one.
