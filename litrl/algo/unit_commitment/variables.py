@@ -20,7 +20,7 @@ class Variables:
     shutdown: cp.Variable | cp.Constant  # whether the generator switches off at the start of the hour
     output: cp.Variable  # MW
     lost_load: cp.Variable  # MW, per bus with a network
-    line_flow: cp.Variable | None  # MW the row bus sends to the column bus; None without a network
+    line_flow: cp.Variable | None  # (hours, lines), MW on each line of the network; None without a network
 
     @classmethod
     def from_unit_commitment_input(cls: type[Self], unit_commitment_input: UnitCommitmentInput) -> Self:
@@ -37,9 +37,7 @@ class Variables:
                 name="lost_load",
             ),
             line_flow=(
-                None
-                if network is None
-                else cp.Variable((horizon, network.n_buses, network.n_buses), nonneg=True, name="line_flow")
+                None if network is None else cp.Variable((horizon, network.n_lines), nonneg=True, name="line_flow")
             ),
         )
 
