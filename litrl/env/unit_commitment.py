@@ -61,6 +61,10 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         self.senders = np.array([line.sender for line in lines], dtype=np.intp)
         self.receivers = np.array([line.receiver for line in lines], dtype=np.intp)
         self.line_capacity = np.array([line.capacity for line in lines])  # MW, one entry per line
+        # One row per line: +1 at the bus a positive flow leaves, -1 at the bus it reaches.
+        self.incidence = np.zeros((len(lines), N_GENERATORS))
+        self.incidence[np.arange(len(lines)), self.senders] = 1
+        self.incidence[np.arange(len(lines)), self.receivers] = -1
         self.action_space = Box(
             low=np.concatenate([np.zeros(N_GENERATORS), -self.line_capacity]).astype(np.float32),
             high=np.concatenate([MAX_OUTPUT, self.line_capacity]).astype(np.float32),
@@ -108,9 +112,7 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
             msg = f"Flows {flow} exceed the capacity of a line"
             raise ValueError(msg)
         # MW each bus has for its demand: what it produces and what the lines bring, less what they take away.
-        available = output.copy()
-        np.subtract.at(available, self.senders, flow)
-        np.add.at(available, self.receivers, flow)
+        available = output - flow @ self.incidence
         if (available < -FLOW_TOLERANCE).any():
             msg = f"Flows {flow} take more from a bus than it produces and receives"
             raise ValueError(msg)
