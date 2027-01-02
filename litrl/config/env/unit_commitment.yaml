@@ -1,0 +1,10 @@
+# The unit commitment env, as `litrl.env.make` builds it.
+
+id: UnitCommitment-v0
+# Bus i holds generator i: 0 baseload, 1 mid-merit, 2 peaker. A line carries up to `capacity` MW in either direction
+# between its two buses.
+lines:
+  - buses: [0, 1]
+    capacity: 150.0
+  - buses: [1, 2]
+    capacity: 50.0

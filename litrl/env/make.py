@@ -12,6 +12,7 @@ from litrl.algo.mcts.mcts_config import MCTSConfig
 from litrl.algo.mcts.rollout import VanillaRollout
 from litrl.algo.mcts.selection import UcbSelection
 from litrl.common.agent import Agent, RandomMultiAgent
+from litrl.common.config import get_unit_commitment_config
 from litrl.env.connect_four import ConnectFour
 from litrl.env.env import Env, GymEnv
 from litrl.env.static_opponent import StaticOpponentEnv
@@ -220,7 +221,7 @@ def make(
             env = FrameStackObservation(env, stack_size=4)
             env.metadata = {**env.metadata, "render_fps": ATARI_CONSOLE_FPS // ATARI_FRAME_SKIP}
         case GymId.UNIT_COMMITMENT:
-            env = UnitCommitment(render_mode=render_mode)
+            env = UnitCommitment(get_unit_commitment_config().lines, render_mode=render_mode)
     return GymEnv(env)
 
 

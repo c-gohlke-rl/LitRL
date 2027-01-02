@@ -14,6 +14,7 @@ from litrl.algo.unit_commitment.agent import MILPAgent
 from litrl.algo.unit_commitment.figure import network_figure
 from litrl.algo.unit_commitment.interface import UnitCommitmentInput
 from litrl.algo.unit_commitment.unit_commitment import UnitCommitmentMILP
+from litrl.common.config import get_unit_commitment_config
 from litrl.env.typing import GymId
 from litrl.env.unit_commitment import COST_COMPONENTS, GENERATORS, UnitCommitment
 
@@ -26,7 +27,7 @@ NETWORK_ARTIFACT = "unit_commitment/network.json"
 
 def play_day(seed: int) -> tuple[UnitCommitment, list[go.Figure]]:
     """Play the day, and draw the network in each hour of the plan the MILP makes for it before the first hour."""
-    env = UnitCommitment()
+    env = UnitCommitment(get_unit_commitment_config().lines)
     env.reset(seed=seed)
     unit_commitment_input = UnitCommitmentInput.from_env(env)
     plan = UnitCommitmentMILP.optimize(unit_commitment_input)

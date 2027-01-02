@@ -9,6 +9,7 @@ import pytest
 from litrl.env.make import make
 from litrl.env.typing import GymId
 from litrl.env.unit_commitment import HORIZON, MAX_OUTPUT, REWARD_SCALE, UnitCommitment
+from litrl.schema.unit_commitment import LineSchema
 
 
 def outputs(baseload: float, mid_merit: float, peaker: float) -> npt.NDArray[np.float32]:
@@ -16,11 +17,13 @@ def outputs(baseload: float, mid_merit: float, peaker: float) -> npt.NDArray[np.
 
 
 ALL_ON = MAX_OUTPUT.astype(np.float32)
+# From the baseload bus to the mid-merit bus, and from there to the peaker bus.
+LINES = [LineSchema(buses=(0, 1), capacity=150), LineSchema(buses=(1, 2), capacity=50)]
 
 
 @pytest.fixture()
 def env() -> UnitCommitment:
-    env = UnitCommitment()
+    env = UnitCommitment(LINES)
     env.reset(seed=123)
     return env
 
@@ -112,7 +115,7 @@ def test_close_without_a_render_does_not_import_kaleido() -> None:
     """Importing kaleido reads the command line of the running program."""
     code = (
         "import sys; from litrl.env.unit_commitment import UnitCommitment; "
-        "env = UnitCommitment(); env.reset(seed=0); env.close(); print('kaleido' in sys.modules)"
+        "env = UnitCommitment(lines=[]); env.reset(seed=0); env.close(); print('kaleido' in sys.modules)"
     )
     result = subprocess.run(  # nosec B603  # fixed command, no outside input
         [sys.executable, "-c", code], capture_output=True, text=True, check=True

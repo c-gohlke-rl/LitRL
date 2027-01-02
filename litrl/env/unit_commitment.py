@@ -13,7 +13,11 @@ from plotly.subplots import make_subplots
 from scipy.optimize import linprog
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     import plotly.graph_objects as go
+
+    from litrl.schema.unit_commitment import LineSchema
 
 # One entry per generator: baseload, mid-merit, peaker.
 MIN_OUTPUT = np.array([150.0, 80.0, 20.0])  # MW, the least a running generator produces
@@ -24,9 +28,6 @@ STARTUP_COST = np.array([5000.0, 1500.0, 200.0])  # $
 MIN_UP = np.array([6, 3, 1])  # hours a generator stays on once started
 MIN_DOWN = np.array([4, 2, 1])  # hours a generator stays off once stopped
 N_GENERATORS = len(MIN_OUTPUT)
-# (buses, buses), MW the row bus can send to the column bus. Each generator sits at its own bus; one line joins the
-# baseload bus and the mid-merit bus, another the mid-merit bus and the peaker bus.
-LINE_CAPACITY = np.array([[0.0, 150.0, 0.0], [150.0, 0.0, 50.0], [0.0, 50.0, 0.0]])
 
 HORIZON = 24  # hours
 LOST_LOAD_COST = 1000.0  # $/MWh of demand that is not served
@@ -52,8 +53,12 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
 
     metadata = {"render_modes": ["rgb_array"], "render_fps": 2}  # noqa: RUF012
 
-    def __init__(self, render_mode: str | None = None) -> None:
+    def __init__(self, lines: Sequence[LineSchema], render_mode: str | None = None) -> None:
         self.render_mode = render_mode
+        # (buses, buses), MW the row bus can send to the column bus.
+        self.line_capacity = np.zeros((N_GENERATORS, N_GENERATORS))
+        for line in lines:
+            self.line_capacity[line.buses, line.buses[::-1]] = line.capacity
         self.action_space = Box(low=0, high=MAX_OUTPUT.astype(np.float32), dtype=np.float32)
         self.observation_space = Box(low=-1, high=1, shape=(N_GENERATORS + 2,), dtype=np.float32)
 
@@ -109,7 +114,7 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
     def _lost_load(self, output: npt.NDArray[np.float64]) -> float:
         """Give the MW of the hour's demand that stay unserved when the lines carry what serves the most of it."""
         demand = self.demand[self.hour]
-        senders, receivers = np.nonzero(LINE_CAPACITY)
+        senders, receivers = np.nonzero(self.line_capacity)
         lines = np.arange(len(senders))
         # One row per bus and one column per line: +1 where the line leaves the bus, -1 where it reaches it.
         leaving = np.zeros((len(demand), len(lines)))
@@ -117,11 +122,12 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         leaving[receivers, lines] = -1
         # The variables are the flow of each line, then the lost load of each bus. A bus loses at least what it
         # demands beyond what it produces and what the lines bring.
+        upper_bounds = np.concatenate([self.line_capacity[senders, receivers], demand])
         result = linprog(
             c=np.concatenate([np.zeros(len(lines)), np.ones(len(demand))]),
             A_ub=np.hstack([leaving, -np.eye(len(demand))]),
             b_ub=output - demand,
-            bounds=[(0, capacity) for capacity in LINE_CAPACITY[senders, receivers]] + [(0, load) for load in demand],
+            bounds=[(0, upper_bound) for upper_bound in upper_bounds],
         )
         return float(result.fun)
 

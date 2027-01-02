@@ -36,6 +36,7 @@ demo.
 ```text
 litrl/           the library
 litrl/config/    one complete YAML config per run (<model>_<env>.yaml), shipped in the wheel
+litrl/config/env/  the settings of an env that no run config trains on (unit_commitment.yaml)
 litrl/schema/    pydantic schemas of the configs; unknown keys are rejected
 demo/backend/    FastAPI service; imports its own modules as `src.*`
 demo/frontend/   Ionic/React app

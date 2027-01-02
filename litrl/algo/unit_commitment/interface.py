@@ -10,7 +10,6 @@ from pydantic.dataclasses import dataclass as pydantic_dataclass
 
 from litrl.env.unit_commitment import (
     HORIZON,
-    LINE_CAPACITY,
     LOST_LOAD_COST,
     MARGINAL_COST,
     MAX_OUTPUT,
@@ -111,7 +110,7 @@ class UnitCommitmentInput:
             min_up=MIN_UP,
             min_down=MIN_DOWN,
             lost_load_cost=LOST_LOAD_COST,
-            network=Network(capacity=LINE_CAPACITY),
+            network=Network(capacity=env.line_capacity),
         )
 
 
