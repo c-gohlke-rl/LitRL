@@ -65,7 +65,9 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         # One more hour than the horizon: the last observation shows the demand after the day.
         hours = np.arange(HORIZON + 1)
         daily_shape = 350 - 130 * np.cos(2 * np.pi * (hours - 4) / 24)
-        self.demand = daily_shape * self.np_random.uniform(0.9, 1.15)
+        total_demand = daily_shape * self.np_random.uniform(0.9, 1.15)
+        # (hours, buses), MW. Each generator sits at its own bus, which demands no more than the generator can produce.
+        self.demand = total_demand[:, np.newaxis] * MAX_OUTPUT / MAX_OUTPUT.sum()
         self.outputs = np.zeros((HORIZON, N_GENERATORS))
         self.costs = np.zeros((HORIZON, len(COST_COMPONENTS)))
         return self._observation(), {}
@@ -84,10 +86,12 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         if ((commitment != running) & ~may_switch).any():
             msg = f"Outputs {output} break a minimum up or down time"
             raise ValueError(msg)
+        # MW per bus: a bus is served by its own generator only.
+        lost_load = np.maximum(self.demand[self.hour] - output, 0.0)
         self.costs[self.hour] = (
             (commitment * (NO_LOAD_COST + MARGINAL_COST * output)).sum(),
             STARTUP_COST[commitment & ~running].sum(),
-            LOST_LOAD_COST * max(self.demand[self.hour] - output.sum(), 0.0),
+            LOST_LOAD_COST * lost_load.sum(),
         )
         cost = self.costs[self.hour].sum()
         self.hours_since_switch = np.where(
@@ -100,10 +104,14 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         return self._observation(), -float(cost) / REWARD_SCALE, self.hour == HORIZON, False, {"cost": float(cost)}
 
     def _observation(self) -> npt.NDArray[np.float32]:
-        """Per generator, how far it is into its minimum up (positive) or down (negative) time, then demand and hour."""
+        """Describe the generators, the demand and the hour.
+
+        Per generator, how far it is into its minimum up (positive) or down (negative) time, then the demand of all
+        buses together and the hour.
+        """
         minimum_hours = np.where(self.hours_since_switch > 0, MIN_UP, MIN_DOWN)
         state = np.clip(self.hours_since_switch / minimum_hours, -1, 1)
-        demand = self.demand[self.hour] / MAX_OUTPUT.sum()
+        demand = self.demand[self.hour].sum() / MAX_OUTPUT.sum()
         return np.array([*state, demand, self.hour / HORIZON], dtype=np.float32)
 
     def figure(self) -> go.Figure:
@@ -124,7 +132,7 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
             )
         figure.add_scatter(
             x=hours,
-            y=self.demand[:HORIZON],
+            y=self.demand[:HORIZON].sum(axis=1),
             name="Demand",
             mode="lines",
             line={"color": DEMAND_COLOR, "width": 2, "shape": "hvh"},

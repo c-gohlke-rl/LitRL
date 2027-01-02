@@ -67,7 +67,7 @@ class Network:
 class UnitCommitmentInput:
     """The hours to plan and the generators to plan them with. Per-generator arrays have one entry per generator."""
 
-    demand: npt.NDArray[np.float64]  # MW, one entry per hour, or (hours, buses) with a network
+    demand: npt.NDArray[np.float64]  # (hours, buses), MW
     hours_since_switch: npt.NDArray[np.int64]  # before the first hour: positive while on, negative while off
     min_output: npt.NDArray[np.float64]  # MW
     max_output: npt.NDArray[np.float64]  # MW, nan where there is no generator: it stays off
@@ -77,7 +77,7 @@ class UnitCommitmentInput:
     min_up: npt.NDArray[np.int64]  # hours
     min_down: npt.NDArray[np.int64]  # hours
     lost_load_cost: float  # $/MWh
-    network: Network | None = None  # without one, every generator serves the demand directly
+    network: Network
 
     @property
     def horizon(self) -> int:
@@ -98,7 +98,8 @@ class UnitCommitmentInput:
 
     @classmethod
     def from_env(cls: type[Self], env: UnitCommitment) -> Self:
-        """Read the hours of the day that are left to play."""
+        """Read the hours of the day that are left to play. The env has no lines between its buses."""
+        n_buses = len(MAX_OUTPUT)
         return cls(
             demand=env.demand[env.hour : HORIZON],
             hours_since_switch=env.hours_since_switch,
@@ -110,6 +111,7 @@ class UnitCommitmentInput:
             min_up=MIN_UP,
             min_down=MIN_DOWN,
             lost_load_cost=LOST_LOAD_COST,
+            network=Network(capacity=np.zeros((n_buses, n_buses))),
         )
 
 
@@ -117,11 +119,10 @@ class UnitCommitmentInput:
 class Results:
     commitment: npt.NDArray[np.bool_]  # (hours, generators), whether the generator is on
     output: npt.NDArray[np.float64]  # (hours, generators), MW
-    lost_load: npt.NDArray[np.float64]  # MW: (hours,), or (hours, buses) with a network
-    # (hours, buses, buses), MW the row bus sends to the column bus, net of what comes back; None without a network
-    line_flow: npt.NDArray[np.float64] | None
-    # $/MWh, what one more MW demanded costs while the generators stay on or off as planned: (hours,), or
-    # (hours, buses) with a network
+    lost_load: npt.NDArray[np.float64]  # (hours, buses), MW
+    # (hours, buses, buses), MW the row bus sends to the column bus, net of what comes back
+    line_flow: npt.NDArray[np.float64]
+    # (hours, buses), $/MWh, what one more MW demanded costs while the generators stay on or off as planned
     marginal_cost: npt.NDArray[np.float64]
     costs: Costs
     objective_value: float  # $
