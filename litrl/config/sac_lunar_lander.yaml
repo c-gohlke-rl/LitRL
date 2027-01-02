@@ -7,6 +7,7 @@ env:
   id: LunarLander-v3
   opponent: null
   val_opponent: null
+  life_loss_reward: null
 
 model:
   id: sac
