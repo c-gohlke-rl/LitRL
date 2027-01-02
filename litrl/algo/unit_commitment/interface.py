@@ -10,7 +10,7 @@ from pydantic.dataclasses import dataclass as pydantic_dataclass
 
 from litrl.env.unit_commitment import (
     HORIZON,
-    LOST_LOAD_COST,
+    IMBALANCE_COST,
     MARGINAL_COST,
     MAX_OUTPUT,
     MIN_DOWN,
@@ -76,7 +76,7 @@ class UnitCommitmentInput:
     startup_cost: npt.NDArray[np.float64]  # $
     min_up: npt.NDArray[np.int64]  # hours
     min_down: npt.NDArray[np.int64]  # hours
-    lost_load_cost: float  # $/MWh
+    imbalance_cost: float  # $/MWh that a bus has above or below its demand
     network: Network
 
     @property
@@ -98,8 +98,11 @@ class UnitCommitmentInput:
 
     @classmethod
     def from_env(cls: type[Self], env: UnitCommitment) -> Self:
-        """Read the hours of the day that are left to play. The env has no lines between its buses."""
+        """Read the hours of the day that are left to play."""
         n_buses = len(MAX_OUTPUT)
+        capacity = np.zeros((n_buses, n_buses))
+        for sender, receiver, line_capacity in zip(env.senders, env.receivers, env.line_capacity, strict=True):
+            capacity[sender, receiver] = capacity[receiver, sender] = line_capacity
         return cls(
             demand=env.demand[env.hour : HORIZON],
             hours_since_switch=env.hours_since_switch,
@@ -110,8 +113,8 @@ class UnitCommitmentInput:
             startup_cost=STARTUP_COST,
             min_up=MIN_UP,
             min_down=MIN_DOWN,
-            lost_load_cost=LOST_LOAD_COST,
-            network=Network(capacity=np.zeros((n_buses, n_buses))),
+            imbalance_cost=IMBALANCE_COST,
+            network=Network(capacity=capacity),
         )
 
 
@@ -119,7 +122,7 @@ class UnitCommitmentInput:
 class Results:
     commitment: npt.NDArray[np.bool_]  # (hours, generators), whether the generator is on
     output: npt.NDArray[np.float64]  # (hours, generators), MW
-    lost_load: npt.NDArray[np.float64]  # (hours, buses), MW
+    imbalance: npt.NDArray[np.float64]  # (hours, buses), MW a bus has above (positive) or below its demand
     # (hours, buses, buses), MW the row bus sends to the column bus, net of what comes back
     line_flow: npt.NDArray[np.float64]
     # (hours, buses), $/MWh, what one more MW demanded costs while the generators stay on or off as planned

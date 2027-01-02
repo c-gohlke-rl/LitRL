@@ -12,7 +12,11 @@ from PIL import Image
 from plotly.subplots import make_subplots
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     import plotly.graph_objects as go
+
+    from litrl.schema.unit_commitment import LineSchema
 
 # One entry per generator: baseload, mid-merit, peaker.
 MIN_OUTPUT = np.array([150.0, 80.0, 20.0])  # MW, the least a running generator produces
@@ -25,11 +29,12 @@ MIN_DOWN = np.array([4, 2, 1])  # hours a generator stays off once stopped
 N_GENERATORS = len(MIN_OUTPUT)
 
 HORIZON = 24  # hours
-LOST_LOAD_COST = 1000.0  # $/MWh of demand that is not served
+IMBALANCE_COST = 1000.0  # $/MWh that a bus has above or below its demand
 REWARD_SCALE = 10_000.0  # $ per unit of reward
+FLOW_TOLERANCE = 1e-3  # MW a bus may send beyond what it has: an action holds 32-bit numbers
 
 GENERATORS = ("Baseload", "Mid-merit", "Peaker")
-COST_COMPONENTS = ("Fuel", "Start-up", "Lost load")
+COST_COMPONENTS = ("Fuel", "Start-up", "Imbalance")
 GENERATOR_COLORS = ("#257de0", "#f47230", "#00b894")
 COST_COLORS = ("#f2a600", "#ee7fac", "#008a17")
 DEMAND_COLOR = "#191919"
@@ -40,16 +45,31 @@ FRAME_HEIGHT = 600
 class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
     """Decide each hour of a day how much each of three generators produces, to serve the demand at the lowest cost.
 
-    The action is the output of each generator in MW: zero stops the generator, an output within its range runs it.
-    A generator switches on or off only after its minimum up or down time. The reward is minus the hour's cost:
-    fuel, start-ups and lost load.
+    The action is the output of each generator in MW, then the flow of each line in MW. An output of zero stops the
+    generator, an output within its range runs it, and a generator switches on or off only after its minimum up or
+    down time. Each generator sits at its own bus. A flow is positive from the sender of its line to the receiver
+    and negative the other way; it stays within the capacity of the line, and a bus sends no more than it produces
+    and receives. The reward is minus the hour's cost: fuel, start-ups and the imbalance
+    of each bus, which is what the bus has above or below its demand.
     """
 
     metadata = {"render_modes": ["rgb_array"], "render_fps": 2}  # noqa: RUF012
 
-    def __init__(self, render_mode: str | None = None) -> None:
+    def __init__(self, lines: Sequence[LineSchema], render_mode: str | None = None) -> None:
         self.render_mode = render_mode
-        self.action_space = Box(low=0, high=MAX_OUTPUT.astype(np.float32), dtype=np.float32)
+        # One entry per line: the bus a positive flow leaves and the bus it reaches.
+        self.senders = np.array([line.sender for line in lines], dtype=np.intp)
+        self.receivers = np.array([line.receiver for line in lines], dtype=np.intp)
+        self.line_capacity = np.array([line.capacity for line in lines])  # MW, one entry per line
+        # One row per line: +1 at the bus a positive flow leaves, -1 at the bus it reaches.
+        self.incidence = np.zeros((len(lines), N_GENERATORS))
+        self.incidence[np.arange(len(lines)), self.senders] = 1
+        self.incidence[np.arange(len(lines)), self.receivers] = -1
+        self.action_space = Box(
+            low=np.concatenate([np.zeros(N_GENERATORS), -self.line_capacity]).astype(np.float32),
+            high=np.concatenate([MAX_OUTPUT, self.line_capacity]).astype(np.float32),
+            dtype=np.float32,
+        )
         self.observation_space = Box(low=-1, high=1, shape=(N_GENERATORS + 2,), dtype=np.float32)
 
     def reset(
@@ -76,7 +96,8 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         self,
         action: npt.NDArray[np.float32],
     ) -> tuple[npt.NDArray[np.float32], float, bool, bool, dict[str, Any]]:
-        output = action.astype(np.float64)
+        output = action[:N_GENERATORS].astype(np.float64)
+        flow = action[N_GENERATORS:].astype(np.float64)
         commitment = output > 0
         if ((output != 0) & ((output < MIN_OUTPUT) | (output > MAX_OUTPUT))).any():
             msg = f"Outputs {output} leave the output range of a running generator"
@@ -86,12 +107,20 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         if ((commitment != running) & ~may_switch).any():
             msg = f"Outputs {output} break a minimum up or down time"
             raise ValueError(msg)
-        # MW per bus: a bus is served by its own generator only.
-        lost_load = np.maximum(self.demand[self.hour] - output, 0.0)
+        # Compared as 32-bit numbers, as the action holds them: a capacity may have no exact 32-bit value.
+        if (np.abs(action[N_GENERATORS:]) > self.line_capacity.astype(np.float32)).any():
+            msg = f"Flows {flow} exceed the capacity of a line"
+            raise ValueError(msg)
+        # MW each bus has for its demand: what it produces and what the lines bring, less what they take away.
+        available = output - flow @ self.incidence
+        if (available < -FLOW_TOLERANCE).any():
+            msg = f"Flows {flow} take more from a bus than it produces and receives"
+            raise ValueError(msg)
+        imbalance = available - self.demand[self.hour]
         self.costs[self.hour] = (
             (commitment * (NO_LOAD_COST + MARGINAL_COST * output)).sum(),
             STARTUP_COST[commitment & ~running].sum(),
-            LOST_LOAD_COST * lost_load.sum(),
+            IMBALANCE_COST * np.abs(imbalance).sum(),
         )
         cost = self.costs[self.hour].sum()
         self.hours_since_switch = np.where(

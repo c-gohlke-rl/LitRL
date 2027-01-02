@@ -9,18 +9,28 @@ import pytest
 from litrl.env.make import make
 from litrl.env.typing import GymId
 from litrl.env.unit_commitment import HORIZON, MAX_OUTPUT, REWARD_SCALE, UnitCommitment
+from litrl.schema.unit_commitment import LineSchema
 
 
-def outputs(baseload: float, mid_merit: float, peaker: float) -> npt.NDArray[np.float32]:
-    return np.array([baseload, mid_merit, peaker], dtype=np.float32)
+def outputs(
+    baseload: float,
+    mid_merit: float,
+    peaker: float,
+    to_mid_merit: float = 0,
+    to_peaker: float = 0,
+) -> npt.NDArray[np.float32]:
+    """Build an action: the output of each generator, then the flow of each of `LINES`."""
+    return np.array([baseload, mid_merit, peaker, to_mid_merit, to_peaker], dtype=np.float32)
 
 
-ALL_ON = MAX_OUTPUT.astype(np.float32)
+ALL_ON = outputs(*MAX_OUTPUT)
+# From the baseload bus to the mid-merit bus, and from there to the peaker bus.
+LINES = [LineSchema(sender=0, receiver=1, capacity=150), LineSchema(sender=1, receiver=2, capacity=50)]
 
 
 @pytest.fixture()
 def env() -> UnitCommitment:
-    env = UnitCommitment()
+    env = UnitCommitment(LINES)
     env.reset(seed=123)
     return env
 
@@ -33,11 +43,42 @@ def test_reward_is_minus_the_cost_of_the_hour(env: UnitCommitment) -> None:
     assert reward == -info["cost"] / REWARD_SCALE
 
 
-def test_lost_load_is_charged(env: UnitCommitment) -> None:
+def test_demand_that_is_not_served_is_charged_as_imbalance(env: UnitCommitment) -> None:
     env.demand[0] = [350, 0, 0]
     _, _, _, _, info = env.step(outputs(300, 0, 0))
     assert info["cost"] == 500 + 20 * 300 + 5000 + 1000 * 50
-    assert env.costs[0].tolist() == [500 + 20 * 300, 5000, 1000 * 50]  # fuel, start-up, lost load
+    assert env.costs[0].tolist() == [500 + 20 * 300, 5000, 1000 * 50]  # fuel, start-up, imbalance
+
+
+def test_output_above_the_demand_is_charged_as_imbalance(env: UnitCommitment) -> None:
+    env.demand[0] = [250, 0, 0]
+    env.step(outputs(300, 0, 0))
+    assert env.costs[0].tolist() == [500 + 20 * 300, 5000, 1000 * 50]
+
+
+def test_lines_carry_what_a_bus_produces_beyond_its_demand(env: UnitCommitment) -> None:
+    env.demand[0] = [150, 100, 50]
+    _, _, _, _, info = env.step(outputs(300, 0, 0, to_mid_merit=150, to_peaker=50))
+    assert info["cost"] == 500 + 20 * 300 + 5000  # every bus has what it demands
+
+
+def test_imbalance_is_counted_at_each_bus(env: UnitCommitment) -> None:
+    env.demand[0] = [150, 100, 50]
+    env.step(outputs(300, 0, 0, to_mid_merit=100))
+    # The baseload bus keeps 50 MW too many and the peaker bus receives none of its 50 MW.
+    assert env.costs[0].tolist() == [500 + 20 * 300, 5000, 1000 * (50 + 50)]
+
+
+def test_flow_stays_within_the_capacity_of_its_line(env: UnitCommitment) -> None:
+    with pytest.raises(ValueError, match="capacity of a line"):
+        env.step(outputs(300, 0, 0, to_mid_merit=151))
+    with pytest.raises(ValueError, match="capacity of a line"):
+        env.step(outputs(0, 200, 0, to_mid_merit=-151))  # towards the baseload bus
+
+
+def test_bus_sends_no_more_than_it_produces_and_receives(env: UnitCommitment) -> None:
+    with pytest.raises(ValueError, match="more from a bus"):
+        env.step(outputs(300, 0, 0, to_mid_merit=20, to_peaker=30))  # the mid-merit bus receives 20 MW
 
 
 def test_running_generator_stays_within_its_output_range(env: UnitCommitment) -> None:
@@ -56,7 +97,9 @@ def test_minimum_up_and_down_times_are_enforced(env: UnitCommitment) -> None:
     with pytest.raises(ValueError, match="minimum up or down time"):
         env.step(outputs(0, 100, 0))  # stopped an hour ago, the mid-merit generator stays off
     _, _, _, _, info = env.step(outputs(0, 0, 50))  # the peaker may start again
-    assert info["cost"] == 100 + 80 * 50 + 200 + 1000 * env.demand[4, :2].sum()  # the peaker serves its own bus
+    # The other two buses receive nothing, and the peaker produces more than its own bus demands.
+    imbalance = env.demand[4, :2].sum() + (50 - env.demand[4, 2])
+    assert info["cost"] == pytest.approx(100 + 80 * 50 + 200 + 1000 * imbalance)
 
 
 def test_episode_lasts_a_day_and_is_reproducible() -> None:
@@ -98,7 +141,7 @@ def test_close_without_a_render_does_not_import_kaleido() -> None:
     """Importing kaleido reads the command line of the running program."""
     code = (
         "import sys; from litrl.env.unit_commitment import UnitCommitment; "
-        "env = UnitCommitment(); env.reset(seed=0); env.close(); print('kaleido' in sys.modules)"
+        "env = UnitCommitment(lines=[]); env.reset(seed=0); env.close(); print('kaleido' in sys.modules)"
     )
     result = subprocess.run(  # nosec B603  # fixed command, no outside input
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
@@ -113,5 +156,5 @@ def test_figure_plots_the_played_hours(env: UnitCommitment) -> None:
     assert [traces[generator] for generator in ("Baseload", "Mid-merit", "Peaker")] == [[300], [200], [100]]
     assert traces["Fuel"] == [(500 + 20 * 300) + (300 + 35 * 200) + (100 + 80 * 100)]
     assert traces["Start-up"] == [5000 + 1500 + 200]
-    assert traces["Lost load"] == [1000 * 100]
+    assert traces["Imbalance"] == [1000 * 100]
     assert len(traces["Demand"]) == HORIZON
