@@ -51,6 +51,6 @@ def test_uploaded_run_only_leaves_files_in_the_mlflow_store(
     assert all(committed.values())
     assert {f"{hub_run_dir}/{name}" for name in ("video.mp4", "video.gif", "model.pt")} <= set(committed)
     logged_videos = [artifact.path for artifact in trainer_logger.experiment.list_artifacts(run_id, "videos")]
-    assert logged_videos == ["videos/rl_video-epoch-0000.mp4"]
+    assert logged_videos == ["videos/rl_video-epoch-0000.mp4", "videos/rl_video_game_00-epoch-0000.mp4"]
     assert not video_folder.exists()
     assert list(Path.cwd().iterdir()) == []
