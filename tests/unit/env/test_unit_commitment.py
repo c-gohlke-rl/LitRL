@@ -26,13 +26,25 @@ def outputs(
 ALL_ON = outputs(*MAX_OUTPUT)
 # From the baseload bus to the mid-merit bus, and from there to the peaker bus.
 LINES = [LineSchema(sender=0, receiver=1, capacity=150), LineSchema(sender=1, receiver=2, capacity=50)]
+# Two days, each with the same demand in every hour: (scenarios, hours, buses) in MW.
+SCENARIOS = np.array([[150.0, 100.0, 50.0], [200.0, 150.0, 75.0]])[:, np.newaxis, :].repeat(HORIZON + 1, axis=1)
 
 
 @pytest.fixture()
 def env() -> UnitCommitment:
-    env = UnitCommitment(LINES)
+    env = UnitCommitment(LINES, SCENARIOS)
     env.reset(seed=123)
     return env
+
+
+def test_reset_plays_one_of_the_scenarios() -> None:
+    env = UnitCommitment(LINES, SCENARIOS)
+    played = set()
+    for seed in range(10):
+        env.reset(seed=seed)
+        assert (env.demand == SCENARIOS[0]).all() or (env.demand == SCENARIOS[1]).all()
+        played.add(env.demand[0, 0])
+    assert played == {150.0, 200.0}
 
 
 def test_reward_is_minus_the_cost_of_the_hour(env: UnitCommitment) -> None:
@@ -141,7 +153,7 @@ def test_close_without_a_render_does_not_import_kaleido() -> None:
     """Importing kaleido reads the command line of the running program."""
     code = (
         "import sys; from litrl.env.unit_commitment import UnitCommitment; "
-        "env = UnitCommitment(lines=[]); env.reset(seed=0); env.close(); print('kaleido' in sys.modules)"
+        "env = UnitCommitment.from_config(); env.reset(seed=0); env.close(); print('kaleido' in sys.modules)"
     )
     result = subprocess.run(  # nosec B603  # fixed command, no outside input
         [sys.executable, "-c", code], capture_output=True, text=True, check=True

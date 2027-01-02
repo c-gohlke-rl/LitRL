@@ -19,3 +19,4 @@ class LineSchema:
 class UnitCommitmentEnvSchema:
     id: Literal[GymId.UNIT_COMMITMENT]  # noqa: A003
     lines: list[LineSchema]
+    scenarios: str  # parquet file next to the config with the demand of each day the env plays

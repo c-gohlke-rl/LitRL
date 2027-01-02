@@ -7,14 +7,19 @@ from typing import TYPE_CHECKING, Any
 import gymnasium as gym
 import numpy as np
 import numpy.typing as npt
+import pyarrow.parquet as pq
 from gymnasium.spaces import Box
 from PIL import Image
 from plotly.subplots import make_subplots
 
+from litrl.common.config import CONFIG_DIR, get_unit_commitment_config
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from pathlib import Path
 
     import plotly.graph_objects as go
+    from typing_extensions import Self
 
     from litrl.schema.unit_commitment import LineSchema
 
@@ -42,8 +47,18 @@ FRAME_WIDTH = 800
 FRAME_HEIGHT = 600
 
 
+def read_scenarios(path: Path) -> npt.NDArray[np.float64]:
+    """Read the demand of each scenario in MW, (scenarios, hours, buses), from a parquet file with one row per entry."""
+    table = pq.read_table(path).sort_by([("scenario", "ascending"), ("hour", "ascending"), ("bus", "ascending")])
+    demand: npt.NDArray[np.float64] = table["demand"].to_numpy().reshape(-1, HORIZON + 1, N_GENERATORS)
+    return demand
+
+
 class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
     """Decide each hour of a day how much each of three generators produces, to serve the demand at the lowest cost.
+
+    A day is one of `scenarios`, the demand in MW per scenario, hour and bus. A scenario has one more hour than the
+    horizon: the last observation shows the demand after the day.
 
     The action is the output of each generator in MW, then the flow of each line in MW. An output of zero stops the
     generator, an output within its range runs it, and a generator switches on or off only after its minimum up or
@@ -55,8 +70,14 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
 
     metadata = {"render_modes": ["rgb_array"], "render_fps": 2}  # noqa: RUF012
 
-    def __init__(self, lines: Sequence[LineSchema], render_mode: str | None = None) -> None:
+    def __init__(
+        self,
+        lines: Sequence[LineSchema],
+        scenarios: npt.NDArray[np.float64],
+        render_mode: str | None = None,
+    ) -> None:
         self.render_mode = render_mode
+        self.scenarios = scenarios
         # One entry per line: the bus a positive flow leaves and the bus it reaches.
         self.senders = np.array([line.sender for line in lines], dtype=np.intp)
         self.receivers = np.array([line.receiver for line in lines], dtype=np.intp)
@@ -72,6 +93,12 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         )
         self.observation_space = Box(low=-1, high=1, shape=(N_GENERATORS + 2,), dtype=np.float32)
 
+    @classmethod
+    def from_config(cls: type[Self], render_mode: str | None = None) -> Self:
+        """Build the env of `litrl/config/env/unit_commitment.yaml`."""
+        config = get_unit_commitment_config()
+        return cls(config.lines, read_scenarios(CONFIG_DIR.joinpath("env", config.scenarios)), render_mode)
+
     def reset(
         self,
         *,
@@ -82,12 +109,7 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         self.hour = 0
         # Hours since the generator last switched: positive while on, negative while off.
         self.hours_since_switch = -MIN_DOWN
-        # One more hour than the horizon: the last observation shows the demand after the day.
-        hours = np.arange(HORIZON + 1)
-        daily_shape = 350 - 130 * np.cos(2 * np.pi * (hours - 4) / 24)
-        total_demand = daily_shape * self.np_random.uniform(0.9, 1.15)
-        # (hours, buses), MW. Each generator sits at its own bus, which demands no more than the generator can produce.
-        self.demand = total_demand[:, np.newaxis] * MAX_OUTPUT / MAX_OUTPUT.sum()
+        self.demand = self.scenarios[self.np_random.integers(len(self.scenarios))].copy()  # (hours, buses), MW
         self.outputs = np.zeros((HORIZON, N_GENERATORS))
         self.costs = np.zeros((HORIZON, len(COST_COMPONENTS)))
         return self._observation(), {}

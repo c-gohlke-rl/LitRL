@@ -10,3 +10,6 @@ lines:
   - sender: 1
     receiver: 2
     capacity: 50.0
+# The days the env plays, written by `scripts/unit_commitment/scenarios.py`: each one can be served without imbalance
+# on these lines, so write the file again after a change to them.
+scenarios: unit_commitment_scenarios.parquet
