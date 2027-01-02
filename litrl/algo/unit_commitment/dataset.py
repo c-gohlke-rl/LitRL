@@ -110,13 +110,9 @@ class PlannedDay:
         return cls(unit_commitment_input, results.commitment, results.output, results.objective_value)
 
     def save(self, path: Path) -> None:
-        network = self.unit_commitment_input.network
-        if network is None:
-            msg = "Only a day on a network can be saved"
-            raise ValueError(msg)
         np.savez_compressed(
             path,
-            capacity=network.capacity,
+            capacity=self.unit_commitment_input.network.capacity,
             lost_load_cost=self.unit_commitment_input.lost_load_cost,
             commitment=self.commitment,
             output=self.output,
