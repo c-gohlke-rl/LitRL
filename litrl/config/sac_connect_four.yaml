@@ -11,6 +11,7 @@ env:
     agent: mcts
     simulations: 500
     exploration: 1.0 # weight of the visit counts against the mean outcomes in the search
+  life_loss_reward: null
 
 model:
   id: sac
@@ -28,7 +29,6 @@ model:
     target_entropy_scale: 0.89 # entropy target as a fraction of the maximum, log(n_actions)
     target_entropy_scale_end: 0.89 # same as the scale above: the target stays constant
     target_entropy_anneal_steps: 1 # training steps of the anneal
-    termination_reward: 0 # added to the reward of a training step that terminates its episode
     val_episodes: 10 # episodes per validation
     buffer:
       batch_size: 256

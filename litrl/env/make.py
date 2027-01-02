@@ -56,6 +56,20 @@ class FireOnLifeLossEnv(gym.Wrapper[Any, Any, Any, Any]):
         return step
 
 
+class TerminationRewardEnv(gym.Wrapper[Any, Any, Any, Any]):
+    """Add `termination_reward` to the reward of a step that terminates its episode."""
+
+    def __init__(self, env: gym.Env[Any, Any], termination_reward: float) -> None:
+        super().__init__(env)
+        self.termination_reward = termination_reward
+
+    def step(self, action: Any) -> tuple[Any, SupportsFloat, bool, bool, dict[str, Any]]:
+        obs, reward, terminated, truncated, info = self.env.step(action)
+        if terminated:
+            reward = float(reward) + self.termination_reward
+        return obs, reward, terminated, truncated, info
+
+
 class ResumableEmulator(gym.Wrapper[Any, Any, Any, Any]):
     """Give a pickle or a deep copy of an Atari env the emulator's state and the game's random stream.
 
@@ -148,6 +162,7 @@ def make(
     *,
     val: bool = False,
     opponent: Agent[Any, Any] | None = None,
+    life_loss_reward: float | None = None,
 ) -> Env[Any, Any]:
     logger.debug(f"Creating environment: {env_id.value}")
     render_mode = "rgb_array" if val else None
@@ -175,6 +190,9 @@ def make(
                 env = atari_wrappers.FireResetEnv(env)
             if not val:
                 env = atari_wrappers.ClipRewardEnv(env)
+                if life_loss_reward is not None:
+                    # A training episode is one life, so the step that terminates it is the one that loses the life.
+                    env = TerminationRewardEnv(env, life_loss_reward)
             env = PicklableResizeObservation(env, (84, 84))
             env = PicklableGrayscaleObservation(env)
             env = FrameStackObservation(env, stack_size=4)
@@ -206,5 +224,6 @@ def make_env(cfg: EnvSchema, *, val: bool, opponent_np_random: np.random.Generat
         cfg.id,
         val=val,
         opponent=None if opponent is None else make_opponent(opponent, opponent_np_random),
+        life_loss_reward=cfg.life_loss_reward,
     )
     return cast(SingleAgentEnv[Any, Any], env)
