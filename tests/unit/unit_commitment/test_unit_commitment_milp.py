@@ -149,6 +149,28 @@ def test_load_behind_a_full_line_is_lost() -> None:
     assert results.marginal_cost == pytest.approx(np.array([[10, 1000]]))
 
 
+def test_relax_and_fix_finds_the_plan_of_the_full_solve() -> None:
+    unit_commitment_input = two_generators(
+        demand=[[100, 0], [120, 0], [30, 0]], hours_since_switch=[-2, -1], network=AMPLE_LINE
+    )
+
+    results = UnitCommitmentMILP.optimize_relax_and_fix(unit_commitment_input, tolerance=0.01)
+
+    assert results.commitment.tolist() == [[True, False], [True, True], [True, False]]
+    assert results.objective_value == pytest.approx(4850)
+
+
+def test_relax_and_fix_keeps_a_decision_the_relaxed_solve_gets_wrong() -> None:
+    unit_commitment_input = two_generators(demand=[[1, 0]], hours_since_switch=[-2, -1], network=AMPLE_LINE)
+
+    results = UnitCommitmentMILP.optimize_relax_and_fix(unit_commitment_input, tolerance=0.001)
+
+    # Relaxed, a hundredth of the large generator serves the 1 MW and the small one stays off. Kept off, it leaves
+    # the choice between starting the large generator and losing the load, although starting the small one costs 550.
+    assert not results.commitment.any()
+    assert results.objective_value == pytest.approx(1000)
+
+
 def test_network_figure_labels_the_buses_and_the_line() -> None:
     network = Network(capacity=np.array([[0.0, 60.0], [60.0, 0.0]]))
     unit_commitment_input = two_generators(demand=[[0, 120]], hours_since_switch=[-2, -1], network=network)
