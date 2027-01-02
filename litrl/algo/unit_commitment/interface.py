@@ -100,14 +100,12 @@ class UnitCommitmentInput:
     def from_env(cls: type[Self], env: UnitCommitment) -> Self:
         """Read the hours of the day that are left to play.
 
-        The env has no lines: each generator gets a bus, the demand sits at the first one, and a line between
-        every pair of buses carries whatever the generators can produce.
+        The env moves power between its buses without limit: a line between every pair of buses carries whatever
+        the generators can produce.
         """
         n_buses = len(MAX_OUTPUT)
-        demand = np.zeros((HORIZON - env.hour, n_buses))
-        demand[:, 0] = env.demand[env.hour : HORIZON]
         return cls(
-            demand=demand,
+            demand=env.demand[env.hour : HORIZON],
             hours_since_switch=env.hours_since_switch,
             min_output=MIN_OUTPUT,
             max_output=MAX_OUTPUT,
