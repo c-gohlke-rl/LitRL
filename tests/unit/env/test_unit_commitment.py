@@ -12,11 +12,18 @@ from litrl.env.unit_commitment import HORIZON, MAX_OUTPUT, REWARD_SCALE, UnitCom
 from litrl.schema.unit_commitment import LineSchema
 
 
-def outputs(baseload: float, mid_merit: float, peaker: float) -> npt.NDArray[np.float32]:
-    return np.array([baseload, mid_merit, peaker], dtype=np.float32)
+def outputs(
+    baseload: float,
+    mid_merit: float,
+    peaker: float,
+    to_mid_merit: float = 0,
+    to_peaker: float = 0,
+) -> npt.NDArray[np.float32]:
+    """Build an action: the output of each generator, then the flow of each of `LINES`."""
+    return np.array([baseload, mid_merit, peaker, to_mid_merit, to_peaker], dtype=np.float32)
 
 
-ALL_ON = MAX_OUTPUT.astype(np.float32)
+ALL_ON = outputs(*MAX_OUTPUT)
 # From the baseload bus to the mid-merit bus, and from there to the peaker bus.
 LINES = [LineSchema(buses=(0, 1), capacity=150), LineSchema(buses=(1, 2), capacity=50)]
 
@@ -32,28 +39,39 @@ def test_reward_is_minus_the_cost_of_the_hour(env: UnitCommitment) -> None:
     env.demand[0] = [300, 0, 50]
     _, reward, _, _, info = env.step(outputs(300, 0, 50))
     fuel = (500 + 20 * 300) + (100 + 80 * 50)
-    assert info["cost"] == pytest.approx(fuel + 5000 + 200)  # the baseload generator and the peaker start
+    assert info["cost"] == fuel + 5000 + 200  # the baseload generator and the peaker start
     assert reward == -info["cost"] / REWARD_SCALE
 
 
 def test_lost_load_is_charged(env: UnitCommitment) -> None:
     env.demand[0] = [350, 0, 0]
     _, _, _, _, info = env.step(outputs(300, 0, 0))
-    assert info["cost"] == pytest.approx(500 + 20 * 300 + 5000 + 1000 * 50)
-    assert env.costs[0].tolist() == pytest.approx([500 + 20 * 300, 5000, 1000 * 50])  # fuel, start-up, lost load
+    assert info["cost"] == 500 + 20 * 300 + 5000 + 1000 * 50
+    assert env.costs[0].tolist() == [500 + 20 * 300, 5000, 1000 * 50]  # fuel, start-up, lost load
 
 
 def test_lines_carry_what_a_bus_produces_beyond_its_demand(env: UnitCommitment) -> None:
     env.demand[0] = [150, 100, 50]
-    _, _, _, _, info = env.step(outputs(300, 0, 0))
-    assert info["cost"] == pytest.approx(500 + 20 * 300 + 5000)  # no load is lost
+    _, _, _, _, info = env.step(outputs(300, 0, 0, to_mid_merit=150, to_peaker=50))
+    assert info["cost"] == 500 + 20 * 300 + 5000  # no load is lost
 
 
-def test_load_behind_a_full_line_is_lost(env: UnitCommitment) -> None:
-    env.demand[0] = [0, 0, 100]
-    _, _, _, _, info = env.step(outputs(300, 0, 0))
-    # The line to the peaker bus carries 50 of the 100 MW demanded there.
-    assert env.costs[0].tolist() == pytest.approx([500 + 20 * 300, 5000, 1000 * 50])
+def test_load_that_no_flow_serves_is_lost(env: UnitCommitment) -> None:
+    env.demand[0] = [150, 100, 50]
+    env.step(outputs(300, 0, 0, to_mid_merit=100))
+    assert env.costs[0].tolist() == [500 + 20 * 300, 5000, 1000 * 50]  # the peaker bus receives nothing
+
+
+def test_flow_stays_within_the_capacity_of_its_line(env: UnitCommitment) -> None:
+    with pytest.raises(ValueError, match="capacity of a line"):
+        env.step(outputs(300, 0, 0, to_mid_merit=151))
+    with pytest.raises(ValueError, match="capacity of a line"):
+        env.step(outputs(0, 200, 0, to_mid_merit=-151))  # towards the baseload bus
+
+
+def test_bus_sends_no_more_than_it_produces_and_receives(env: UnitCommitment) -> None:
+    with pytest.raises(ValueError, match="more from a bus"):
+        env.step(outputs(300, 0, 0, to_mid_merit=20, to_peaker=30))  # the mid-merit bus receives 20 MW
 
 
 def test_running_generator_stays_within_its_output_range(env: UnitCommitment) -> None:
@@ -72,8 +90,7 @@ def test_minimum_up_and_down_times_are_enforced(env: UnitCommitment) -> None:
     with pytest.raises(ValueError, match="minimum up or down time"):
         env.step(outputs(0, 100, 0))  # stopped an hour ago, the mid-merit generator stays off
     _, _, _, _, info = env.step(outputs(0, 0, 50))  # the peaker may start again
-    # The lines carry the peaker's 50 MW to wherever they are demanded.
-    assert info["cost"] == pytest.approx(100 + 80 * 50 + 200 + 1000 * (env.demand[4].sum() - 50))
+    assert info["cost"] == 100 + 80 * 50 + 200 + 1000 * env.demand[4, :2].sum()  # the peaker serves its own bus
 
 
 def test_episode_lasts_a_day_and_is_reproducible() -> None:
@@ -130,5 +147,5 @@ def test_figure_plots_the_played_hours(env: UnitCommitment) -> None:
     assert [traces[generator] for generator in ("Baseload", "Mid-merit", "Peaker")] == [[300], [200], [100]]
     assert traces["Fuel"] == [(500 + 20 * 300) + (300 + 35 * 200) + (100 + 80 * 100)]
     assert traces["Start-up"] == [5000 + 1500 + 200]
-    assert traces["Lost load"] == pytest.approx([1000 * 100])
+    assert traces["Lost load"] == [1000 * 100]
     assert len(traces["Demand"]) == HORIZON

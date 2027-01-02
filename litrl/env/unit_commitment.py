@@ -10,7 +10,6 @@ import numpy.typing as npt
 from gymnasium.spaces import Box
 from PIL import Image
 from plotly.subplots import make_subplots
-from scipy.optimize import linprog
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -32,6 +31,7 @@ N_GENERATORS = len(MIN_OUTPUT)
 HORIZON = 24  # hours
 LOST_LOAD_COST = 1000.0  # $/MWh of demand that is not served
 REWARD_SCALE = 10_000.0  # $ per unit of reward
+FLOW_TOLERANCE = 1e-3  # MW a bus may send beyond what it has: an action holds 32-bit numbers
 
 GENERATORS = ("Baseload", "Mid-merit", "Peaker")
 COST_COMPONENTS = ("Fuel", "Start-up", "Lost load")
@@ -45,21 +45,24 @@ FRAME_HEIGHT = 600
 class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
     """Decide each hour of a day how much each of three generators produces, to serve the demand at the lowest cost.
 
-    The action is the output of each generator in MW: zero stops the generator, an output within its range runs it.
-    A generator switches on or off only after its minimum up or down time. Each generator sits at its own bus, and
-    the lines between the buses carry what a bus produces beyond its demand to the others, up to their capacity.
-    The reward is minus the hour's cost: fuel, start-ups and lost load.
+    The action is the output of each generator in MW, then the flow of each line in MW. An output of zero stops the
+    generator, an output within its range runs it, and a generator switches on or off only after its minimum up or
+    down time. Each generator sits at its own bus. A flow is positive from the first bus of its line to the second
+    and negative the other way; it stays within the capacity of the line, and a bus sends no more than it produces
+    and receives. The reward is minus the hour's cost: fuel, start-ups and lost load.
     """
 
     metadata = {"render_modes": ["rgb_array"], "render_fps": 2}  # noqa: RUF012
 
     def __init__(self, lines: Sequence[LineSchema], render_mode: str | None = None) -> None:
         self.render_mode = render_mode
-        # (buses, buses), MW the row bus can send to the column bus.
-        self.line_capacity = np.zeros((N_GENERATORS, N_GENERATORS))
-        for line in lines:
-            self.line_capacity[line.buses, line.buses[::-1]] = line.capacity
-        self.action_space = Box(low=0, high=MAX_OUTPUT.astype(np.float32), dtype=np.float32)
+        self.line_buses = np.array([line.buses for line in lines], dtype=np.intp).reshape(-1, 2)  # (lines, 2)
+        self.line_capacity = np.array([line.capacity for line in lines])  # MW, one entry per line
+        self.action_space = Box(
+            low=np.concatenate([np.zeros(N_GENERATORS), -self.line_capacity]).astype(np.float32),
+            high=np.concatenate([MAX_OUTPUT, self.line_capacity]).astype(np.float32),
+            dtype=np.float32,
+        )
         self.observation_space = Box(low=-1, high=1, shape=(N_GENERATORS + 2,), dtype=np.float32)
 
     def reset(
@@ -86,7 +89,8 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         self,
         action: npt.NDArray[np.float32],
     ) -> tuple[npt.NDArray[np.float32], float, bool, bool, dict[str, Any]]:
-        output = action.astype(np.float64)
+        output = action[:N_GENERATORS].astype(np.float64)
+        flow = action[N_GENERATORS:].astype(np.float64)
         commitment = output > 0
         if ((output != 0) & ((output < MIN_OUTPUT) | (output > MAX_OUTPUT))).any():
             msg = f"Outputs {output} leave the output range of a running generator"
@@ -96,10 +100,22 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         if ((commitment != running) & ~may_switch).any():
             msg = f"Outputs {output} break a minimum up or down time"
             raise ValueError(msg)
+        # Compared as 32-bit numbers, as the action holds them: a capacity may have no exact 32-bit value.
+        if (np.abs(action[N_GENERATORS:]) > self.line_capacity.astype(np.float32)).any():
+            msg = f"Flows {flow} exceed the capacity of a line"
+            raise ValueError(msg)
+        # MW each bus has for its demand: what it produces and what the lines bring, less what they take away.
+        available = output.copy()
+        np.subtract.at(available, self.line_buses[:, 0], flow)
+        np.add.at(available, self.line_buses[:, 1], flow)
+        if (available < -FLOW_TOLERANCE).any():
+            msg = f"Flows {flow} take more from a bus than it produces and receives"
+            raise ValueError(msg)
+        lost_load = np.maximum(self.demand[self.hour] - available, 0.0)
         self.costs[self.hour] = (
             (commitment * (NO_LOAD_COST + MARGINAL_COST * output)).sum(),
             STARTUP_COST[commitment & ~running].sum(),
-            LOST_LOAD_COST * self._lost_load(output),
+            LOST_LOAD_COST * lost_load.sum(),
         )
         cost = self.costs[self.hour].sum()
         self.hours_since_switch = np.where(
@@ -110,26 +126,6 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         self.outputs[self.hour] = output
         self.hour += 1
         return self._observation(), -float(cost) / REWARD_SCALE, self.hour == HORIZON, False, {"cost": float(cost)}
-
-    def _lost_load(self, output: npt.NDArray[np.float64]) -> float:
-        """Give the MW of the hour's demand that stay unserved when the lines carry what serves the most of it."""
-        demand = self.demand[self.hour]
-        senders, receivers = np.nonzero(self.line_capacity)
-        lines = np.arange(len(senders))
-        # One row per bus and one column per line: +1 where the line leaves the bus, -1 where it reaches it.
-        leaving = np.zeros((len(demand), len(lines)))
-        leaving[senders, lines] = 1
-        leaving[receivers, lines] = -1
-        # The variables are the flow of each line, then the lost load of each bus. A bus loses at least what it
-        # demands beyond what it produces and what the lines bring.
-        upper_bounds = np.concatenate([self.line_capacity[senders, receivers], demand])
-        result = linprog(
-            c=np.concatenate([np.zeros(len(lines)), np.ones(len(demand))]),
-            A_ub=np.hstack([leaving, -np.eye(len(demand))]),
-            b_ub=output - demand,
-            bounds=[(0, upper_bound) for upper_bound in upper_bounds],
-        )
-        return float(result.fun)
 
     def _observation(self) -> npt.NDArray[np.float32]:
         """Describe the generators, the demand and the hour.

@@ -99,6 +99,10 @@ class UnitCommitmentInput:
     @classmethod
     def from_env(cls: type[Self], env: UnitCommitment) -> Self:
         """Read the hours of the day that are left to play."""
+        n_buses = len(MAX_OUTPUT)
+        capacity = np.zeros((n_buses, n_buses))
+        for direction in (env.line_buses, env.line_buses[:, ::-1]):
+            capacity[direction[:, 0], direction[:, 1]] = env.line_capacity
         return cls(
             demand=env.demand[env.hour : HORIZON],
             hours_since_switch=env.hours_since_switch,
@@ -110,7 +114,7 @@ class UnitCommitmentInput:
             min_up=MIN_UP,
             min_down=MIN_DOWN,
             lost_load_cost=LOST_LOAD_COST,
-            network=Network(capacity=env.line_capacity),
+            network=Network(capacity=capacity),
         )
 
 
