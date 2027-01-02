@@ -7,6 +7,7 @@ from lightning import Trainer
 from litrl.common.config import ConfigId, get_config
 from litrl.common.logger import LitRLLogger
 from litrl.model.make import make_model
+from litrl.model.phase_timer import SECONDS_PREFIX
 from litrl.model.sac.agents import SacStochasticAgent
 from litrl.model.sac.masac import MaSac
 
@@ -39,7 +40,8 @@ def weights_and_metrics(
     trainer.fit(model)
     if isinstance(model, MaSac) and SELF_PLAY in overrides:
         assert isinstance(model.get_opponent(model.env), SacStochasticAgent)
-    return {**trainer.callback_metrics, **{name: weights.clone() for name, weights in model.state_dict().items()}}
+    metrics = {name: value for name, value in trainer.callback_metrics.items() if not name.startswith(SECONDS_PREFIX)}
+    return {**metrics, **{name: weights.clone() for name, weights in model.state_dict().items()}}
 
 
 @pytest.mark.parametrize(
