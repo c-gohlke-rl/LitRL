@@ -12,16 +12,19 @@ from litrl.env.make import make
 from litrl.env.typing import GymId
 from litrl.env.unit_commitment import HORIZON
 
+# Two buses joined by a line that carries more than both generators produce.
+AMPLE_LINE = Network(capacity=np.array([[0.0, 1000.0], [1000.0, 0.0]]))
+
 
 def two_generators(
-    demand: Sequence[float] | Sequence[Sequence[float]],
+    demand: Sequence[Sequence[float]],
     hours_since_switch: list[int],
-    network: Network | None = None,
+    network: Network,
     buses_without_generator: int = 0,
 ) -> UnitCommitmentInput:
     """Build a cheap generator that is slow to switch and an expensive one that switches every hour.
 
-    Each bus without a generator comes after them.
+    Each has its own bus, and each bus without a generator comes after them. `demand` is per hour and bus.
     """
     return UnitCommitmentInput(
         demand=np.array(demand),
@@ -39,44 +42,54 @@ def two_generators(
 
 
 def test_plan_serves_the_demand_at_the_lowest_cost() -> None:
-    results = UnitCommitmentMILP.optimize(two_generators(demand=[100, 120, 30], hours_since_switch=[-2, -1]))
+    results = UnitCommitmentMILP.optimize(
+        two_generators(demand=[[100, 0], [120, 0], [30, 0]], hours_since_switch=[-2, -1], network=AMPLE_LINE)
+    )
 
     # The cheap generator runs all three hours and produces at least 50 MW; the other one covers the 20 MW above
     # its capacity in the second hour.
     assert results.commitment.tolist() == [[True, False], [True, True], [True, False]]
     assert results.output == pytest.approx(np.array([[100, 0], [100, 20], [50, 0]]))
-    assert results.lost_load == pytest.approx(np.zeros(3))
+    assert results.lost_load == pytest.approx(np.zeros((3, 2)))
     assert results.costs.fuel.value == pytest.approx(np.array([[1100, 0], [1100, 1020], [600, 0]]))
     assert results.costs.startup.value == pytest.approx(np.array([[1000, 0], [0, 30], [0, 0]]))
-    assert results.costs.lost_load.value == pytest.approx(np.zeros(3))
+    assert results.costs.lost_load.value == pytest.approx(np.zeros((3, 2)))
     # In the second hour one more MW comes from the expensive generator; in the third the cheap one already
     # produces more than is demanded.
-    assert results.marginal_cost[1:] == pytest.approx(np.array([50, 0]))
+    assert results.marginal_cost[1:] == pytest.approx(np.array([[50, 50], [0, 0]]))
     assert results.objective_value == pytest.approx(4850)
 
 
 def test_load_is_lost_when_serving_it_costs_more() -> None:
-    results = UnitCommitmentMILP.optimize(two_generators(demand=[1], hours_since_switch=[-2, -1]))
+    results = UnitCommitmentMILP.optimize(
+        two_generators(demand=[[1, 0]], hours_since_switch=[-2, -1], network=AMPLE_LINE)
+    )
 
     # Starting the small generator costs 30 + 20 + 50 * 10, losing 1 MW costs 1000.
     assert results.commitment.tolist() == [[True, False]] or results.commitment.tolist() == [[False, True]]
     assert results.objective_value == pytest.approx(30 + 20 + 50 * 10)
 
-    results = UnitCommitmentMILP.optimize(two_generators(demand=[0.1], hours_since_switch=[-2, -1]))
+    results = UnitCommitmentMILP.optimize(
+        two_generators(demand=[[0.1, 0]], hours_since_switch=[-2, -1], network=AMPLE_LINE)
+    )
     assert not results.commitment.any()
-    assert results.lost_load == pytest.approx([0.1])
+    assert results.lost_load == pytest.approx(np.array([[0.1, 0]]))
     assert results.objective_value == pytest.approx(100)
 
 
 def test_generator_that_just_started_stays_on_for_its_minimum_up_time() -> None:
-    results = UnitCommitmentMILP.optimize(two_generators(demand=[0, 0, 0], hours_since_switch=[1, -1]))
+    results = UnitCommitmentMILP.optimize(
+        two_generators(demand=[[0, 0]] * 3, hours_since_switch=[1, -1], network=AMPLE_LINE)
+    )
 
     # On for one hour out of three, the slow generator runs two more hours although nothing is demanded.
     assert results.commitment[:, 0].tolist() == [True, True, False]
 
 
 def test_generator_that_just_stopped_stays_off_for_its_minimum_down_time() -> None:
-    results = UnitCommitmentMILP.optimize(two_generators(demand=[100, 100, 100, 100], hours_since_switch=[-1, -1]))
+    results = UnitCommitmentMILP.optimize(
+        two_generators(demand=[[100, 0]] * 4, hours_since_switch=[-1, -1], network=AMPLE_LINE)
+    )
 
     assert results.commitment[:, 0].tolist() == [False, True, True, True]
     assert results.commitment[0, 1]
@@ -84,7 +97,9 @@ def test_generator_that_just_stopped_stays_off_for_its_minimum_down_time() -> No
 
 def test_minimum_times_hold_within_the_plan() -> None:
     # Demand only in the first and last hour: the slow generator cannot stop for a single hour in between.
-    results = UnitCommitmentMILP.optimize(two_generators(demand=[100, 0, 100], hours_since_switch=[3, -1]))
+    results = UnitCommitmentMILP.optimize(
+        two_generators(demand=[[100, 0], [0, 0], [100, 0]], hours_since_switch=[3, -1], network=AMPLE_LINE)
+    )
 
     assert results.commitment[:, 0].tolist() == [True, True, True]
 
