@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "litrl"
-version = "0.0.241"
+version = "0.0.242"
 authors = [
   { name="Clement Gohlke"},
 ]
@@ -82,11 +82,14 @@ test = [
   "pytest-xdist==3.9.0",
   "nbmake==1.5.5",
   "httpx==0.29.0",
-  "litrl[demo,atari]",
+  "litrl[demo,atari,dashboard]",
 ]
 demo = [
   "fastapi==0.168.4",
   "uvicorn==0.58.0",
+]
+dashboard = [
+  "dash==4.5.2",
 ]
 atari = [
   "ale-py==0.12.1",
