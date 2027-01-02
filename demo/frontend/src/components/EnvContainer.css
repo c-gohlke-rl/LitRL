@@ -1,7 +1,9 @@
+/* The page's content runs under its header: the video starts below it and fits in what is left, whatever its shape. */
 video {
-  object-fit: cover;
+  object-fit: contain;
   width: 99%;
+  height: calc(99% - var(--offset-top, 0px));
   position: absolute;
   left: 0.5%;
-  top: 0.5%;
+  top: calc(var(--offset-top, 0px) + 0.5%);
 }
