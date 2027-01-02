@@ -189,7 +189,7 @@ class Experience(TensorClass):
 
 
 class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
-    hub_version = 2
+    hub_version = 4
 
     def __init__(
         self,
@@ -289,8 +289,6 @@ class Sac(LitRLModule[ModelSchemaType], Generic[ModelSchemaType]):
 
     def experience_step(self, action: ActionType) -> torch.Tensor | None:
         next_obs, reward, terminated, truncated, info = self.env_step(self.env, action)
-        if terminated:
-            reward = float(reward) + self.cfg.termination_reward
         next_mask = info.get("action_mask")
         experience = Experience(
             obs=self.obs,

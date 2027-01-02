@@ -14,3 +14,4 @@ class EnvSchema:
     val_opponent: OpponentSchema | None  # the other player of a two-player env while validating
     # An Atari game is truncated at this many steps in a row without a reward; None never truncates it for that.
     max_steps_without_reward: PositiveInt | None
+    life_loss_reward: float | None  # added to the reward of a training step that loses a life of an Atari game
