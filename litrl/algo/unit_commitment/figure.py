@@ -20,9 +20,9 @@ LABEL_DISTANCE = 1.45  # of a bus label from the centre, where the buses sit at 
 def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results, hour: int) -> go.Figure:
     """Draw the network in one hour of the plan.
 
-    Each bus shows what it produces, demands and loses. The number in it is what one more MW costs there in $/MWh,
-    and colours it between the lowest and the highest of the plan. Each line shows what it carries, coloured by how
-    full it is.
+    Each bus shows what it produces and demands, and its imbalance: what it has above or below its demand. The
+    number in it is what one more MW costs there in $/MWh, and colours it between the lowest and the highest of the
+    plan. Each line shows what it carries, coloured by how full it is.
     """
     network = unit_commitment_input.network
     # The buses are drawn evenly around a circle, the first one at the top.
@@ -30,7 +30,7 @@ def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results,
     x, y = np.cos(around_circle), np.sin(around_circle)
     produced = results.output[hour]
     demand = unit_commitment_input.demand[hour]
-    lost_load = results.lost_load[hour]
+    imbalance = results.imbalance[hour]
 
     figure = go.Figure()
     for sender, receiver in zip(*np.nonzero(results.line_flow[hour] >= 0), strict=True):
@@ -117,8 +117,8 @@ def network_figure(unit_commitment_input: UnitCommitmentInput, results: Results,
     )
     for bus in range(network.n_buses):
         lines = [f"<b>Bus {bus}</b>", f"produces {produced[bus]:.0f} MW", f"demands {demand[bus]:.0f} MW"]
-        if not np.isclose(lost_load[bus], 0):
-            lines.append(f"loses {lost_load[bus]:.0f} MW")
+        if not np.isclose(imbalance[bus], 0):
+            lines.append(f"imbalance {imbalance[bus]:+.0f} MW")
         figure.add_annotation(
             x=LABEL_DISTANCE * x[bus],
             y=LABEL_DISTANCE * y[bus],

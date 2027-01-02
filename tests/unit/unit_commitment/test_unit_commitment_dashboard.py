@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from litrl.env.unit_commitment import COST_COMPONENTS, GENERATORS, HORIZON, LOST_LOAD_COST
+from litrl.env.unit_commitment import COST_COMPONENTS, GENERATORS, HORIZON, IMBALANCE_COST
 from scripts.unit_commitment.dashboard import (
     cost_figure,
     dispatch_figure,
@@ -40,14 +40,14 @@ def test_logged_day_is_read_back_and_drawn(tmp_path: Path) -> None:
     assert len(bus_labels) == len(GENERATORS)
 
 
-def test_energy_not_served_is_the_lost_load_the_day_was_charged() -> None:
-    # Bus 0 produces what bus 1 demands, and the day was charged 2 MWh of lost load.
+def test_energy_imbalance_is_what_the_day_was_charged() -> None:
+    # Bus 0 produces what bus 1 demands, and the day was charged 2 MWh of imbalance.
     day = {
         "cost_components": list(COST_COMPONENTS),
         "demand": [[0.0, 10.0, 0.0]],
         "outputs": [[8.0, 0.0, 0.0]],
-        "costs": [[160.0, 0.0, 2 * LOST_LOAD_COST]],
+        "costs": [[160.0, 0.0, 2 * IMBALANCE_COST]],
     }
 
-    assert totals(day)["Energy not served"] == "2 MWh"
+    assert totals(day)["Energy imbalance"] == "2 MWh"
     assert totals(day)["Energy demanded"] == "10 MWh"

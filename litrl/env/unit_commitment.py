@@ -29,12 +29,12 @@ MIN_DOWN = np.array([4, 2, 1])  # hours a generator stays off once stopped
 N_GENERATORS = len(MIN_OUTPUT)
 
 HORIZON = 24  # hours
-LOST_LOAD_COST = 1000.0  # $/MWh of demand that is not served
+IMBALANCE_COST = 1000.0  # $/MWh that a bus has above or below its demand
 REWARD_SCALE = 10_000.0  # $ per unit of reward
 FLOW_TOLERANCE = 1e-3  # MW a bus may send beyond what it has: an action holds 32-bit numbers
 
 GENERATORS = ("Baseload", "Mid-merit", "Peaker")
-COST_COMPONENTS = ("Fuel", "Start-up", "Lost load")
+COST_COMPONENTS = ("Fuel", "Start-up", "Imbalance")
 GENERATOR_COLORS = ("#257de0", "#f47230", "#00b894")
 COST_COLORS = ("#f2a600", "#ee7fac", "#008a17")
 DEMAND_COLOR = "#191919"
@@ -49,7 +49,8 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
     generator, an output within its range runs it, and a generator switches on or off only after its minimum up or
     down time. Each generator sits at its own bus. A flow is positive from the sender of its line to the receiver
     and negative the other way; it stays within the capacity of the line, and a bus sends no more than it produces
-    and receives. The reward is minus the hour's cost: fuel, start-ups and lost load.
+    and receives. The reward is minus the hour's cost: fuel, start-ups and the imbalance
+    of each bus, which is what the bus has above or below its demand.
     """
 
     metadata = {"render_modes": ["rgb_array"], "render_fps": 2}  # noqa: RUF012
@@ -113,11 +114,11 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         if (available < -FLOW_TOLERANCE).any():
             msg = f"Flows {flow} take more from a bus than it produces and receives"
             raise ValueError(msg)
-        lost_load = np.maximum(self.demand[self.hour] - available, 0.0)
+        imbalance = available - self.demand[self.hour]
         self.costs[self.hour] = (
             (commitment * (NO_LOAD_COST + MARGINAL_COST * output)).sum(),
             STARTUP_COST[commitment & ~running].sum(),
-            LOST_LOAD_COST * lost_load.sum(),
+            IMBALANCE_COST * np.abs(imbalance).sum(),
         )
         cost = self.costs[self.hour].sum()
         self.hours_since_switch = np.where(

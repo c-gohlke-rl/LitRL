@@ -13,7 +13,7 @@ from dash import Dash, Input, Output, dcc, html
 from dash.exceptions import PreventUpdate
 
 from litrl.env.typing import GymId
-from litrl.env.unit_commitment import COST_COLORS, DEMAND_COLOR, GENERATOR_COLORS, HORIZON, LOST_LOAD_COST
+from litrl.env.unit_commitment import COST_COLORS, DEMAND_COLOR, GENERATOR_COLORS, HORIZON, IMBALANCE_COST
 from scripts.unit_commitment.run import DAY_ARTIFACT, NETWORK_ARTIFACT
 
 Day = dict[str, Any]
@@ -98,15 +98,15 @@ def cost_figure(day: Day) -> go.Figure:
 
 
 def totals(day: Day) -> dict[str, str]:
-    """Sum the day: its cost, in total and by component, and the energy that was demanded and not served."""
+    """Sum the day: its cost, in total and by component, the energy that was demanded and the imbalance."""
     costs = np.array(day["costs"])
-    # MWh per hour: the env charges each MWh that is not served at the cost of lost load.
-    lost_load = costs[:, day["cost_components"].index("Lost load")] / LOST_LOAD_COST
+    # MWh per hour: the env charges each MWh that a bus has above or below its demand at the cost of imbalance.
+    imbalance = costs[:, day["cost_components"].index("Imbalance")] / IMBALANCE_COST
     return {
         "Total cost": f"{costs.sum():,.0f} $",
         **{name: f"{costs[:, component].sum():,.0f} $" for component, name in enumerate(day["cost_components"])},
         "Energy demanded": f"{np.sum(day['demand']):,.0f} MWh",
-        "Energy not served": f"{lost_load.sum():,.0f} MWh",
+        "Energy imbalance": f"{imbalance.sum():,.0f} MWh",
     }
 
 
