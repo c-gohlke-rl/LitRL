@@ -61,7 +61,14 @@ def weights_and_metrics(
         ),
         pytest.param(
             ConfigId.EXPERT_ITERATION_CONNECT_FOUR,
-            [*SMALL_RUN, "model.cfg.warm_start_steps=50", "model.cfg.self_play_games=2"],
+            [
+                *SMALL_RUN,
+                "model.cfg.warm_start_steps=50",
+                "model.cfg.dataset_simulations=5",
+                "model.cfg.self_play_games=2",
+                "model.cfg.self_play_simulations=5",
+                "model.cfg.val_self_play_games=2",
+            ],
             2,
             id="expert_iteration",
         ),
