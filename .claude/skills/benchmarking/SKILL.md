@@ -183,7 +183,9 @@ uv run python -m scripts.unit_commitment.dashboard --save-dir ~/mlflow --port 80
   seed is the same day, so compare agents over the same set of seeds.
 - **What a run holds**: `tags.env = 'UnitCommitment-v0'` and `tags.agent`; `params.seed`; the day's cost in $ as
   `cost/Total`, `cost/Fuel`, `cost/Start-up` and `cost/Lost load`; the artifact `unit_commitment/day.json` with the
-  demand of each bus (MW), the output of each generator (MW) and the cost by component ($) for each hour.
+  demand of each bus (MW), the output of each generator (MW) and the cost by component ($) for each hour; the artifact
+  `unit_commitment/network.json` with one plotly figure per hour (`hours`), the network in that hour of the plan the
+  MILP makes before the first hour.
 - **Read it back** by the tag. A filter on a metric with a slash needs backticks: ``metrics.`cost/Total` < 200000``.
 
   ```python
@@ -193,8 +195,9 @@ uv run python -m scripts.unit_commitment.dashboard --save-dir ~/mlflow --port 80
   ```
 
 - **`dashboard`** is a Dash app that lists these runs, the one started last first, and draws the chosen one: the totals
-  of the day, the output of each generator under the demand, the cost of each hour by component. It lists the runs again
-  when the page is reloaded, so a day logged while it runs shows up without a restart.
+  of the day, the output of each generator under the demand, the cost of each hour by component, and the network in the
+  hour chosen with a slider: what each bus produces, demands and loses, and what each line carries. It lists the runs
+  again when the page is reloaded, so a day logged while it runs shows up without a restart.
 - **To show a day, log it and open the dashboard**; don't draw the figures by hand. Use a scratch `--save-dir` for a day
   that is only a test, so the shared store holds the days that are meant to be compared.
 - **The dashboard listens on `127.0.0.1`.** A browser on another machine needs the port forwarded
