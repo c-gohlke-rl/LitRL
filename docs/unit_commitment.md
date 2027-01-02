@@ -7,7 +7,7 @@ and down times.
 
 Each generator sits at its own bus, and `env.demand` is the demand per hour and bus in MW. The lines between the
 buses and their capacities are set in `litrl/config/env/unit_commitment.yaml`. An action gives the output of each
-generator and then the flow of each line, positive from the first bus of the line to the second. The env rejects a
+generator and then the flow of each line, positive from the sender of the line to its receiver. The env rejects a
 flow beyond the capacity of its line and a bus that sends more than it produces and receives; the demand of a bus
 that its generator and the lines do not serve is lost.
 

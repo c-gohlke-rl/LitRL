@@ -47,7 +47,7 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
 
     The action is the output of each generator in MW, then the flow of each line in MW. An output of zero stops the
     generator, an output within its range runs it, and a generator switches on or off only after its minimum up or
-    down time. Each generator sits at its own bus. A flow is positive from the first bus of its line to the second
+    down time. Each generator sits at its own bus. A flow is positive from the sender of its line to the receiver
     and negative the other way; it stays within the capacity of the line, and a bus sends no more than it produces
     and receives. The reward is minus the hour's cost: fuel, start-ups and lost load.
     """
@@ -56,7 +56,9 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
 
     def __init__(self, lines: Sequence[LineSchema], render_mode: str | None = None) -> None:
         self.render_mode = render_mode
-        self.line_buses = np.array([line.buses for line in lines], dtype=np.intp).reshape(-1, 2)  # (lines, 2)
+        # One entry per line: the bus a positive flow leaves and the bus it reaches.
+        self.senders = np.array([line.sender for line in lines], dtype=np.intp)
+        self.receivers = np.array([line.receiver for line in lines], dtype=np.intp)
         self.line_capacity = np.array([line.capacity for line in lines])  # MW, one entry per line
         self.action_space = Box(
             low=np.concatenate([np.zeros(N_GENERATORS), -self.line_capacity]).astype(np.float32),
@@ -106,8 +108,8 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
             raise ValueError(msg)
         # MW each bus has for its demand: what it produces and what the lines bring, less what they take away.
         available = output.copy()
-        np.subtract.at(available, self.line_buses[:, 0], flow)
-        np.add.at(available, self.line_buses[:, 1], flow)
+        np.subtract.at(available, self.senders, flow)
+        np.add.at(available, self.receivers, flow)
         if (available < -FLOW_TOLERANCE).any():
             msg = f"Flows {flow} take more from a bus than it produces and receives"
             raise ValueError(msg)

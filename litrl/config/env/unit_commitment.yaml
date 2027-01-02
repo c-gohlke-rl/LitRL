@@ -1,10 +1,12 @@
 # The unit commitment env, as `litrl.env.make` builds it.
 
 id: UnitCommitment-v0
-# Bus i holds generator i: 0 baseload, 1 mid-merit, 2 peaker. A line carries up to `capacity` MW in either direction
-# between its two buses.
+# Bus i holds generator i: 0 baseload, 1 mid-merit, 2 peaker. A positive flow goes from the sender of a line to its
+# receiver, a negative one from the receiver to the sender, either way up to `capacity` MW.
 lines:
-  - buses: [0, 1]
+  - sender: 0
+    receiver: 1
     capacity: 150.0
-  - buses: [1, 2]
+  - sender: 1
+    receiver: 2
     capacity: 50.0

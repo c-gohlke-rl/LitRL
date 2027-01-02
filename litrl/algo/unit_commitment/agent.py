@@ -28,7 +28,6 @@ class MILPAgent(Agent[Any, Action]):
         # The env reads any output above zero as a running generator and rejects one outside its range.
         output = np.clip(results.output[0], unit_commitment_input.min_output, unit_commitment_input.max_output)
         output = np.where(results.commitment[0], output, 0)
-        first_buses, second_buses = unit_commitment.line_buses.T
-        flow = results.line_flow[0, first_buses, second_buses]
+        flow = results.line_flow[0, unit_commitment.senders, unit_commitment.receivers]
         flow = np.clip(flow, -unit_commitment.line_capacity, unit_commitment.line_capacity)
         return np.concatenate([output, flow]).astype(np.float32)

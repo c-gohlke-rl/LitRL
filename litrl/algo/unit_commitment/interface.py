@@ -101,8 +101,8 @@ class UnitCommitmentInput:
         """Read the hours of the day that are left to play."""
         n_buses = len(MAX_OUTPUT)
         capacity = np.zeros((n_buses, n_buses))
-        for (first_bus, second_bus), line_capacity in zip(env.line_buses, env.line_capacity, strict=True):
-            capacity[first_bus, second_bus] = capacity[second_bus, first_bus] = line_capacity
+        for sender, receiver, line_capacity in zip(env.senders, env.receivers, env.line_capacity, strict=True):
+            capacity[sender, receiver] = capacity[receiver, sender] = line_capacity
         return cls(
             demand=env.demand[env.hour : HORIZON],
             hours_since_switch=env.hours_since_switch,

@@ -25,7 +25,7 @@ def outputs(
 
 ALL_ON = outputs(*MAX_OUTPUT)
 # From the baseload bus to the mid-merit bus, and from there to the peaker bus.
-LINES = [LineSchema(buses=(0, 1), capacity=150), LineSchema(buses=(1, 2), capacity=50)]
+LINES = [LineSchema(sender=0, receiver=1, capacity=150), LineSchema(sender=1, receiver=2, capacity=50)]
 
 
 @pytest.fixture()
