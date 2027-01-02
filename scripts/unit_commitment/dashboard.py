@@ -94,6 +94,7 @@ def bus_figure(day: Day) -> go.Figure:
             mode="lines",
             line={"color": DEMAND_COLOR, "width": 2, "shape": "hvh"},
             legendgroup="demand",
+            legendrank=1001,  # after the generators, which have the default rank of 1000
             showlegend=bus == 0,
             row=1,
             col=bus + 1,
@@ -103,8 +104,8 @@ def bus_figure(day: Day) -> go.Figure:
     figure.update_layout(
         title="Output of each generator and demand of its bus",
         template="plotly_white",
-        margin={**MARGIN, "t": 90},
-        legend={**LEGEND, "y": 1.08},
+        margin={**MARGIN, "t": 120},
+        legend={**LEGEND, "y": 1.12},
     )
     return figure
 
