@@ -55,7 +55,7 @@ def dispatch_figure(day: Day) -> go.Figure:
         figure.add_bar(x=hours, y=outputs[:, generator], name=name, marker_color=GENERATOR_COLORS[generator])
     figure.add_scatter(
         x=hours,
-        y=day["demand"],
+        y=np.array(day["demand"]).sum(axis=1),
         name="Demand",
         mode="lines",
         line={"color": DEMAND_COLOR, "width": 2, "shape": "hvh"},
@@ -94,11 +94,12 @@ def cost_figure(day: Day) -> go.Figure:
 def totals(day: Day) -> dict[str, str]:
     """Sum the day: its cost, in total and by component, and the energy that was demanded and not served."""
     costs = np.array(day["costs"])
-    lost_load = np.maximum(np.array(day["demand"]) - np.array(day["outputs"]).sum(axis=1), 0.0)
+    demand = np.array(day["demand"])  # (hours, buses), each generator at its own bus
+    lost_load = np.maximum(demand - np.array(day["outputs"]), 0.0)
     return {
         "Total cost": f"{costs.sum():,.0f} $",
         **{name: f"{costs[:, component].sum():,.0f} $" for component, name in enumerate(day["cost_components"])},
-        "Energy demanded": f"{sum(day['demand']):,.0f} MWh",
+        "Energy demanded": f"{demand.sum():,.0f} MWh",
         "Energy not served": f"{lost_load.sum():,.0f} MWh",
     }
 

@@ -183,7 +183,7 @@ uv run python -m scripts.unit_commitment.dashboard --save-dir ~/mlflow --port 80
   seed is the same day, so compare agents over the same set of seeds.
 - **What a run holds**: `tags.env = 'UnitCommitment-v0'` and `tags.agent`; `params.seed`; the day's cost in $ as
   `cost/Total`, `cost/Fuel`, `cost/Start-up` and `cost/Lost load`; the artifact `unit_commitment/day.json` with the
-  demand (MW), the output of each generator (MW) and the cost by component ($) for each hour.
+  demand of each bus (MW), the output of each generator (MW) and the cost by component ($) for each hour.
 - **Read it back** by the tag. A filter on a metric with a slash needs backticks: ``metrics.`cost/Total` < 200000``.
 
   ```python

@@ -38,7 +38,7 @@ def log_day(env: UnitCommitment, seed: int, save_dir: Path) -> str:
             {
                 "generators": GENERATORS,
                 "cost_components": COST_COMPONENTS,
-                "demand": env.demand[: len(env.outputs)].tolist(),  # MW, one entry per hour
+                "demand": env.demand[: len(env.outputs)].tolist(),  # MW, (hours, buses)
                 "outputs": env.outputs.tolist(),  # MW, (hours, generators)
                 "costs": env.costs.tolist(),  # $, (hours, cost components)
             },
