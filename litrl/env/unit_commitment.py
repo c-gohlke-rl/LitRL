@@ -23,8 +23,6 @@ STARTUP_COST = np.array([5000.0, 1500.0, 200.0])  # $
 MIN_UP = np.array([6, 3, 1])  # hours a generator stays on once started
 MIN_DOWN = np.array([4, 2, 1])  # hours a generator stays off once stopped
 N_GENERATORS = len(MIN_OUTPUT)
-# Each generator sits at its own bus. The buses share the demand, and power moves between them without limit.
-DEMAND_SHARE = np.full(N_GENERATORS, 1 / N_GENERATORS)
 
 HORIZON = 24  # hours
 LOST_LOAD_COST = 1000.0  # $/MWh of demand that is not served
@@ -68,7 +66,8 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         hours = np.arange(HORIZON + 1)
         daily_shape = 350 - 130 * np.cos(2 * np.pi * (hours - 4) / 24)
         total_demand = daily_shape * self.np_random.uniform(0.9, 1.15)
-        self.demand = total_demand[:, np.newaxis] * DEMAND_SHARE[np.newaxis, :]  # (hours, buses), MW
+        # (hours, buses), MW. Each generator sits at its own bus, and every bus demands the same.
+        self.demand = np.tile(total_demand[:, np.newaxis] / N_GENERATORS, (1, N_GENERATORS))
         self.outputs = np.zeros((HORIZON, N_GENERATORS))
         self.costs = np.zeros((HORIZON, len(COST_COMPONENTS)))
         return self._observation(), {}
