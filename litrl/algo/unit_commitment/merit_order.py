@@ -77,7 +77,7 @@ def stack_blocks(
     return output.reshape(n_hours, n_generators, n_blocks).sum(axis=2)
 
 
-def _runs(sequence: npt.NDArray[np.bool_]) -> list[tuple[int, int, bool]]:
+def runs(sequence: npt.NDArray[np.bool_]) -> list[tuple[int, int, bool]]:
     """Return (start, end, state) of each run of equal values."""
     changes = np.flatnonzero(np.diff(sequence.astype(np.int64)) != 0) + 1
     edges = [0, *changes.tolist(), len(sequence)]
@@ -98,7 +98,7 @@ def repair_minimum_times(
         changed = True
         while changed:
             changed = False
-            for start, end, is_on in _runs(repaired[:, generator]):
+            for start, end, is_on in runs(repaired[:, generator]):
                 if not is_on and start > 0 and end < horizon and end - start < min_down[generator]:
                     repaired[start:end, generator] = True
                 elif is_on and end < horizon and end - start < min_up[generator]:
