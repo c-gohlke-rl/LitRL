@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from litrl.env.unit_commitment import COST_COMPONENTS, GENERATORS, HORIZON, IMBALANCE_COST
+from litrl.env.unit_commitment import COST_COMPONENTS, GENERATORS, HORIZON, IMBALANCE_COST, MAX_OUTPUT
 from scripts.unit_commitment.dashboard import (
     bus_figure,
     cost_figure,
@@ -35,11 +35,10 @@ def test_logged_day_is_read_back_and_drawn(tmp_path: Path) -> None:
     assert sum(sum(trace.y) for trace in cost.data) == pytest.approx(env.costs.sum())
     # The network of the plan shows what was played: hour 12, the first bus.
     annotations = load_network_figure(run_id, hour=12).layout.annotations
-    bus_labels = [annotation.text for annotation in annotations if annotation.text.startswith("<b>Bus")]
-    assert bus_labels[0] == (
-        f"<b>Bus 0</b><br>produces {env.outputs[12, 0]:.0f} MW<br>demands {env.demand[12, 0]:.0f} MW"
-    )
-    assert len(bus_labels) == len(GENERATORS)
+    texts = [annotation.text for annotation in annotations]
+    assert f"produces {env.outputs[12, 0]:.0f} of {MAX_OUTPUT[0]:.0f} MW" in texts
+    assert f"demand {env.demand[12, 0]:.0f} MW" in texts
+    assert len([text for text in texts if text.startswith("<b>Bus")]) == len(GENERATORS)
 
 
 def test_each_bus_shows_the_output_of_its_generator_and_its_demand() -> None:
