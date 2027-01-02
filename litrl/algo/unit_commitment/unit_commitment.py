@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 import cvxpy as cp
 import numpy as np
+import scipy.sparse as sp
 
 from litrl.algo.unit_commitment.interface import Results, UnitCommitmentInput
 from litrl.algo.unit_commitment.objective import Costs
@@ -45,17 +46,22 @@ class UnitCommitmentMILP:
     @staticmethod
     def _network(
         variables: Variables,
-        line_flow: cp.Expression,
+        line_flow: cp.Variable,
         unit_commitment_input: UnitCommitmentInput,
         network: Network,
     ) -> dict[str, cp.Constraint]:
         """Serve the demand of each bus with what is produced there and what the lines bring."""
         demand = unit_commitment_input.demand
-        leaving = cp.sum(line_flow, axis=2) - cp.sum(line_flow, axis=1)
+        lines = np.arange(network.n_lines)
+        # One row per line: +1 at the bus it leaves, -1 at the bus it reaches.
+        incidence = np.zeros((network.n_lines, network.n_buses))
+        incidence[lines, network.senders] = 1
+        incidence[lines, network.receivers] = -1
+        leaving = line_flow @ sp.csr_matrix(incidence)  # (hours, buses)
         return {
             "lost_load": variables.lost_load >= demand - variables.output + leaving,
             "lost_load_within_demand": variables.lost_load <= demand,
-            "line_capacity": line_flow <= network.capacity[np.newaxis, :, :],
+            "line_capacity": line_flow <= network.capacity[network.senders, network.receivers][np.newaxis, :],
         }
 
     @staticmethod
@@ -137,6 +143,19 @@ class UnitCommitmentMILP:
             marginal_cost = marginal_cost - constraints["lost_load_within_demand"].dual_value
         return marginal_cost
 
+    @staticmethod
+    def _flow_between_buses(
+        variables: Variables,
+        unit_commitment_input: UnitCommitmentInput,
+    ) -> npt.NDArray[np.float64] | None:
+        """Lay the flow of each line out as (hours, buses, buses), net of what comes back."""
+        network = unit_commitment_input.network
+        if network is None or variables.line_flow is None:
+            return None
+        flow = np.zeros((unit_commitment_input.horizon, network.n_buses, network.n_buses))
+        flow[:, network.senders, network.receivers] = variables.line_flow.value
+        return flow - flow.transpose(0, 2, 1)
+
     @classmethod
     def _solve(
         cls: type[Self],
@@ -149,12 +168,11 @@ class UnitCommitmentMILP:
         costs = Costs.from_variables(variables, unit_commitment_input)
         problem = cp.Problem(costs.minimize(), constraints=[*constraints.values(), *settled])
         objective_value = problem.solve(solver=cp.HIGHS)
-        line_flow = None if variables.line_flow is None else variables.line_flow.value
         return Results(
             commitment=variables.commitment.value > 0.5,  # noqa: PLR2004  # the solver returns 0 or 1 up to a tolerance
             output=variables.output.value,
             lost_load=variables.lost_load.value,
-            line_flow=None if line_flow is None else line_flow - line_flow.transpose(0, 2, 1),
+            line_flow=cls._flow_between_buses(variables, unit_commitment_input),
             marginal_cost=cls._marginal_cost(variables, unit_commitment_input),
             costs=costs,
             objective_value=objective_value,
