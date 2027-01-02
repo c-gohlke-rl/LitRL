@@ -98,11 +98,7 @@ class UnitCommitmentInput:
 
     @classmethod
     def from_env(cls: type[Self], env: UnitCommitment) -> Self:
-        """Read the hours of the day that are left to play.
-
-        The env moves power between its buses without limit: a line between every pair of buses carries whatever
-        the generators can produce.
-        """
+        """Read the hours of the day that are left to play. The env has no lines between its buses."""
         n_buses = len(MAX_OUTPUT)
         return cls(
             demand=env.demand[env.hour : HORIZON],
@@ -115,7 +111,7 @@ class UnitCommitmentInput:
             min_up=MIN_UP,
             min_down=MIN_DOWN,
             lost_load_cost=LOST_LOAD_COST,
-            network=Network(capacity=MAX_OUTPUT.sum() * (1 - np.eye(n_buses))),
+            network=Network(capacity=np.zeros((n_buses, n_buses))),
         )
 
 

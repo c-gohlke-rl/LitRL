@@ -86,10 +86,12 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         if ((commitment != running) & ~may_switch).any():
             msg = f"Outputs {output} break a minimum up or down time"
             raise ValueError(msg)
+        # MW per bus: a bus is served by its own generator only.
+        lost_load = np.maximum(self.demand[self.hour] - output, 0.0)
         self.costs[self.hour] = (
             (commitment * (NO_LOAD_COST + MARGINAL_COST * output)).sum(),
             STARTUP_COST[commitment & ~running].sum(),
-            LOST_LOAD_COST * max(self.demand[self.hour].sum() - output.sum(), 0.0),
+            LOST_LOAD_COST * lost_load.sum(),
         )
         cost = self.costs[self.hour].sum()
         self.hours_since_switch = np.where(

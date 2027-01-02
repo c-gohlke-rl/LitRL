@@ -26,7 +26,7 @@ def env() -> UnitCommitment:
 
 
 def test_reward_is_minus_the_cost_of_the_hour(env: UnitCommitment) -> None:
-    env.demand[0] = [350, 0, 0]
+    env.demand[0] = [300, 0, 50]
     _, reward, _, _, info = env.step(outputs(300, 0, 50))
     fuel = (500 + 20 * 300) + (100 + 80 * 50)
     assert info["cost"] == fuel + 5000 + 200  # the baseload generator and the peaker start
@@ -107,7 +107,7 @@ def test_close_without_a_render_does_not_import_kaleido() -> None:
 
 
 def test_figure_plots_the_played_hours(env: UnitCommitment) -> None:
-    env.demand[0] = [700, 0, 0]
+    env.demand[0] = [400, 200, 100]
     env.step(ALL_ON)
     traces = {trace.name: list(trace.y) for trace in env.figure().data}
     assert [traces[generator] for generator in ("Baseload", "Mid-merit", "Peaker")] == [[300], [200], [100]]
