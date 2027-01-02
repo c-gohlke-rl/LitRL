@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from litrl.env.unit_commitment import COST_COMPONENTS, GENERATORS, HORIZON, IMBALANCE_COST
+from litrl.env.unit_commitment import COST_COMPONENTS, HORIZON, IMBALANCE_COST
 from scripts.unit_commitment.dashboard import (
     cost_figure,
     dispatch_figure,
@@ -26,7 +26,7 @@ def test_logged_day_is_read_back_and_drawn(tmp_path: Path) -> None:
     assert day["demand"] == env.demand[:HORIZON].tolist()
     assert totals(day)["Total cost"] == f"{env.costs.sum():,.0f} $"
     dispatch = dispatch_figure(day)
-    assert [trace.name for trace in dispatch.data] == [*GENERATORS, "Demand"]
+    assert [trace.name for trace in dispatch.data] == [*env.generators, "Demand"]
     assert list(dispatch.data[0].y) == pytest.approx(env.outputs[:, 0])
     cost = cost_figure(day)
     assert [trace.name for trace in cost.data] == list(COST_COMPONENTS)
@@ -37,7 +37,7 @@ def test_logged_day_is_read_back_and_drawn(tmp_path: Path) -> None:
     assert bus_labels[0] == (
         f"<b>Bus 0</b><br>produces {env.outputs[12, 0]:.0f} MW<br>demands {env.demand[12, 0]:.0f} MW"
     )
-    assert len(bus_labels) == len(GENERATORS)
+    assert len(bus_labels) == env.n_buses
 
 
 def test_energy_imbalance_is_what_the_day_was_charged() -> None:

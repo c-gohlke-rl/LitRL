@@ -12,8 +12,8 @@ if TYPE_CHECKING:
 COST_COLORS = [[0.0, "#fbd3bd"], [0.5, "#f47230"], [1.0, "#8f3a0d"]]  # from the plan's lowest marginal cost up
 LOADING_COLORS = [[0.0, "#b6d5f8"], [0.5, "#338ced"], [1.0, "#0e3d7e"]]  # from an empty line to a full one
 TEXT_COLOR = "#191919"
-FIGURE_WIDTH = 640
-FIGURE_HEIGHT = 520
+FIGURE_WIDTH = 960
+FIGURE_HEIGHT = 780
 LABEL_DISTANCE = 1.45  # of a bus label from the centre, where the buses sit at 1
 
 

@@ -73,7 +73,7 @@ def dispatch_figure(day: Day) -> go.Figure:
         barmode="stack",
         template="plotly_white",
         margin=MARGIN,
-        legend=LEGEND,
+        legend={"traceorder": "normal"},
     )
     return figure
 
