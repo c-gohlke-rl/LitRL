@@ -198,6 +198,7 @@ def test_target_critic_moves_a_share_tau_of_the_way_to_the_critic(cartpole: Sac[
     with torch.no_grad():
         for parameter in cartpole.critic.parameters():
             parameter.add_(1)
+    cartpole.on_train_batch_start(None, 0)
     cartpole.on_train_batch_end(None, None, 0)
     for old, new in zip(before, cartpole.critic_target.parameters(), strict=True):
         assert torch.allclose(new, old + TAU)
