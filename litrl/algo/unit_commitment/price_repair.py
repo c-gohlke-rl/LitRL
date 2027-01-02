@@ -49,9 +49,6 @@ class Dispatcher:
 
     def __init__(self, unit_commitment_input: UnitCommitmentInput) -> None:
         network = unit_commitment_input.network
-        if network is None:
-            msg = "dispatch needs a network"
-            raise ValueError(msg)
         self._input = unit_commitment_input
         demand = unit_commitment_input.demand
         n_hours, self._n_buses = demand.shape
@@ -143,7 +140,7 @@ class Dispatcher:
 
 
 def dispatch(unit_commitment_input: UnitCommitmentInput, commitment: npt.NDArray[np.bool_]) -> Dispatch:
-    """Choose the outputs of the generators that are on and route the power, for a grid with a network."""
+    """Choose the outputs of the generators that are on and route the power."""
     return Dispatcher(unit_commitment_input).dispatch(commitment)
 
 
