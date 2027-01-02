@@ -10,6 +10,7 @@ import numpy.typing as npt
 from gymnasium.spaces import Box
 from PIL import Image
 from plotly.subplots import make_subplots
+from scipy.optimize import linprog
 
 if TYPE_CHECKING:
     import plotly.graph_objects as go
@@ -23,6 +24,9 @@ STARTUP_COST = np.array([5000.0, 1500.0, 200.0])  # $
 MIN_UP = np.array([6, 3, 1])  # hours a generator stays on once started
 MIN_DOWN = np.array([4, 2, 1])  # hours a generator stays off once stopped
 N_GENERATORS = len(MIN_OUTPUT)
+# (buses, buses), MW the row bus can send to the column bus. Each generator sits at its own bus; one line joins the
+# baseload bus and the mid-merit bus, another the mid-merit bus and the peaker bus.
+LINE_CAPACITY = np.array([[0.0, 150.0, 0.0], [150.0, 0.0, 50.0], [0.0, 50.0, 0.0]])
 
 HORIZON = 24  # hours
 LOST_LOAD_COST = 1000.0  # $/MWh of demand that is not served
@@ -41,8 +45,9 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
     """Decide each hour of a day how much each of three generators produces, to serve the demand at the lowest cost.
 
     The action is the output of each generator in MW: zero stops the generator, an output within its range runs it.
-    A generator switches on or off only after its minimum up or down time. The reward is minus the hour's cost:
-    fuel, start-ups and lost load.
+    A generator switches on or off only after its minimum up or down time. Each generator sits at its own bus, and
+    the lines between the buses carry what a bus produces beyond its demand to the others, up to their capacity.
+    The reward is minus the hour's cost: fuel, start-ups and lost load.
     """
 
     metadata = {"render_modes": ["rgb_array"], "render_fps": 2}  # noqa: RUF012
@@ -86,12 +91,10 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         if ((commitment != running) & ~may_switch).any():
             msg = f"Outputs {output} break a minimum up or down time"
             raise ValueError(msg)
-        # MW per bus: a bus is served by its own generator only.
-        lost_load = np.maximum(self.demand[self.hour] - output, 0.0)
         self.costs[self.hour] = (
             (commitment * (NO_LOAD_COST + MARGINAL_COST * output)).sum(),
             STARTUP_COST[commitment & ~running].sum(),
-            LOST_LOAD_COST * lost_load.sum(),
+            LOST_LOAD_COST * self._lost_load(output),
         )
         cost = self.costs[self.hour].sum()
         self.hours_since_switch = np.where(
@@ -102,6 +105,25 @@ class UnitCommitment(gym.Env[npt.NDArray[np.float32], npt.NDArray[np.float32]]):
         self.outputs[self.hour] = output
         self.hour += 1
         return self._observation(), -float(cost) / REWARD_SCALE, self.hour == HORIZON, False, {"cost": float(cost)}
+
+    def _lost_load(self, output: npt.NDArray[np.float64]) -> float:
+        """Give the MW of the hour's demand that stay unserved when the lines carry what serves the most of it."""
+        demand = self.demand[self.hour]
+        senders, receivers = np.nonzero(LINE_CAPACITY)
+        lines = np.arange(len(senders))
+        # One row per bus and one column per line: +1 where the line leaves the bus, -1 where it reaches it.
+        leaving = np.zeros((len(demand), len(lines)))
+        leaving[senders, lines] = 1
+        leaving[receivers, lines] = -1
+        # The variables are the flow of each line, then the lost load of each bus. A bus loses at least what it
+        # demands beyond what it produces and what the lines bring.
+        result = linprog(
+            c=np.concatenate([np.zeros(len(lines)), np.ones(len(demand))]),
+            A_ub=np.hstack([leaving, -np.eye(len(demand))]),
+            b_ub=output - demand,
+            bounds=[(0, capacity) for capacity in LINE_CAPACITY[senders, receivers]] + [(0, load) for load in demand],
+        )
+        return float(result.fun)
 
     def _observation(self) -> npt.NDArray[np.float32]:
         """Describe the generators, the demand and the hour.
