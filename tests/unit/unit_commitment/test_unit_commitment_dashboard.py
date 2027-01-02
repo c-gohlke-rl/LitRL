@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from litrl.env.unit_commitment import COST_COMPONENTS, GENERATORS, HORIZON
+from litrl.env.unit_commitment import COST_COMPONENTS, GENERATORS, HORIZON, LOST_LOAD_COST
 from scripts.unit_commitment.dashboard import (
     cost_figure,
     dispatch_figure,
@@ -32,8 +32,22 @@ def test_logged_day_is_read_back_and_drawn(tmp_path: Path) -> None:
     assert [trace.name for trace in cost.data] == list(COST_COMPONENTS)
     assert sum(sum(trace.y) for trace in cost.data) == pytest.approx(env.costs.sum())
     # The network of the plan shows what was played: hour 12, the first bus.
-    bus_labels = [annotation.text for annotation in load_network_figure(run_id, hour=12).layout.annotations]
+    annotations = load_network_figure(run_id, hour=12).layout.annotations
+    bus_labels = [annotation.text for annotation in annotations if annotation.text.startswith("<b>Bus")]
     assert bus_labels[0] == (
         f"<b>Bus 0</b><br>produces {env.outputs[12, 0]:.0f} MW<br>demands {env.demand[12, 0]:.0f} MW"
     )
     assert len(bus_labels) == len(GENERATORS)
+
+
+def test_energy_not_served_is_the_lost_load_the_day_was_charged() -> None:
+    # Bus 0 produces what bus 1 demands, and the day was charged 2 MWh of lost load.
+    day = {
+        "cost_components": list(COST_COMPONENTS),
+        "demand": [[0.0, 10.0, 0.0]],
+        "outputs": [[8.0, 0.0, 0.0]],
+        "costs": [[160.0, 0.0, 2 * LOST_LOAD_COST]],
+    }
+
+    assert totals(day)["Energy not served"] == "2 MWh"
+    assert totals(day)["Energy demanded"] == "10 MWh"
